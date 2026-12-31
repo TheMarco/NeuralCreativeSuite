@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural Hub Manager</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="app">
+  <aside class="sidebar" aria-label="Primary">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <polygon points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5" fill="none" stroke="#16697A" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="24" cy="24" r="5.5" fill="#16697A"/>
+        <circle cx="24" cy="10.5" r="3" fill="#E9B44C"/>
+        <circle cx="36" cy="31" r="3" fill="#E9B44C"/>
+        <circle cx="12" cy="31" r="3" fill="#E9B44C"/>
+        <path d="M24 15.5v3M28.5 26.5l4 3M19.5 26.5l-4 3" stroke="#16697A" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div class="brand-text">
+        <strong>Neural Hub</strong>
+        <span>Manager</span>
+      </div>
+    </div>
+    <nav aria-label="Destinations">
+      <button type="button" class="nav-btn" data-route="discover" aria-current="page">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 12.5 17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Discover
+      </button>
+      <button type="button" class="nav-btn" data-route="connections">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="5.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="14.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.3 8.8l5-2M7.3 11.2l5 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Connections
+      </button>
+      <button type="button" class="nav-btn" data-route="activity">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h3.5l2-5 3 10 2-5H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Activity
+      </button>
+      <button type="button" class="nav-btn" data-route="settings">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5v2.6M10 14.9v2.6M2.5 10h2.6M14.9 10h2.6M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M15.3 4.7l-1.8 1.8M6.5 13.5l-1.8 1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        Settings
+      </button>
+    </nav>
+    <div class="side-foot">
+      <p id="shellNote" class="shell-note" hidden></p>
+      <p class="side-hint">Local by default. You choose when to send a request.</p>
+    </div>
+  </aside>
+  <main id="main" class="main" tabindex="-1">
+    <header class="topbar">
+      <div>
+        <h1 id="routeTitle">Discover</h1>
+        <p id="routeSub" class="route-sub">Browse the capability catalog and preview results.</p>
+      </div>
+      <div class="top-actions">
+        <span id="offlinePill" class="pill">Online</span>
+        <button type="button" id="refreshBtn" class="btn secondary">Refresh</button>
+      </div>
+    </header>
+    <p id="formError" class="form-error" role="alert" hidden></p>
+
+    <section id="view-discover" aria-label="Discover">
+      <div class="panel">
+        <h2>Create an asset</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="editorSel">Active editor</label>
+            <select id="editorSel">
+              <option value="chroma">NeuralChroma</option>
+              <option value="vektor">Neural Vektor</option>
+              <option value="audacity">Audacity Studio</option>
+              <option value="ovp">OVP Studio</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="requestSel">Open request for this editor</label>
+            <select id="requestSel"></select>
+          </div>
+          <div class="field">
+            <label for="opSel">Operation</label>
+            <select id="opSel">
+              <option value="icon.search.v1">Lucide icon</option>
+              <option value="palette.generate.v1">Google Design · Color scheme</option>
+              <option value="icon.find.v1">Google Design · Symbol names</option>
+              <option value="font.find.v1">Google Design · Fonts by language</option>
+              <option value="palette.local.v1">Local color palette</option>
+              <option value="font.search.v1">Font family index</option>
+              <option value="audio.tone.v1">Reference tone</option>
+              <option value="image.swatch.v1">Color card</option>
+            </select>
+          </div>
+          <div class="field">
+            <span class="label" id="modeLabel">Destination</span>
+            <p class="mode-text" id="modeText" aria-live="polite"></p>
+          </div>
+        </div>
+        <fieldset class="args">
+          <legend>Options</legend>
+          <div class="field" id="argQueryWrap">
+            <label for="argQuery">Search</label>
+            <input id="argQuery" type="text" value="star" autocomplete="off" spellcheck="false">
+            <div class="chips" id="queryChips" aria-label="Sample queries"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field" id="argSeedWrap">
+              <label for="argSeed">Seed color (sRGB)</label>
+              <input id="argSeed" type="text" value="#16697A" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="field" id="argFreqWrap">
+              <label for="argFreq">frequency (Hz)</label>
+              <input id="argFreq" type="number" value="440" min="20" max="20000" step="1">
+            </div>
+            <div class="field" id="argDurWrap">
+              <label for="argDur">duration (seconds)</label>
+              <input id="argDur" type="number" value="1" min="1" max="10" step="1">
+            </div>
+          </div>
+        </fieldset>
+        <div class="row">
+          <button type="button" id="runBtn" class="btn primary">Run preview</button>
+          <p class="microcopy">Review the result before adding it to a document.</p>
+        </div>
+        <div id="resultBox" class="result" aria-live="polite" hidden></div>
+      </div>
+
+      <div class="panel">
+        <h2>Catalog</h2>
+        <div class="toolbar">
+          <div class="field grow">
+            <label for="searchInput">Search catalog</label>
+            <input id="searchInput" type="search" placeholder="Search name, description, operation…" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="catSel">Category</label>
+            <select id="catSel"><option value="all">All</option></select>
+          </div>
+          <div class="field">
+            <label for="appSel">App</label>
+            <select id="appSel">
+              <option value="all">All apps</option>
+              <option value="chroma">NeuralChroma</option>
+              <option value="vektor">Neural Vektor</option>
+              <option value="audacity">Audacity Studio</option>
+              <option value="ovp">OVP Studio</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="statusSel">Status</label>
+            <select id="statusSel">
+              <option value="all">All</option>
+              <option value="available">Available</option>
+              <option value="unverified">Pending verification</option>
+            </select>
+          </div>
+        </div>
+        <p id="catalogCount" class="muted" aria-live="polite"></p>
+        <div id="cards" class="cards"></div>
+      </div>
+    </section>
+
+    <section id="view-connections" aria-label="Connections" hidden>
+      <div class="panel">
+        <h2>Connections</h2>
+        <p class="muted">Choose which editors can use each operation. Disabling an editor also stops delivery of its pending results.</p>
+        <div id="connList" class="stack"></div>
+      </div>
+    </section>
+
+    <section id="view-activity" aria-label="Activity" hidden>
+      <div class="panel">
+        <h2>Activity</h2>
+        <p class="muted">Running and recent jobs. Cancelling stops queued work.</p>
+        <div id="jobList" class="stack"></div>
+      </div>
+    </section>
+
+    <section id="view-settings" aria-label="Settings" hidden>
+      <div class="panel">
+        <h2>Settings</h2>
+        <div class="field row-inline">
+          <label for="offlineToggle">Offline mode</label>
+          <button type="button" id="offlineToggle" class="btn secondary" aria-pressed="false">Turn offline on</button>
+        </div>
+        <div class="row">
+          <button type="button" id="diagBtn" class="btn secondary">Export diagnostics</button>
+          <button type="button" id="pruneBtn" class="btn danger">Prune storage</button>
+        </div>
+        <div id="settingsOut" class="result" aria-live="polite" hidden></div>
+      </div>
+    </section>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </main>
+</div>
+<script src="app.js" defer></script>
+<dialog id="disclosure"><form method="dialog">
+<h2>Send to Google Design?</h2><p id="outbound"></p><p>Only the value shown will be sent to design.googleapis.com. No account is required.</p>
+<div class="row"><button class="btn secondary" value="cancel" autofocus>Cancel</button>
+<button class="btn primary" value="once">Allow once</button>
+<button class="btn secondary" id="always" value="always">Always allow this lookup for this editor</button></div>
+</form></dialog>
+</body>
+</html>

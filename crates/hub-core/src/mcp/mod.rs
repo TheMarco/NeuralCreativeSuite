@@ -1,0 +1,412 @@
+//! The native manager owns one DirectorySession per authenticated IPC session.
+//! No editor or renderer gets a general MCP proxy. No raw response enters SQLite.
+mod local;
+mod net;
+mod oauth;
+mod profiles;
+mod protocol;
+#[cfg(test)]
+mod tests;
+use super::*;
+use net::{Credential, Http};
+use profiles::Profile;
+use protocol::{notification, probe_error, Directory, Transport, MODERN};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::{sync::mpsc, task::JoinHandle, time::timeout};
+use url::Url;
+use zeroize::Zeroizing;
+
+type Db = Arc<Mutex<Hub>>;
+const MISSING: Error = Error("CONNECTION_EXPIRED");
+const BAD: Error = Error("INVALID_PARAMS");
+const OFFLINE: Error = Error("OFFLINE");
+#[derive(Clone)]
+struct Policy(Db);
+impl Policy {
+    fn check(&self) -> Result<()> {
+        if self.0.lock().map_err(|_| OFFLINE)?.online() {
+            Ok(())
+        } else {
+            Err(OFFLINE)
+        }
+    }
+}
+
+enum Phase {
+    Checking,
+    Register { document: Value, cimd: bool },
+    Browser(Option<Url>),
+}
+struct Progress {
+    phase: Arc<Mutex<Phase>>,
+    client: mpsc::Receiver<String>,
+}
+impl Progress {
+    fn stage(&self, phase: Phase) {
+        *self.phase.lock().unwrap() = phase
+    }
+}
+
+#[derive(Clone)]
+struct Config {
+    profile: Profile,
+    label: String,
+    mode: String,
+    endpoint: Option<Url>,
+    local: bool,
+    program: Option<local::Program>,
+    credential: Option<Credential>,
+    expires: Option<i64>,
+    manual: bool,
+}
+impl Config {
+    fn parse(mut v: Value) -> Result<Self> {
+        let secret = match v.as_object_mut().ok_or(BAD)?.remove("secret") {
+            Some(Value::String(s)) => Zeroizing::new(s),
+            None => Zeroizing::new(String::new()),
+            _ => return Err(BAD),
+        };
+        keys(
+            &v,
+            &[
+                "provider", "mode", "label", "address", "local", "path", "args", "digest", "manual",
+            ],
+        )?;
+        let p = Profile::reviewed(field(&v, "provider")?)?;
+        let mode = field(&v, "mode")?;
+        if !p.modes.contains(&mode) {
+            return Err(BAD);
+        }
+        let label = v["label"].as_str().unwrap_or(p.name).trim();
+        if label.is_empty()
+            || label.chars().count() > 60
+            || label.chars().any(|x| {
+                x.is_control() || matches!(x,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+            })
+        {
+            return Err(Error("INVALID_LABEL"));
+        }
+        let local = v["local"] == true;
+        let manual = v["manual"] == true;
+        let (endpoint, program) = match p.id {
+            "audio.tts-local" | "custom.stdio" => {
+                if !local || v.get("address").is_some() {
+                    return Err(Error("LOCAL_APPROVAL"));
+                }
+                let program = local::Program::parse(&v)?;
+                if program.digest.len() != 64
+                    || !program.digest.bytes().all(|b| b.is_ascii_hexdigit())
+                {
+                    return Err(Error("LOCAL_APPROVAL"));
+                }
+                (None, Some(program))
+            }
+            "custom.http" | "chroma.comfyui-local" => {
+                if p.id == "chroma.comfyui-local" && !local {
+                    return Err(Error("LOCAL_APPROVAL"));
+                }
+                let addr = net::address(v["address"].as_str().ok_or(BAD)?, local)?;
+                if local && mode != "none" {
+                    return Err(Error("LOCAL_APPROVAL"));
+                }
+                (Some(addr), None)
+            }
+            _ => {
+                if local || v.get("address").is_some() || v.get("path").is_some() {
+                    return Err(BAD);
+                }
+                let addr = if mode == "key" {
+                    p.key_address.unwrap_or(p.address)
+                } else {
+                    p.address
+                };
+                (Some(net::address(addr, false)?), None)
+            }
+        };
+        let credential = match mode {
+            "key" => {
+                let (name, prefix) = p.header.ok_or(BAD)?;
+                Some(Credential::new(name, prefix, &secret)?)
+            }
+            "token" => Some(Credential::new("authorization", "Bearer ", &secret)?),
+            _ if secret.is_empty() => None,
+            _ => return Err(BAD),
+        };
+        Ok(Self {
+            label: label.to_owned(),
+            mode: mode.to_owned(),
+            endpoint,
+            program,
+            local,
+            manual,
+            credential,
+            expires: None,
+            profile: p,
+        })
+    }
+    async fn verify(mut self, mut progress: Progress, policy: Policy) -> Result<Account> {
+        policy.check()?;
+        let mut t = if let Some(program) = self.program.clone() {
+            Transport::Program(Box::new(local::Local::launch(program, &policy).await?))
+        } else {
+            let url = self.endpoint.clone().ok_or(BAD)?;
+            if self.mode == "oauth" && self.credential.is_none() {
+                let (key, until) =
+                    oauth::sign_in(&self.profile, &url, self.manual, &mut progress, &policy)
+                        .await?;
+                self.credential = Some(key);
+                self.expires = Some(until);
+            }
+            Transport::Web(Box::new(
+                Http::new(url, self.local, self.credential.clone(), policy.clone()).await?,
+            ))
+        };
+        let directory = timeout(Duration::from_secs(40), t.directory(self.profile.id))
+            .await
+            .map_err(|_| Error("PROVIDER_TIMEOUT"))??;
+        policy.check()?;
+        Ok(Account {
+            config: self,
+            directory,
+            at: now(),
+            failure: None,
+        })
+    }
+}
+struct Account {
+    config: Config,
+    directory: Directory,
+    at: i64,
+    failure: Option<Error>,
+}
+impl Account {
+    fn summary(&self, id: &str) -> Value {
+        let c = &self.config;
+        let host = c.endpoint.as_ref().map(Url::authority);
+        let expired = c.expires.is_some_and(|t| t <= now());
+        json!({"id":id,"provider":c.profile.id,"label":c.label,"verified":self.at,
+            "mode":c.mode,"host":host,"revision":self.directory.revision,"legacy":self.directory.legacy_sse,
+            "count":self.directory.names.len(),"local":c.local,"expires":c.expires,"expired":expired,
+            "error":self.failure.map(|e|e.0)})
+    }
+}
+struct Pending {
+    id: String,
+    account: String,
+    task: Option<JoinHandle<Result<Account>>>,
+    phase: Arc<Mutex<Phase>>,
+    sender: mpsc::Sender<String>,
+}
+impl Drop for Pending {
+    fn drop(&mut self) {
+        if let Some(t) = self.task.take() {
+            t.abort()
+        }
+    }
+}
+#[derive(Default)]
+pub struct DirectorySession {
+    accounts: BTreeMap<String, Account>,
+    pending: Option<Pending>,
+}
+impl DirectorySession {
+    pub fn snapshot(&mut self, value: &mut Value) -> Result<()> {
+        if value["offline"] == true {
+            self.pending = None;
+        }
+        let mut rows = Vec::new();
+        for (id, account) in &mut self.accounts {
+            if account.config.expires.is_some_and(|t| t <= now()) {
+                account.config.credential = None;
+            }
+            rows.push(account.summary(id));
+        }
+        value["servers"] = Value::Array(rows);
+        value["profiles"] = profiles::definitions()?;
+        Ok(())
+    }
+    fn start(&mut self, config: Config, account: String, policy: Policy) -> Result<Value> {
+        if self.pending.is_some() {
+            return Err(Error("CONNECTION_BUSY"));
+        }
+        if !self.accounts.contains_key(&account) && self.accounts.len() >= 32 {
+            return Err(Error("QUOTA_EXCEEDED"));
+        }
+        policy.check()?;
+        let phase = Arc::new(Mutex::new(Phase::Checking));
+        let (sender, client) = mpsc::channel(1);
+        let progress = Progress {
+            phase: phase.clone(),
+            client,
+        };
+        let task = tokio::spawn(async move {
+            let guard = policy.clone();
+            tokio::select! {
+                v=timeout(Duration::from_secs(850),config.verify(progress,policy))=>v.map_err(|_|Error("PROVIDER_TIMEOUT"))?,
+                e=async{loop{
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    if let Err(e)=guard.check(){break e}
+                }}=>Err(e)
+            }
+        });
+        let tag = id();
+        let v = json!({"attempt":tag});
+        self.pending = Some(Pending {
+            id: tag,
+            account,
+            task: Some(task),
+            phase,
+            sender,
+        });
+        Ok(v)
+    }
+    fn current(&self, p: &Value) -> Result<&Pending> {
+        let attempt = field(p, "attempt")?;
+        self.pending
+            .as_ref()
+            .filter(|t| t.id == attempt)
+            .ok_or(MISSING)
+    }
+    async fn progress(&mut self, db: Db, p: &Value) -> Result<Value> {
+        let pending = self.current(p)?;
+        if !pending.task.as_ref().is_some_and(JoinHandle::is_finished) {
+            let mut phase = pending.phase.lock().unwrap();
+            return Ok(match &mut *phase {
+                Phase::Checking => json!({"phase":"checking"}),
+                Phase::Register { document, cimd } => {
+                    json!({"phase":"registration","registration":document,"cimd":cimd})
+                }
+                Phase::Browser(url) => {
+                    json!({"phase":"browser","authorize":url.take().map(String::from)})
+                }
+            });
+        }
+        let mut pending = self.pending.take().ok_or(MISSING)?;
+        let result = pending
+            .task
+            .take()
+            .ok_or(MISSING)?
+            .await
+            .map_err(|_| Error("PROVIDER_ERROR"))?;
+        match result {
+            Ok(account) => {
+                Policy(db.clone()).check()?;
+                if account.config.profile.id == "google.design" {
+                    db.lock().unwrap().google_enabled(true)?
+                }
+                let summary = account.summary(&pending.account);
+                self.accounts.insert(pending.account.clone(), account);
+                Ok(json!({"phase":"connected","account":summary}))
+            }
+            Err(e) => {
+                if let Some(a) = self.accounts.get_mut(&pending.account) {
+                    a.failure = Some(e)
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Only called for a manager peer after the broker verifies the executable.
+    pub async fn request(&mut self, db: Db, method: &str, p: Value) -> Result<Value> {
+        match method {
+            "servers.inspect" => {
+                keys(&p, &["path", "args"])?;
+                let program = local::Program::parse(&p)?;
+                tokio::task::spawn_blocking(move || local::inspect(program))
+                    .await
+                    .map_err(|_| BAD)?
+            }
+            "servers.start" => {
+                let c = Config::parse(p)?;
+                let account = if c.profile.id == "google.design" {
+                    String::from("google.design")
+                } else {
+                    id()
+                };
+                self.start(c, account, Policy(db))
+            }
+            "servers.progress" => self.progress(db, &p).await,
+            "servers.register" => {
+                let pending = self.current(&p)?;
+                let mut phase = pending.phase.lock().unwrap();
+                if !matches!(*phase, Phase::Register { .. }) {
+                    return Err(MISSING);
+                }
+                let client = p["client"]
+                    .as_str()
+                    .filter(|c| !c.is_empty() && c.len() <= 1024)
+                    .ok_or(BAD)?;
+                pending.sender.try_send(client.into()).map_err(|_| BAD)?;
+                *phase = Phase::Checking;
+                Ok(json!({}))
+            }
+            "servers.cancel" => {
+                self.current(&p)?;
+                self.pending = None;
+                Ok(json!({}))
+            }
+            "servers.tools" => {
+                let account = field(&p, "account")?;
+                let a = self.accounts.get(account).ok_or(MISSING)?;
+                Ok(json!({"account":a.summary(account),"tools":a.directory.names}))
+            }
+            "servers.recheck" => {
+                let account = field(&p, "account")?;
+                let c = self.accounts.get(account).ok_or(MISSING)?.config.clone();
+                if c.local {
+                    return Err(Error("LOCAL_APPROVAL"));
+                }
+                if c.expires.is_some_and(|t| t <= now()) {
+                    return Err(Error("AUTH_REQUIRED"));
+                }
+                self.start(c, account.into(), Policy(db))
+            }
+            "servers.disconnect" => {
+                let account = field(&p, "account")?;
+                if self.pending.as_ref().is_some_and(|x| x.account == account) {
+                    self.pending = None;
+                }
+                if account == "google.design" {
+                    db.lock().unwrap().google_enabled(false)?
+                } else if !self.accounts.contains_key(account) {
+                    return Err(MISSING);
+                }
+                self.accounts.remove(account);
+                Ok(json!({}))
+            }
+            _ => Err(Error("METHOD_NOT_FOUND")),
+        }
+    }
+}
+
+impl Hub {
+    // Google needs no account. Disconnect is a durable opt-out across all three
+    // operations. Drop previous "always" consent, but never re-enable a denied app.
+    fn google_enabled(&mut self, enabled: bool) -> Result<()> {
+        for op in catalog::OPS
+            .iter()
+            .filter(|op| op.provider == "google.design")
+        {
+            self.local(op)?;
+        }
+        let tx = self.db.transaction()?;
+        if enabled {
+            tx.execute("UPDATE connections SET state='ready',epoch=epoch+1 WHERE profile='user' AND definition='google.design' AND state='disabled'",[])?;
+        } else {
+            tx.execute("UPDATE connections SET state='disabled',epoch=epoch+1 WHERE profile='user' AND definition='google.design' AND state='ready'",[])?;
+            tx.execute("UPDATE grants SET epoch=epoch+1,policy_ref=CASE WHEN policy_ref='always' THEN 'ask' ELSE policy_ref END WHERE profile='user' AND connection IN (SELECT id FROM connections WHERE profile='user' AND definition='google.design')",[])?;
+            tx.execute("UPDATE jobs SET status='cancelled',revision=revision+1,updated_ms=? WHERE status IN ('queued','dispatching') AND connection IN (SELECT id FROM connections WHERE profile='user' AND definition='google.design')",[now()])?;
+            tx.execute("UPDATE offers SET state='cancelled' WHERE state IN ('ready','queued') AND job IN (SELECT id FROM jobs WHERE connection IN (SELECT id FROM connections WHERE profile='user' AND definition='google.design'))",[])?;
+        }
+        tx.commit()?;
+        if !enabled {
+            self.plans.retain(|_, p| p.op.provider != "google.design");
+        }
+        Ok(())
+    }
+}

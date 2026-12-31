@@ -1,0 +1,14 @@
+{
+  "name": "hub-chroma-catalog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic TypeScript-AST extraction and golden check for the vendored chroma marketplace catalog.",
+  "scripts": {
+    "check": "node --experimental-strip-types check.ts",
+    "test": "node --experimental-strip-types --test check.test.ts"
+  },
+  "dependencies": {
+    "typescript": "5.9.3"
+  }
+}

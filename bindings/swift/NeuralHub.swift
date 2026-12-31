@@ -1,0 +1,118 @@
+import Foundation
+import NeuralHubC
+
+public struct HubDelivery: Sendable {
+  public let id: String
+  public let output: Data
+  public let file: URL?
+}
+public enum NeuralHub {
+  public static func create(_ kinds: [String], existing: Bool = false) async throws -> HubDelivery {
+    try await Task.detached(priority: .userInitiated) {
+      let unavailable = NSError(
+        domain: "NeuralHub", code: 1,
+        userInfo: [NSLocalizedDescriptionKey: "Install or reconnect Neural Hub to continue."])
+      guard let raw = hub_compose(kinds.joined(separator: ","), existing) else { throw unavailable }
+      defer { hub_string_free(raw) }
+      let bytes = Data(String(cString: raw).utf8)
+      guard let result = try JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
+        throw unavailable
+      }
+      if let kind = result["error"] as? String {
+        let message: String
+        switch kind {
+        case "NO_PENDING_OFFER": message = "No media is waiting for this editor."
+        case "ALREADY_RECEIVED": message = "This item has already been received."
+        case "REQUEST_ENDED": message = "The creation request ended without a result."
+        case "PEER_DENIED": message = "This build needs to be enrolled with Neural Hub."
+        case "LEASE_EXPIRED": message = "This offer expired. Send it again from Hub Activity."
+        case "GRANT_REQUIRED": message = "Review access for this editor in Neural Hub."
+        case "INVALID_ARTIFACT":
+          message = "The file did not pass verification. Nothing was imported."
+        case "VERSION_MISMATCH":
+          message = "Update the editor and Neural Hub to compatible versions."
+        default: throw unavailable
+        }
+        throw NSError(domain: "NeuralHub", code: 2, userInfo: [NSLocalizedDescriptionKey: message])
+      }
+      guard let id = result["id"] as? String, let output = result["output"] as? [String: Any],
+        let kind = output["kind"] as? String, kinds.contains(kind)
+      else { throw unavailable }
+      return HubDelivery(
+        id: id, output: try JSONSerialization.data(withJSONObject: output),
+        file: (result["path"] as? String).map { URL(fileURLWithPath: $0) })
+    }.value
+  }
+}
+extension NeuralHub {
+  public static func inspectAudio(_ url: URL) async throws -> String {
+    try await Task.detached {
+      let file = try FileHandle(forReadingFrom: url)
+      defer { try? file.close() }
+      let bytes = try file.read(upToCount: (8 << 20) + 1) ?? Data()
+      guard
+        let raw = bytes.withUnsafeBytes({
+          hub_inventory(true, $0.bindMemory(to: UInt8.self).baseAddress, $0.count)
+        })
+      else { return "This configuration cannot be inventoried." }
+      defer { hub_string_free(raw) }
+      let result =
+        try JSONSerialization.jsonObject(with: Data(String(cString: raw).utf8)) as? [String: Any]
+      guard let summary = result?["summary"] as? [String: Int] else {
+        return "Unable to read the server list. The original file was left in place."
+      }
+      return summary.isEmpty
+        ? "No saved connections."
+        : summary.sorted { $0.key < $1.key }.map { "\($0.value) \($0.key)" }.joined(
+          separator: " · ")
+    }.value
+  }
+}
+
+extension NeuralHub {
+  public static func validateImport(_ id: String) async -> Bool {
+    await Task.detached { hub_intake(id, nil) }.value
+  }
+  public static func recordImport(_ id: String, transaction: String) async -> Bool {
+    await Task.detached { hub_intake(id, transaction) }.value
+  }
+}
+
+#if os(macOS)
+  import SwiftUI
+
+  /// Shared native control. Navigation cannot grant access or run an operation.
+  public struct HubConnectionsButton: View {
+    private let compact: Bool
+    @State private var opening = false
+    @State private var unavailable = false
+
+    public init(compact: Bool = false) { self.compact = compact }
+
+    public var body: some View {
+      Button {
+        opening = true
+        Task {
+          let opened = await Task.detached(priority: .userInitiated) { hub_open_connections() }
+            .value
+          opening = false
+          unavailable = !opened
+        }
+      } label: {
+        if compact {
+          Image(systemName: "slider.horizontal.3")
+        } else {
+          Text("Manage Hub Connections…")
+        }
+      }
+      .disabled(opening)
+      .help("Manage Hub Connections")
+      .accessibilityLabel("Manage Hub Connections")
+      .alert("Couldn’t Open Neural Hub", isPresented: $unavailable) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text("Open the matching build of Neural Hub and check this editor’s registration.")
+      }
+    }
+  }
+#endif

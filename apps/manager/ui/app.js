@@ -1,0 +1,564 @@
+"use strict";
+
+const APPS = ["chroma", "vektor", "audacity", "ovp"];
+const ROUTES = {
+  discover: { title: "Discover", sub: "Browse the capability catalog and preview results." },
+  connections: { title: "Connections", sub: "Review granted editors and toggle per-app access." },
+  activity: { title: "Activity", sub: "Track jobs and cancel queued work." },
+  settings: { title: "Settings", sub: "Offline mode, diagnostics and storage." }
+};
+const OP_FIELDS = {
+  "icon.search.v1": ["query"],
+  "icon.find.v1": ["query"], "font.find.v1": ["query"], "palette.generate.v1": ["seed"],
+  "palette.local.v1": ["seed"],
+  "font.search.v1": ["query"],
+  "audio.tone.v1": ["frequency", "duration"],
+  "image.swatch.v1": ["seed"]
+};
+const KINDS = {"icon.search.v1":"svg.v1","palette.local.v1":"paletteRoles.v1","palette.generate.v1":"paletteRoles.v1","audio.tone.v1":"audio.wav.v1","image.swatch.v1":"image.png.v1","font.search.v1":"fontMatches.v1","font.find.v1":"fontMatches.v1","icon.find.v1":"iconMatches.v1"};
+const REMOTE = new Set(["palette.generate.v1","icon.find.v1","font.find.v1"]);
+const APPLABEL = {chroma:"NeuralChroma", vektor:"Neural Vektor", audacity:"Audacity Studio", ovp:"OVP Studio",manager:"Neural Hub"};
+const SAMPLE_QUERIES = ["star", "heart", "camera", "sun", "search", "music", "home"];
+
+const ui = {
+  route: "discover",
+  search: "",
+  category: "all",
+  app: "all",
+  status: "all",
+  editor: "chroma",
+  requestId: "",
+  operation: "icon.search.v1",
+  args: { query: "star", seed: "#16697A", frequency: 440, duration: 1 },
+  result: null,
+  settingsOut: ""
+};
+let snap = { offline: false, catalog: [], connections: [], jobs: [], requests: [] };
+let polling = false;
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined && text !== null) n.textContent = text;
+  return n;
+}
+
+function invoke(method, params) {
+  const core = window.__TAURI__ && window.__TAURI__.core;
+  if (!core || typeof core.invoke !== "function") {
+    return Promise.reject(new Error("Tauri shell unavailable. Open this UI inside the Tauri app."));
+  }
+  return core.invoke("hub", { method, params: params || {} });
+}
+
+function showError(msg) {
+  const box = document.getElementById("formError");
+  if (!msg) { box.hidden = true; box.textContent = ""; return; }
+  box.hidden = false;
+  box.textContent = msg;
+}
+
+function announce(msg) {
+  document.getElementById("live").textContent = msg;
+}
+
+function shellAvailable() {
+  const core = window.__TAURI__ && window.__TAURI__.core;
+  return !!(core && typeof core.invoke === "function");
+}
+
+function withPreservedFocus(fn) {
+  const a = document.activeElement;
+  const id = a && a.id ? a.id : null;
+  const val = a && ("value" in a) ? a.value : null;
+  const sel = a && typeof a.selectionStart === "number"
+    ? { s: a.selectionStart, e: a.selectionEnd } : null;
+  fn();
+  if (id) {
+    const n = document.getElementById(id);
+    if (n && document.activeElement !== n && (n.tagName === "INPUT" || n.tagName === "SELECT" || n.tagName === "TEXTAREA")) {
+      if (val !== null && "value" in n && n.value !== val && (n.type !== "checkbox")) {
+        // Keep the user's in-progress edit; do not overwrite.
+        if (n.id === "searchInput" || n.id === "argQuery" || n.id === "argSeed" || n.id === "argFreq" || n.id === "argDur") {
+          n.value = val;
+        }
+      }
+      if (document.activeElement && document.activeElement !== document.body) return;
+      n.focus({ preventScroll: true });
+      if (sel && typeof n.setSelectionRange === "function" && n.type !== "number") {
+        try { n.setSelectionRange(sel.s, sel.e); } catch (e) { /* keep focus only */ }
+      }
+    }
+  }
+}
+
+async function refresh() {
+  if (!shellAvailable()) {
+    const note = document.getElementById("shellNote");
+    note.hidden = false;
+    note.textContent = "Tauri shell not detected. Launch inside the app to load live state.";
+    renderAll();
+    return;
+  }
+  try {
+    const next = await invoke("state.snapshot", {});
+    const pending = (next.requests || []).find(r=>r.state==="open" && !snap.requests.some(old=>old.id===r.id));
+    if (APPS.includes(next.manageAccess) && !document.getElementById("disclosure").open) {
+      ui.editor = next.manageAccess;
+      setRoute("connections");
+    } else if (pending && !ui.requestId && !document.getElementById("disclosure").open) {
+      ui.editor = pending.app;
+      ui.app = pending.app;
+      ui.requestId = pending.id;
+      ui.result = null;
+      setRoute("discover");
+      ui.requestId = pending.id;
+    }
+    snap = {
+      offline: !!next.offline,
+      catalog: Array.isArray(next.catalog) ? next.catalog : [],
+      connections: Array.isArray(next.connections) ? next.connections : [],
+      jobs: Array.isArray(next.jobs) ? next.jobs : [],
+      requests: Array.isArray(next.requests) ? next.requests : []
+    };
+    showError("");
+  } catch (err) {
+    showError(err && err.message ? err.message : String(err));
+  }
+  withPreservedFocus(renderAll);
+}
+
+function startPolling() {
+  if (polling) return;
+  polling = true;
+  window.setInterval(() => {
+    if (document.hidden) return;
+    const a = document.activeElement;
+    const typing = a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA") &&
+      (a.id === "argQuery" || a.id === "argSeed" || a.id === "argFreq" || a.id === "argDur" || a.id === "searchInput");
+    if (typing) return; // never clobber an in-progress edit
+    refresh();
+  }, 5000);
+}
+
+function setRoute(route) {
+  if (!ROUTES[route]) return;
+  ui.route = route;
+  document.getElementById("routeTitle").textContent = ROUTES[route].title;
+  document.getElementById("routeSub").textContent = ROUTES[route].sub;
+  const btns = document.querySelectorAll(".nav-btn");
+  btns.forEach((b) => {
+    if (b.dataset.route === route) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  ["discover", "connections", "activity", "settings"].forEach((r) => {
+    document.getElementById("view-" + r).hidden = r !== route;
+  });
+  withPreservedFocus(renderAll);
+}
+
+function renderAll() {
+  const pill = document.getElementById("offlinePill");
+  pill.textContent = snap.offline ? "Offline" : "Online";
+  pill.classList.toggle("off", !!snap.offline);
+  const t = document.getElementById("offlineToggle");
+  t.textContent = snap.offline ? "Turn offline off" : "Turn offline on";
+  t.setAttribute("aria-pressed", snap.offline ? "true" : "false");
+  renderComposer();
+  renderCatalog();
+  renderConnections();
+  renderActivity();
+}
+
+function editorRequests() {
+  return snap.requests.filter((r) => r.app === ui.editor && r.state === "open");
+}
+
+function renderComposer() {
+  const reqSel = document.getElementById("requestSel");
+  const prev = ui.requestId;
+  while (reqSel.firstChild) reqSel.removeChild(reqSel.firstChild);
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = "Preview here";
+  reqSel.appendChild(none);
+  editorRequests().forEach((r) => {
+    const o = document.createElement("option");
+    o.value = r.id;
+    o.textContent = "Send to " + APPLABEL[r.app] + " · " + r.id.slice(0,6);
+    reqSel.appendChild(o);
+  });
+  ui.requestId = editorRequests().some((r) => r.id === prev) ? prev : "";
+  reqSel.value = ui.requestId;
+
+  document.getElementById("editorSel").value = ui.editor;
+  const request = editorRequests().find(r=>r.id===ui.requestId);
+  const selector = document.getElementById("opSel");
+  for(const option of selector.options) {
+    const op = option.value;
+    option.disabled = Boolean(request && (!request.kinds.includes(KINDS[op]) || !snap.connections.some(c => c.operation === op && c.apps.includes(request.app)))) || (REMOTE.has(op) && snap.offline);
+    option.hidden = Boolean(request && !request.kinds.includes(KINDS[op]));
+  }
+  if (!Array.from(selector.options).some(o=>o.value===ui.operation&&!o.disabled)) {
+    ui.operation = Array.from(selector.options).find(o=>!o.disabled)?.value || "";
+  }
+  selector.value = ui.operation;
+  document.getElementById("runBtn").textContent = request ? "Create for " + APPLABEL[ui.editor] : "Preview";
+  document.querySelector('label[for="argQuery"]').textContent = ui.operation==="font.find.v1"?"Language (for example en_Latn)":"Search";
+
+  const fields = OP_FIELDS[ui.operation] || [];
+  document.getElementById("argQueryWrap").style.display = fields.includes("query") ? "" : "none";
+  document.getElementById("argSeedWrap").style.display = fields.includes("seed") ? "" : "none";
+  document.getElementById("argFreqWrap").style.display = fields.includes("frequency") ? "" : "none";
+  document.getElementById("argDurWrap").style.display = fields.includes("duration") ? "" : "none";
+
+  const mode = document.getElementById("modeText");
+  mode.textContent = ui.requestId
+    ? APPLABEL[ui.editor] + " will receive the result for review."
+    : "Preview in Neural Hub only.";
+
+  const chips = document.getElementById("queryChips");
+  while (chips.firstChild) chips.removeChild(chips.firstChild);
+  if (ui.operation === "icon.search.v1") {
+    SAMPLE_QUERIES.forEach((q) => {
+      const b = el("button", "chip", q);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        ui.args.query = q;
+        document.getElementById("argQuery").value = q;
+      });
+      chips.appendChild(b);
+    });
+  }
+  renderResult();
+}
+
+function buildArgs() {
+  const fields = OP_FIELDS[ui.operation] || [];
+  const args = {};
+  if (fields.includes("query")) args.query = String(ui.args.query || "").trim();
+  if (fields.includes("seed")) args.seed = String(ui.args.seed || "").trim();
+  if (fields.includes("frequency")) args.frequency = Number(ui.args.frequency);
+  if (fields.includes("duration")) args.duration = Number(ui.args.duration);
+  return args;
+}
+
+async function runPreview() {
+  showError("");
+  const args = buildArgs();
+  const operation = ui.operation, id = ui.requestId, editor = ui.editor;
+  if (!operation) return showError("No compatible operation is available.");
+  let consent;
+  if (REMOTE.has(operation) && !(id && snap.connections.some(c => c.operation === operation && c.remembered?.includes(editor)))) {
+    const dialog = document.getElementById("disclosure");
+    const target = id ? APPLABEL[editor] : "Neural Hub";
+    document.getElementById("outbound").textContent = target + " requests " +
+      (operation==="font.find.v1" ? "web font names for language " : operation==="icon.find.v1" ? "symbol names matching " : "a color scheme for ") + (args.seed || args.query);
+    document.getElementById("always").hidden = !id;
+    dialog.returnValue="cancel";
+    dialog.showModal();
+    consent=await new Promise(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue),{once:true}));
+    if(!["once","always"].includes(consent))return;
+  }
+  if (args.query !== undefined && !args.query) {
+    showError("Enter a query before running a preview.");
+    return;
+  }
+  if (args.seed !== undefined && !/^#[0-9a-fA-F]{6}$/.test(args.seed)) {
+    showError("Seed must be a hex color like #16697A.");
+    return;
+  }
+  const btn = document.getElementById("runBtn");
+  btn.disabled = true;
+  try {
+    let out;
+    if (id) {
+      await invoke("composer.submit", { id, operation, args, consent });
+      ui.requestId = "";
+      await refresh();
+      out = {kind:"delivery",message:"Follow progress in Activity. Review the result in " + APPLABEL[editor] + "."};
+    } else {
+      out = await invoke("preview.run", { operation, args, consent });
+      if (out.jobId) {
+        const jobId = out.jobId;
+        for(let i=0; i<120; i++) {
+          const job=await invoke("jobs.get",{jobId});
+          if(job.state==="ready"){out=job.output;break}
+          if(!["queued","dispatching"].includes(job.state))throw Error("The lookup stopped. Check Activity.");
+          await new Promise(resolve=>setTimeout(resolve,500));
+        }
+        if(out.jobId)throw Error("Lookup still pending. Check Activity.");
+      }
+    }
+    ui.result = out || {};
+    announce("Preview result received.");
+  } catch (err) {
+    ui.result = null;
+    showError(err && err.message ? err.message : String(err));
+  } finally {
+    btn.disabled = false;
+  }
+  renderResult();
+}
+
+function renderResult() {
+  const box = document.getElementById("resultBox");
+  while (box.firstChild) box.removeChild(box.firstChild);
+  if (!ui.result) { box.hidden = true; return; }
+  box.hidden = false;
+  box.appendChild(el("h3", null, ui.result.kind==="delivery"?"Request sent":"Preview"));
+  if (ui.result.roles && typeof ui.result.roles === "object") {
+    const dl = el("dl");
+    Object.keys(ui.result.roles).forEach((k) => {
+      dl.appendChild(el("dt", null, k));
+      const value = el("dd", null, String(ui.result.roles[k]));
+      const swatch = el("span","swatch");
+      swatch.style.backgroundColor = ui.result.roles[k];
+      value.prepend(swatch); dl.appendChild(value);
+    });
+    box.appendChild(dl);
+  }
+  if (Array.isArray(ui.result.matches)) {
+    const list = el("ul");
+    ui.result.matches.forEach((m) => list.appendChild(el("li", null, String(m))));
+    box.appendChild(el("p", "muted", "Matches:"));
+    box.appendChild(list);
+  }
+  if (ui.result.message) box.appendChild(el("p", null, String(ui.result.message)));
+  if (!ui.result.roles && !ui.result.matches && !ui.result.message) {
+    box.appendChild(el("p", "muted", "No displayable payload returned."));
+  }
+}
+
+function filteredCatalog() {
+  const q = ui.search.trim().toLowerCase();
+  return snap.catalog.filter((c) => {
+    if (ui.category !== "all" && c.category !== ui.category) return false;
+    if (ui.app !== "all" && !(c.apps || []).includes(ui.app)) return false;
+    if (ui.status !== "all" && c.status !== ui.status) return false;
+    if (!q) return true;
+    const hay = [c.name, c.description, c.id, (c.operations || []).join(" ")].join(" ").toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderCatalog() {
+  const catSel = document.getElementById("catSel");
+  const cats = Array.from(new Set(snap.catalog.map((c) => c.category).filter(Boolean))).sort();
+  const keep = ui.category;
+  while (catSel.firstChild) catSel.removeChild(catSel.firstChild);
+  const all = document.createElement("option");
+  all.value = "all";
+  all.textContent = "All";
+  catSel.appendChild(all);
+  cats.forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c;
+    o.textContent = c;
+    catSel.appendChild(o);
+  });
+  ui.category = cats.includes(keep) ? keep : "all";
+  catSel.value = ui.category;
+  document.getElementById("appSel").value = ui.app;
+  document.getElementById("statusSel").value = ui.status;
+
+  const list = filteredCatalog();
+  document.getElementById("catalogCount").textContent =
+    list.length + " of " + snap.catalog.length + " capabilities shown.";
+  const wrap = document.getElementById("cards");
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+  if (!list.length) {
+    wrap.appendChild(el("p", "muted", "No capabilities match these filters."));
+    return;
+  }
+  list.forEach((c) => {
+    const card = el("article", "card" + (c.status === "unverified" ? " locked" : ""));
+    card.appendChild(el("h3", null, c.name || c.id));
+    const badge = el("span", "badge " + (c.status === "available" ? "ok" : "lock"),
+      c.status === "available" ? "Available" : "Locked · pending verification");
+    card.appendChild(badge);
+    if (c.description) card.appendChild(el("p", null, c.description));
+    card.appendChild(el("p", "muted", "Category: " + (c.category || "—") + " · Apps: " + (c.apps || []).join(", ")));
+    if (c.offline) card.appendChild(el("p", "muted", "Works offline."));
+    if (!c.offline && snap.offline && c.status==="available") card.appendChild(el("p","muted","Turn off offline mode in Settings to use this service."));
+    if (Array.isArray(c.operations) && c.operations.length) {
+      const ul = el("ul", "ops");
+      for (const op of c.operations) {
+        const choice=Array.from(document.getElementById("opSel").options).find(o=>o.value===op);
+        if (!choice || choice.hidden) continue;
+        const use=el("button","chip",choice.textContent);
+        use.disabled=choice.disabled;
+        use.onclick=()=>{ui.operation=op;ui.result=null;renderComposer();document.getElementById("opSel").focus()};
+        ul.appendChild(use);
+      }
+      card.appendChild(ul);
+    }
+    wrap.appendChild(card);
+  });
+}
+
+function renderConnections() {
+  const wrap = document.getElementById("connList");
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+  if (!snap.connections.length) {
+    wrap.appendChild(el("p", "muted", "No connections yet."));
+    return;
+  }
+  snap.connections.forEach((conn) => {
+    const card = el("div", "row-card");
+    card.appendChild(el("strong", null, (conn.name || conn.id) + " · " + (conn.state || "unknown")));
+    const grants = el("div", "grants");
+    (conn.eligible || APPS).forEach((app) => {
+      const label = el("label", "grant");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = (conn.apps || []).includes(app);
+      box.setAttribute("aria-label", "Grant " + app + " on " + conn.id);
+      box.addEventListener("change", async () => {
+        box.disabled = true;
+        try {
+          await invoke("grants.set", {
+            connectionId: conn.id, app, enabled: box.checked, expectedEpoch: conn.epoch
+          });
+          announce("Grant updated for " + app + ".");
+          await refresh();
+        } catch (err) {
+          box.checked = !box.checked;
+          showError(err && err.message ? err.message : String(err));
+        } finally {
+          box.disabled = false;
+        }
+      });
+      label.appendChild(box);
+      label.appendChild(document.createTextNode(APPLABEL[app]));
+      grants.appendChild(label);
+    });
+    card.appendChild(grants);
+    wrap.appendChild(card);
+  });
+}
+
+function renderActivity() {
+  const wrap = document.getElementById("jobList");
+  while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+  if (!snap.jobs.length) {
+    wrap.appendChild(el("p", "muted", "No jobs."));
+    return;
+  }
+  snap.jobs.forEach((j) => {
+    const card = el("div", "row-card");
+    card.appendChild(el("strong", null, APPLABEL[j.app] + " · " + (j.state==="outcome_unknown"?"Outcome unknown. Check provider history.":j.error || j.delivery || j.state)));
+    card.appendChild(el("span", "muted", (j.operation || "—") + " · revision " + (j.revision === undefined ? "—" : j.revision)));
+    const btn = el("button", "btn secondary", "Cancel job");
+    btn.type = "button";
+    btn.disabled = !(j.state === "queued" || j.state === "running" || j.state === "pending");
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        await invoke("jobs.cancel", { jobId: j.jobId });
+        announce("Cancel requested for " + j.jobId + ".");
+        await refresh();
+      } catch (err) {
+        showError(err && err.message ? err.message : String(err));
+        btn.disabled = false;
+      }
+    });
+    if (j.state === "ready" && !["offered","delivered"].includes(j.delivery) && ["chroma","audacity"].includes(j.app)
+        && ["image.swatch.v1","audio.tone.v1"].includes(j.operation)) {
+      const share = el("button","btn secondary","Send to OVP Studio");
+      share.addEventListener("click", async () => {
+        share.disabled = true;
+        try {
+          await invoke("handoffs.create",{jobId:j.jobId,recipient:"ovp"});
+          announce("Choose Import from Neural Hub in OVP Studio within ten minutes.");
+          await refresh();
+        } catch(e) {showError(String(e)); share.disabled=false;}
+      });
+      card.appendChild(share);
+    } else if (!btn.disabled) card.appendChild(btn);
+    wrap.appendChild(card);
+  });
+}
+
+function renderSettingsOut() {
+  const box = document.getElementById("settingsOut");
+  while (box.firstChild) box.removeChild(box.firstChild);
+  if (!ui.settingsOut) { box.hidden = true; return; }
+  box.hidden = false;
+  box.appendChild(el("p", null, ui.settingsOut));
+}
+
+function bind() {
+  document.querySelectorAll(".nav-btn").forEach((b) => {
+    b.addEventListener("click", () => setRoute(b.dataset.route));
+  });
+  document.getElementById("refreshBtn").addEventListener("click", refresh);
+  document.getElementById("searchInput").addEventListener("input", (e) => {
+    ui.search = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("catSel").addEventListener("change", (e) => {
+    ui.category = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("appSel").addEventListener("change", (e) => {
+    ui.app = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("statusSel").addEventListener("change", (e) => {
+    ui.status = e.target.value;
+    renderCatalog();
+  });
+  document.getElementById("editorSel").addEventListener("change", (e) => {
+    ui.editor = e.target.value;
+    ui.requestId = "";
+    renderComposer();
+  });
+  document.getElementById("requestSel").addEventListener("change", (e) => {
+    ui.requestId = e.target.value;
+    renderComposer();
+  });
+  document.getElementById("opSel").addEventListener("change", (e) => {
+    ui.operation = e.target.value;
+    ui.result = null;
+    renderComposer();
+  });
+  document.getElementById("argQuery").addEventListener("input", (e) => { ui.args.query = e.target.value; });
+  document.getElementById("argSeed").addEventListener("input", (e) => { ui.args.seed = e.target.value; });
+  document.getElementById("argFreq").addEventListener("input", (e) => { ui.args.frequency = e.target.value; });
+  document.getElementById("argDur").addEventListener("input", (e) => { ui.args.duration = e.target.value; });
+  document.getElementById("runBtn").addEventListener("click", runPreview);
+  document.getElementById("offlineToggle").addEventListener("click", async () => {
+    try {
+      await invoke("settings.set", { offline: !snap.offline });
+      await refresh();
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    }
+  });
+  document.getElementById("diagBtn").addEventListener("click", async () => {
+    try {
+      const out = await invoke("diagnostics.export", {});
+      ui.settingsOut = (out && out.message) ? out.message : "Diagnostics exported.";
+    } catch (err) {
+      ui.settingsOut = err && err.message ? err.message : String(err);
+    }
+    renderSettingsOut();
+  });
+  document.getElementById("pruneBtn").addEventListener("click", async () => {
+    try {
+      const out = await invoke("storage.prune", {});
+      ui.settingsOut = (out && out.message) ? out.message : "Storage pruned.";
+      await refresh();
+    } catch (err) {
+      ui.settingsOut = err && err.message ? err.message : String(err);
+    }
+    renderSettingsOut();
+  });
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  bind();
+  refresh();
+  startPolling();
+});

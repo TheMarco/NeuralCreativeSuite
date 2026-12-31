@@ -1,0 +1,27 @@
+--- a/modernization/macos/Dock.swift
++++ b/modernization/macos/Dock.swift
+@@ -141,6 +141,9 @@
+     var body: some View {
+         VStack {
+             Swatches(color: $app.foreground, compact: compact)
++            #if canImport(NeuralHub)
++            HubPalette(app: app)
++            #endif
+         }.padding(.horizontal, 10).padding(.vertical, compact ? 6 : 9)
+     }
+ }
+--- a/modernization/packaging/build_macos_release.sh
++++ b/modernization/packaging/build_macos_release.sh
+@@ -59,7 +59,11 @@
+ echo "==> [2/6] Building desktop binary"
+ if (( SWIFTUI )); then
+   DESKTOP_SRC="$BUILD_DIR/modernization/NeuralChromaMac"
+-  swiftc -parse-as-library -O -target "$ARCH-apple-macosx15.0" \
++  hub_flags=()
++  if [[ -n "${NEURAL_HUB_SDK:-}" ]]; then
++    hub_flags=(-I "$NEURAL_HUB_SDK" -L "$NEURAL_HUB_SDK" -lNeuralHub -lhub_client -framework Security)
++  fi
++  swiftc ${hub_flags[@]+"${hub_flags[@]}"} -parse-as-library -O -target "$ARCH-apple-macosx15.0" \
+     "$REPO_ROOT"/modernization/macos/*.swift -o "$DESKTOP_SRC"
+ elif [[ -n "$WORKDAY_RUNTIME" ]]; then
+   (cd "$DESKTOP_DIR" && pnpm build && cd src-tauri && cargo build --locked --profile workday --features tauri/custom-protocol,workday --bin gimp-next-desktop)
