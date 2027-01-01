@@ -85,14 +85,16 @@
   struct GuidePlacement {
     let target: CGRect
     let center: CGPoint
+    let canMove: Bool
 
-    init(_ rect: CGRect?, workspace: CGSize, card: CGSize) {
+    init(_ rect: CGRect?, workspace: CGSize, card: CGSize, alternate: Bool = false) {
       let bounds = CGRect(origin: .zero, size: workspace)
       let anchor = rect?.intersection(bounds) ?? .null
       target = anchor
       let width = card.width
       let height = card.height
       let margin: CGFloat = 14
+      var overlaps = false
       var x = workspace.width - width - margin
       var y = workspace.height - height - margin
       if !anchor.isEmpty {
@@ -107,11 +109,17 @@
         } else if anchor.minY >= height + margin * 2 {
           y = anchor.minY - height - margin
         } else {
-          // A waveform or canvas may span the workspace. Keep its center clear.
-          x = anchor.midX < workspace.width / 2 ? workspace.width - width - margin : margin
-          y = anchor.midY < workspace.height / 2 ? workspace.height - height - margin : margin
+          // A waveform or canvas may span the whole workspace. Offer the
+          // opposite corner without touching the selection or the lesson.
+          overlaps = true
+          let right = (anchor.midX < workspace.width / 2) != alternate
+          let bottom = (anchor.midY < workspace.height / 2) != alternate
+          x = right ? workspace.width - width - margin : margin
+          y = bottom ? workspace.height - height - margin : margin
         }
       }
+      canMove = overlaps && (workspace.width > width + 2 * margin
+        || workspace.height > height + 2 * margin)
       center = CGPoint(
         x: min(max(margin, x), max(margin, workspace.width - margin - width)) + width / 2,
         y: min(max(margin, y), max(margin, workspace.height - margin - height)) + height / 2)
@@ -125,10 +133,12 @@
     let size: CGSize
     let rect: CGRect?
     @State private var height: CGFloat = 200
+    @State private var alternate = false
     var body: some View {
       let width = min(334, max(160, size.width - 28))
       let location = GuidePlacement(
-        rect, workspace: size, card: CGSize(width: width, height: height))
+        rect, workspace: size, card: CGSize(width: width, height: height),
+        alternate: alternate)
       let anchor = location.target
       if !anchor.isEmpty {
         RoundedRectangle(cornerRadius: 7)
@@ -137,7 +147,10 @@
           .position(x: anchor.midX, y: anchor.midY)
           .allowsHitTesting(false).accessibilityHidden(true)
       }
-      GuideCard(model: model, lesson: lesson, anchored: !anchor.isEmpty)
+      GuideCard(model: model, lesson: lesson, anchored: !anchor.isEmpty, canMove: location.canMove) {
+        alternate.toggle()
+      }
+        .onChange(of: GuideDestination(lesson)) { _, _ in alternate = false }
         .frame(width: width)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 13))
         .overlay(RoundedRectangle(cornerRadius: 13).stroke(.primary.opacity(0.15)))
@@ -155,7 +168,8 @@
   private struct GuideCard: View {
     let model: GuideSession
     let lesson: LessonAnswer
-    let anchored: Bool
+    let anchored, canMove: Bool
+    let move: () -> Void
     @State private var more = false
 
     var body: some View {
@@ -167,6 +181,10 @@
             .lineLimit(1).foregroundStyle(.secondary)
           Spacer()
           Text("\(index + 1) of \(lesson.steps.count)").monospacedDigit().font(.caption)
+          if canMove {
+            Button("Move tip", action: move).buttonStyle(.link)
+              .help("Move this tip to the opposite corner")
+          }
           Button("Done") { model.finish() }.buttonStyle(.link)
         }
         ProgressView(value: Double(index + 1), total: Double(lesson.steps.count))

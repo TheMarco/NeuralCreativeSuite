@@ -65,5 +65,14 @@ checkEditor(path.resolve(process.argv[2],'modernization/desktop'),'dist',async (
     await card.getByText('Get ready',{exact:true}).waitFor();
     await page.locator('[data-guide=crop]').click();
     await pointsAt('[data-guide=canvas]','picking Crop advances to the canvas');
+    const initial=await card.boundingBox();
+    const count=queries.length;
+    await snap('chroma-crop-before');
+    await action('Move tip');
+    const moved=await card.boundingBox();
+    assert(Math.abs(moved.x-initial.x)>=initial.width || Math.abs(moved.y-initial.y)>=initial.height);
+    await pointsAt('[data-guide=canvas]','tip moves without changing the crop step');
+    assert.equal(queries.length,count);
+    await snap('chroma-crop-moved');
     await action('Done');
   }).catch(e=>{console.error(e);process.exitCode=1});

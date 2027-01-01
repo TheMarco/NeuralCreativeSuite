@@ -89,6 +89,10 @@ Register `guide_commands::guide_query` and `guide_commands::hub_help`. Vendor `n
 
 Both hosts may reveal a panel in response to an explicit guide request. Keep the list fixed in code. Never click the destination, select media, change a setting, open a file chooser or run an edit from a guide. For actions that consume their own selection, the host can call `completed(target)` immediately after a successful edit. Only a matching, ready step advances. A cancelled dialog or a lost selection alone cannot advance a guide. The reader shows at most eight turns. Opening a topic to read it keeps the first step available. A failed search can resume an active guide. A document change clears the conversation and invalidates pending lookups and model replies.
 
+The shared card sits beside a control when space permits. A large canvas or waveform can leave no open side. In that case **Move tip** swaps corners so the user can reach the hidden area without leaving the current step. A new destination resets the position. Studio keeps its existing guide hosts inside the relevant panel or directly above the grading controls and timeline.
+
+React hosts use [useEditorGuide](../bindings/web/useEditorGuide.ts). A host with a command that consumes its selection can supply a stable React ref in `reference`. Check that the command succeeded on the same document before calling `reference.current?.completed(target)`. For example, NeuralVektor advances only if the engine accepts Group and increments the artwork revision. A refused attempt leaves the guide in place.
+
 ### Checks for a shared change
 
 ```sh

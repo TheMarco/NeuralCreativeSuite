@@ -115,6 +115,18 @@ import SwiftUI
     let box = CGRect(
       x: place.center.x - card.width / 2, y: place.center.y - card.height / 2,
       width: card.width, height: card.height)
+    precondition(!place.canMove)
+    let full = CGRect(origin: .zero, size: screen)
+    let corner = GuidePlacement(full, workspace: screen, card: card)
+    let opposite = GuidePlacement(full, workspace: screen, card: card, alternate: true)
+    precondition(corner.canMove && opposite.canMove)
+    precondition(abs(corner.center.x - opposite.center.x) >= card.width)
+    for placement in [corner, opposite] {
+      let bounds = CGRect(x: placement.center.x - card.width / 2,
+                          y: placement.center.y - card.height / 2,
+                          width: card.width, height: card.height)
+      precondition(full.contains(bounds))
+    }
     precondition(!box.intersects(anchor) && CGRect(origin: .zero, size: screen).contains(box))
     if let shots {
       let workspace = ZStack {

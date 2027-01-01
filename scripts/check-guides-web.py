@@ -44,6 +44,7 @@ steps = [reply(topic="gain", index=i) for i in range(2)]
 ready = reply(["range"], topic="gain", index=1)
 responses = {
     "catalog": reply(catalog=True), q: gain, "gain0": steps[0], "gain1": steps[1], "gain1range": ready,
+    "gain0range": reply(["range"], topic="gain", index=0),
     "Why this step?": reply(["range"], text="Why this step?", bookmark=ready["answer"]["bookmark"]),
     "zzxyzz": reply(text="zzxyzz"), "export0": reply(topic="export"),
     "readexport": reply(topic="export", browse=True)
@@ -106,12 +107,27 @@ test = r"""
  await click('Show me');
  check(!dialog.open && !card.hidden && !outline.hidden && reveals.at(-1)==='wave','first step');
  check(initial.length===1 && initial[0].hidden && initial[0].left,'card positioned before measuring');
+ const start=card.getBoundingClientRect(), beforeMove=manuals.length;
+ check(!button('Move tip','aside').hidden,'large surface needs movable card');
+ await click('Move tip','aside');
+ const changed=card.getBoundingClientRect();
+ check(Math.abs(changed.left-start.left)>=start.width && changed.bottom<=innerHeight &&
+   changed.right<=innerWidth && !outline.hidden,'other corner in bounds');
+ await click('Move tip','aside');
+ check(card.getBoundingClientRect().left===start.left && manuals.length===beforeMove,
+   'move back without changing guide state');
+ guide.update(doc,['range']);await wait();
+ check(view.activeElement===button('Move tip','aside'),'keep Move tip focus after same-step refresh');
+ guide.update(doc,[]);await wait();
  guide.completed('unrelated');await wait();
  check(card.textContent.includes('Select the loud words'),'unrelated edit');
  guide.completed('wave');await wait();
  check(!card.hidden && card.textContent.includes('Get ready') && reveals.join()==='wave,wave','reveal same target');
  guide.update(doc,['range']);await wait();
  check(reveals.at(-1)==='volume' && !card.textContent.includes('Get ready'),'range becomes ready');
+ check(button('Move tip','aside').hidden,'tip beside slider');
+ check(card.contains(view.activeElement) && view.activeElement.matches('button:enabled:not([hidden])'),
+   'restore visible action focus when Move tip disappears');
  const positioned=()=>{
    const area=card.getBoundingClientRect(), ring=outline.getBoundingClientRect();
    const element=document.querySelector('[data-guide=volume]').getBoundingClientRect();
