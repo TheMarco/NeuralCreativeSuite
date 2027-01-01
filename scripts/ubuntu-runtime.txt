@@ -13,6 +13,7 @@ libgsl27
 libgtk-3-0t64
 libjack-jackd2-0
 libopencolorio2.1t64
+libpoppler-glib8t64
 libpulse0
 librsvg2-2
 libsndfile1

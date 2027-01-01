@@ -104,9 +104,35 @@ def linux_gui(work):
 def ping_chroma(worker):
     env = dict(os.environ, GEGL_PATH=str(worker.parent / "gegl-0.4"), BABL_PATH=str(worker.parent / "babl-0.1"))
     env.pop("LD_LIBRARY_PATH", None)
+    # A worker can answer a ping even when one of its importers failed to load.
+    # The Linux staging step gives every GEGL and babl module its own
+    # $ORIGIN/../lib search path. Require it to work without a global override.
+    if sys.platform == "linux":
+        env["LC_ALL"] = "C"
+        modules = []
+        for group in ("gegl-0.4", "babl-0.1"):
+            plugins = sorted((worker.parent / group).glob("*.so"))
+            if not plugins:
+                raise ValueError(f"No image plug-ins installed in {group}")
+            modules.extend(plugins)
+        if not any(p.name == "pdf-load.so" for p in modules):
+            raise ValueError("Missing the PDF loader")
+        unresolved = {}
+        for plugin in modules:
+            result = sp.run(["ldd", plugin], env=env, capture_output=True, timeout=15)
+            if result.returncode or b"not found" in result.stdout + result.stderr:
+                missing = [line.strip() for line in (result.stdout + result.stderr).splitlines() if b"not found" in line]
+                unresolved[plugin.name] = missing or result.stderr[:300]
+        if unresolved:
+            raise ValueError(f"Unresolved image plug-in libraries: {unresolved}")
+        print("Checked dependencies for", len(modules), "installed image plug-ins including PDF", flush=True)
     ping = json.dumps(dict(protocol=1, requestId="test", session="smoke", command="session.ping",
                            arguments={})).encode()
-    reply = sp.check_output([worker], input=struct.pack("<II", len(ping), 0) + ping, env=env, timeout=45)
+    response = sp.run([worker], input=struct.pack("<II", len(ping), 0) + ping,
+                      env=env, capture_output=True, timeout=45)
+    if response.returncode or b"load error:" in response.stderr.lower():
+        raise ValueError(f"Image engine failed to load a module: {response.stderr[:1200]}")
+    reply = response.stdout
     length, _ = struct.unpack("<II", reply[:8])
     if not json.loads(reply[8:8 + length]).get("ok"):
         raise ValueError("No response from the image engine")
