@@ -1,24 +1,32 @@
-# Engineering handoff · 31 December 2026
+# Neural Creative Suite engineering notes
 
-**Rollout state — source preview.** The tested path uses native SwiftUI on Apple silicon and one local Rust broker. The four editor bundles keep their existing identifiers. Opening pilot builds may use the same preferences as installed editors. Use copies of projects. The Hub development profile is separate from stable Hub data. The source preview includes no downloadable binaries, production enrollment, customer credential import or billed generation.
+**Version 0.2.0 · local Mac installers**
+
+The tested path uses native SwiftUI on Apple silicon and one local Rust broker. The four editor bundles keep their existing identifiers. Opening these apps may use the same preferences as installed editors. Use copies of projects. The Hub development profile is separate from stable Hub data. The repository includes no downloadable binaries, production enrollment, customer credential import or billed generation.
+
+## Website, manuals and interactive help
+
+The [suite website](https://themarco.github.io/NeuralCreativeSuite/) and Neural Hub share this repository. The editor sources remain in the four repositories below. [The build manifest](../website/sources.json) pins the documentation and credits to the editor revisions used for this set of Mac builds. See [the website build instructions](../website/README.md) for the portable export.
+
+The five manuals stay offline in the complete Mac kit. The `codex/shared-help` branches add contextual Ask in each editor and an optional model managed in Hub. Build the site for this kit with the four `SUITE_*` editor root overrides in the website instructions. The public manifest still pins the published documentation. See [Shared help](Shared%20Help.md) and [runtime notices and source requirements](../licenses/help/README.md).
 
 ## Sources and build identity
 
-Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the preview kit. Each editor uses the `codex/neural-hub-preview` branch. The base revisions identify the pre-integration source. The preview versions have no release tags.
+Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the Mac kit. Each editor started from `codex/neural-hub` and uses `codex/shared-help` for this kit. The base revisions identify the pre-integration source. These versions have no release tags.
 
 | Product | Development bundle ID | Base revision |
 |---|---|---|
 | Neural Hub 0.2.0 | `studio.neural.hub.development` | This repository |
-| [NeuralChroma Mac 1.8.0](https://github.com/TheMarco/NeuralChroma/tree/codex/neural-hub-preview) | `org.neuralchroma.studio.swiftui` | `537057331dca` |
-| [NeuralVektor 1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/codex/neural-hub-preview) | `com.aianddesign.neuralvektor` | `ce78b1332184` |
-| [Audacity Studio 4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub-preview) | `org.audacityteam.audacity-studio` | `ab18e7d905f4` |
-| [OVP Studio 0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub-preview) | `org.ovp.studio.macos` | `790c826bb511` |
+| [NeuralChroma Mac 1.8.0](https://github.com/TheMarco/NeuralChroma/tree/codex/neural-hub) | `org.neuralchroma.studio.swiftui` | `537057331dca` |
+| [NeuralVektor 1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/codex/neural-hub) | `com.aianddesign.neuralvektor` | `ce78b1332184` |
+| [Audacity Studio 4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub) | `org.audacityteam.audacity-studio` | `ab18e7d905f4` |
+| [OVP Studio 0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub) | `org.ovp.studio.macos` | `790c826bb511` |
 
-Use the complete Chroma preview branch. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
+Use the complete Chroma integration branch. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
 
-**Legacy call sites removed — none.** Keep Chroma's direct transports, OAuth, stdio and recipe resolution, Vektor provider sessions, and both Audacity clients until their separate compatibility tests pass. OVP received no provider client or new V5 command. Its project import remains the authority. Inbound editing agents keep their existing boundaries. The pilot does not reroute a failed Hub request to an old client.
+**Legacy call sites removed — none.** Keep Chroma's direct transports, OAuth, stdio and recipe resolution, Vektor provider sessions, and both Audacity clients until their separate compatibility tests pass. OVP received no provider client or new V5 command. Its project import remains the authority. Inbound editing agents keep their existing boundaries. Hub does not reroute a failed Hub request to an old client.
 
-## Rebuild the Mac pilot
+## Rebuild the Mac suite
 
 The assembled suite was tested on macOS 27.0.1, Apple M3 Max, 128 GiB. The manager targets macOS 14. Chroma targets 15. The local Vektor runtime declares macOS 27, and the bundled OVP FFmpeg tools also require 27. Treat this particular full kit as **Apple silicon, macOS 27**. It is ad hoc signed for development on this machine. Clean-machine compatibility is unverified.
 
@@ -37,7 +45,12 @@ export CHROMA_MAC_APP="$C/_build-mac15/swiftui/NeuralChroma Mac.app"
 unset VEKTOR_MAC_APP
 export STUDIO_AUDIO_PYTHON="$A/swiftui/build-engine/studio-audio-env/bin/python"
 export NEURAL_HUB_DEV_ROOT="$(mktemp -d)"
-export NEURAL_HUB_MAC_DIR="$(mktemp -d)/Neural Hub Pilot"
+export NEURAL_HUB_MAC_DIR="$(mktemp -d)/Neural Creative Suite"
+# Optional portable website export, with index.html, assets/ and guides/ at its root.
+python3 website/prepare.py
+python3 website/build.py
+python3 website/verify.py
+export NEURAL_SUITE_GUIDES="$PWD/target/site"
 scripts/suite-macos.sh "$C" "$V" "$A" "$O"
 scripts/check-installers-macos.sh "$NEURAL_HUB_MAC_DIR/Installers"
 scripts/check-intake-macos.sh
@@ -45,6 +58,8 @@ scripts/check-intake-macos.sh
   "$NEURAL_HUB_MAC_DIR/Editors/NeuralChroma Mac.app/Contents" \
   "$C/modernization/fixtures/f0/f0.xcf"
 ```
+
+Set `NEURAL_SUITE_GUIDES` to the trusted, verified portable site export before building to include all five manuals. Hub stores the collection once under `Contents/Resources/SuiteGuides`. The Swift SDK locates it through the enrolled manager, even when the broker is offline. A standalone checkout without the export uses the bundled Hub quick start and the original editor help destinations.
 
 The script refuses an existing destination. It builds the editor apps as inputs and writes **Installers** with one standalone Hub installer and four editor installers. Use the installers for local setup. The raw apps in **Editors** are build inputs. Packaging uses a temporary enrollment unless an explicit development root is supplied. The `Register.command` script is for developers who need to register a complete raw kit. It replaces the whole development enrollment.
 
@@ -87,7 +102,7 @@ On 31 December 2026, `design.googleapis.com/mcp` answered all three tests withou
 | `search_fonts` | Web, `en_Latn` | Family names |
 | `search_icons` | Tag `home` | Symbol names |
 
-Only names are exposed for font and symbol search. No outside assets are installed. Other providers remain unavailable in Hub until individually certified.
+Font and symbol searches return names. Hub does not install outside assets. Other providers can connect and list their tools. Paid generation still uses each editor’s existing account.
 
 ### Redacted migration and rollback
 
@@ -95,19 +110,19 @@ Only names are exposed for font and symbol search. No outside assets are install
 
 A separate simulated provider recorded one submission worth three fictitious credits. A lost reply stayed `outcome_unknown` after reopen. There was no automatic resubmission. The version 1 to 2 database test verified the SQLite backup including WAL contents. A future schema was refused.
 
-To roll back the pilot, close the pilot apps and start the original binaries. Development state is in `~/Library/Application Support/NeuralHub-development`, with per-editor inboxes under `NeuralHub-<editor>-development`. Preserve these directories with their SQLite sidecars and any saved media. Re-enrolling an older build requires a compatible schema. Do not replace a live database with a backup. Real credential cutover, refresh ownership transfer and production rollback are still untested.
+To roll back, close the suite apps and start the original binaries. Development state is in `~/Library/Application Support/NeuralHub-development`, with per-editor inboxes under `NeuralHub-<editor>-development`. Preserve these directories with their SQLite sidecars and any saved media. Re-enrolling an older build requires a compatible schema. Do not replace a live database with a backup. Real credential cutover, refresh ownership transfer and production rollback are still untested.
 
 ## Performance observations
 
 Six fresh broker processes with new databases and warm filesystem caches reported socket availability after 455, 326, 257, 367, 323 and 346 ms. The median was 336 ms, nearest-rank p95 was 455 ms and population standard deviation was 59 ms. These were incremental 0.1.0 development builds during implementation. The demo times the endpoint separately from a full editor launch.
 
-Run `python3 scripts/measure-idle-macos.py` against an assembled kit for a five-minute isolated run. With its manager closed, the pilot broker exited cleanly after 305.1 seconds. Across 60 process samples five seconds apart, mean reported CPU was 0.010% and median, p95 and maximum sampled RSS were each 10.62 MiB. The measurement used an isolated enrollment of the build before the final permissions shortcut. It excludes other processes and can miss peaks between samples.
+Run `python3 scripts/measure-idle-macos.py` against an assembled kit for a five-minute isolated run. With its manager closed, the broker exited cleanly after 305.1 seconds. Across 60 process samples five seconds apart, mean reported CPU was 0.010% and median, p95 and maximum sampled RSS were each 10.62 MiB. The measurement used an isolated enrollment of the build before the final permissions shortcut. It excludes other processes and can miss peaks between samples.
 
 The host has substantially more memory than the 8 GiB reference Mac. These measurements leave the reference-machine, Windows, Linux, editor-startup, 1,000-operation catalog, whole-tree RSS, transfer-memory and recording benchmarks open.
 
 ## Release decision
 
-**Hub is a required dependency for the new Mac preview installers.** They reuse a compatible installed Hub. Canceling installation of a required Hub cancels editor installation. Standalone development builds and existing releases retain their behavior. No compatibility sunset is scheduled. The 26 scenario groups in the design require evidence on shipping variants. The current checks cover individual behaviors within those groups. The release gate remains open.
+**Hub is a required dependency for the Mac suite installers.** They reuse a compatible installed Hub. Canceling installation of a required Hub cancels editor installation. Standalone development builds and existing releases retain their behavior. No compatibility sunset is scheduled. The 26 scenario groups in the design require evidence on shipping variants. The current checks cover individual behaviors within those groups. The release gate remains open.
 
 | Scope | Evidence still required for release |
 |---|---|

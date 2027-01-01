@@ -83,6 +83,8 @@ Build the SDK with `scripts/sdk.sh` and set `NEURAL_HUB_SDK` to the printed dire
 
 The SDK includes a local Rust reader. Once linked, the reader and step cards work without a running Hub. The native hosts can also compile without this SDK for older standalone build workflows. Those builds keep their existing help surfaces.
 
+If the host defines its own `CommandGroup(replacing: .help)`, put `HubConnectionCommands()` **after** that group. Otherwise, use `HubConnectionCommands(manual: .chroma)` with the matching editor ID and put the Ask button in a subsequent `CommandGroup(before: .help)`. SwiftUI discards earlier additions to a group when it replaces it. Keep exactly one editor manual with Command-?, one Ask command and one Neural Hub Help item.
+
 ### Tauri
 
 Register `guide_commands::guide_query` and `guide_commands::hub_help`. Vendor `neural-help` as a path dependency. The first command reads only the compiled book. Only the second uses the optional SDK and it accepts the bundled editor window only. Pin the [web guide](../bindings/web/guide.js) with the same command as the book. Use one `createGuide` instance per window. Provide the manual and Hub callbacks, call `update` on context changes, call `open` from a visible button, and `dispose` on teardown. Use `data-guide` or a host-supplied resolver for existing controls. Keep capture-phase keyboard shortcuts out of the help surface.
@@ -97,6 +99,7 @@ React hosts use [useEditorGuide](../bindings/web/useEditorGuide.ts). A host with
 
 ```sh
 scripts/sdk.sh
+scripts/check-help-menu-macos.sh
 scripts/check-guides-macos.sh
 # Use Node with playwright-core on its module path.
 python3 scripts/check-guides-web.py /path/to/chromium

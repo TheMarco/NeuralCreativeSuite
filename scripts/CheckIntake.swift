@@ -4,6 +4,13 @@ import NeuralHub
 // Run with scripts/check-intake-macos.sh. No editor project or provider login is needed.
 @main struct CheckIntake {
   static func main() async throws {
+    for manual in HubManual.allCases {
+      guard let url = await manual.localURL() else { fatalError("Missing manual for \(manual)") }
+      let topic = manual == .hub ? "hub" : "\(manual.rawValue)/manual"
+      let actual = try String(contentsOf: url, encoding: .utf8)
+      precondition(actual == topic + "\n")
+    }
+    print("Found all five offline manuals in the registered Hub")
     let result = try await NeuralHub.create(["audio.wav.v1"], existing: true)
     guard let file = result.file,
       let root = ProcessInfo.processInfo.environment["NEURAL_HUB_DEV_ROOT"]

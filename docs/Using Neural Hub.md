@@ -2,7 +2,7 @@
 
 ## Open Hub from any editor
 
-In a Mac pilot build, click the editor’s name next to the Apple logo and choose **Manage Hub Connections…**. This works before opening a project. All four apps open the same provider list.
+On Mac, click the editor’s name next to the Apple logo and choose **Manage Hub Connections…**. This works before opening a project. All four apps open the same provider list.
 
 ## Find the right step with local AI
 
@@ -55,4 +55,4 @@ The other providers currently support connecting and inspecting their tools in H
 
 If Hub cannot reach a provider, check **Settings → Offline Mode** and the exact MCP address. If a server rejects a credential, use the account for that server. Click **?** for help. If two editors are waiting, choose the intended one under **Waiting for you**.
 
-For an installed pilot, rerun the editor’s installer to repair a missing Hub. The separate raw development kit includes **Register.command** for registering that kit as a whole. Keep the original editor installations and project backups during the pilot.
+Rerun the editor’s installer to repair a missing Hub. The separate raw development kit includes **Register.command** for registering that kit as a whole. Keep the original editor installations and project backups when switching versions.

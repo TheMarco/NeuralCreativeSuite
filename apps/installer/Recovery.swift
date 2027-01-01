@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 
 // All destinations are derived from a fixed product name inside the managed
-// pilot folder. A journal must never supply a path to delete, move, or launch.
+// suite folder. A journal must never supply a path to delete, move, or launch.
 struct InstallTransaction: Codable {
   struct Change: Codable {
     let product: Product

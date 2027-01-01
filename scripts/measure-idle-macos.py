@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 import time
 
-pilot = Path(os.environ.get("NEURAL_HUB_MAC_DIR", "dist/Neural Hub Pilot"))
-mac = pilot.resolve() / "Neural Hub.app/Contents/MacOS"
+suite = Path(os.environ.get("NEURAL_HUB_MAC_DIR", "dist/Neural Creative Suite"))
+mac = suite.resolve() / "Neural Hub.app/Contents/MacOS"
 with tempfile.TemporaryDirectory(prefix="hub-idle-") as profile:
     env = dict(os.environ, NEURAL_HUB_DEV_ROOT=profile)
     subprocess.run([mac / "xtask", "enroll"], env=env, check=True, stdout=subprocess.DEVNULL)

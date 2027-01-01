@@ -24,7 +24,7 @@ enum Editor: String, CaseIterable, Identifiable, Decodable {
   var name: String {
     switch self {
     case .chroma: "NeuralChroma"
-    case .vektor: "Neural Vektor"
+    case .vektor: "NeuralVektor"
     case .audacity: "Audacity Studio"
     case .ovp: "OVP Studio"
     case .manager: "Neural Hub"

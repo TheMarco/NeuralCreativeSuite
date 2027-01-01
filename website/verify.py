@@ -1,0 +1,102 @@
+"""Check local paths, anchors, navigation, release targets, and all guide index entries."""
+from urllib.parse import urlsplit,unquote
+from pathlib import Path
+from html.parser import HTMLParser
+from zipfile import ZipFile
+import json,os,re,sys
+
+root = Path(os.getenv("SUITE_OUT",Path(__file__).resolve().parent.parent/"target/site")).resolve()
+class Document(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids=set()
+        self.targets=set()
+        self.text=[]
+        self.skip=0
+    def handle_data(self,data):
+        if not self.skip:self.text.append(data.strip())
+    def handle_endtag(self,tag):
+        if tag in ("style","script"):self.skip-=1
+    def handle_starttag(self,tag,attrs):
+        if tag in ("style","script"):self.skip+=1
+        values=dict(attrs)
+        if "id" in values:
+            if values["id"] in self.ids:errors.append((page.name,"duplicate id",values["id"]))
+            self.ids.add(values["id"])
+        for name in ("src","href","poster"):
+            v=values.get(name,"")
+            if v:self.targets.add(v)
+
+documents={}
+errors=[]
+samples={"guides/video/assets/Afterglow.zip","guides/video/assets/north-atlantic.zip"}
+assets={".css",".js",".jpg",".png",".webp",".svg",".txt",".md",".woff2",".json",".html"}
+for path in root.rglob("*"):
+    rel=path.relative_to(root).as_posix()
+    if path.is_symlink() or any(part.startswith(".") for part in path.relative_to(root).parts):
+        errors.append((rel,"hidden file or symlink"))
+    if path.is_dir():continue
+    if rel in samples:
+        with ZipFile(path) as example:
+            for item in example.infolist():
+                entry=Path(item.filename)
+                if entry.is_absolute() or ".." in entry.parts or (not item.is_dir() and entry.suffix not in {".json",".mp4",".wav"}):
+                    errors.append((rel,"unexpected project content",item.filename))
+    elif path.suffix not in assets:
+        errors.append((rel,"unexpected file in the website output"))
+for page in root.rglob("*.html"):
+    markup=page.read_text()
+    parsed=Document()
+    parsed.feed(markup)
+    visible=" ".join(" ".join(parsed.text).split())
+    if re.search(r"\b(?:desktop|product|macOS|developer|public|source|local Mac|suite|Neural Hub|NeuralVektor|NeuralChroma|Audacity Studio|OVP Studio) (?:v?\d+\.\d+(?:\.\d+)? )?(?:preview|pilot)\b|\b(?:this preview is unsigned|preview builds?|preview release|the three previews)\b",visible,re.I):
+        errors.append((str(page),"unexpected product status label"))
+    if "github.com/TheMarco/Neural-Hub" in markup or "codex/neural-hub-preview" in markup:
+        errors.append((str(page),"stale repository link"))
+    if page.name=="credits.html":
+        for marker in ("ArtCraft Team","FilmCraft","craft-libs","Spencer Kimball","Dominic Mazzoni",
+                       "Inkscape translators","DPDFNet 8","Depth Anything V2","NovaSR","Demucs",
+                       "Liquid AI","OpenVoiceOS","U²-Net","Lucide","Paweł Kuna","Synthetic Beef"):
+            if marker not in visible:errors.append(("missing credit",marker))
+        if re.search(r"[\w.+-]+@[\w.-]+\.\w+",visible):errors.append(("personal email in credit listing",))
+    if 'guides' in page.parts:
+        for required in ('navigation','manual-query','manual-topics','matches','contents','zoom'):
+            if required not in parsed.ids:errors.append((str(page),"missing manual control",required))
+        if 'class="manual-art"' not in markup or 'assets/manual.css' not in markup:
+            errors.append((str(page),"missing reading layout"))
+    documents[page]=parsed
+data=json.loads((root/"assets/library.js").read_text().partition(" = ")[2].strip()[:-1])
+assert len(data['terms'])==len(data['topics'])
+assert len(data['providers'])==14
+assert len(set(k for k,_,_,_ in data['topics']))==5
+manual=(root/"guides/image/manual/index.html").read_text()
+assert len(re.findall(r'<dt><a href="#',manual))>=283
+assert "hub/local-ai" in data["terms"] and "lfm3" in data["terms"]["hub/local-ai"]
+assert len(set(re.findall(r'src="images/([^"]+)"',manual)))==27
+main=documents[root/"index.html"]
+main.ids.update("app-"+key for key in data["apps"])
+for key,fragment,name,_ in data["topics"]:
+    page=root/"guides"/key/("" if key=="hub" else "manual")/"index.html"
+    if fragment not in documents[page].ids:errors.append((key,fragment,"missing indexed heading"))
+for name,doc in documents.items():
+    for value in sorted(doc.targets):
+        url=urlsplit(value)
+        if url.scheme in ("mailto","https","http","data","tel"):continue
+        target=(name.parent/unquote(url.path)).resolve() if url.path else name
+        if not target.is_relative_to(root) or not target.is_file():
+            errors.append((str(name.relative_to(root)),"missing link",value))
+        elif url.fragment and target in documents and unquote(url.fragment) not in documents[target].ids:
+            errors.append((str(name.relative_to(root)),"unknown anchor",value))
+for css in root.rglob('*.css'):
+    for raw in re.findall(r'url\(([^)]+)\)',css.read_text()):
+        u=raw.strip(' "\'')
+        if not urlsplit(u).scheme and not (css.parent/u).is_file():errors.append((str(css),"missing CSS dependency",u))
+for key,channels in data['releases'].items():
+    assert set(channels)=={"mac","windows","linux"}
+    for osname,channel in channels.items():
+        for item in channel["files"]:
+            if str(item["url"]).find('/'+data["apps"][key][1]+'/releases/download/')<0:
+                errors.append((key,osname,item["name"]))
+for error in errors:print(error)
+print(f"{len(documents)} pages, {sum(len(d.targets) for d in documents.values())} distinct references, {len(data['topics'])} searchable anchors, {len(errors)} errors")
+sys.exit(1 if errors else 0)

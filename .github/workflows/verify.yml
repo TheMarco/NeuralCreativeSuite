@@ -26,8 +26,8 @@ jobs:
       - if: runner.os == 'macOS'
         run: |
           export NEURAL_HUB_DEV_ROOT="$(mktemp -d)"
-          scripts/pilot-macos.sh
-          codesign --verify --strict --deep 'dist/Neural Hub Pilot/Neural Hub.app'
+          scripts/build-macos.sh
+          codesign --verify --strict --deep 'dist/Neural Creative Suite/Neural Hub.app'
           scripts/check-intake-macos.sh
-          python3 scripts/package-installers-macos.py --hub 'dist/Neural Hub Pilot/Neural Hub.app' --output "$RUNNER_TEMP/Installers"
+          python3 scripts/package-installers-macos.py --hub 'dist/Neural Creative Suite/Neural Hub.app' --output "$RUNNER_TEMP/Installers"
           scripts/check-installers-macos.sh "$RUNNER_TEMP/Installers"

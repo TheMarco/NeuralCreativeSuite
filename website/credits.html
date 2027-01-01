@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standing on the shoulders of giants · Neural Creative Suite</title>
+<meta name="description" content="Meet the people, projects, model authors, artists and translators behind Neural Creative Suite.">
+<link rel="canonical" href="https://themarco.github.io/NeuralCreativeSuite/credits.html">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/mark.png">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/credits.css">
+<script defer src="assets/credits.js"></script>
+</head>
+<body class="credits-page">
+<a class="skip" href="#directory">Skip to the credits</a>
+<header class="mast credit-mast">
+ <a class="wordmark" href="index.html"><img src="assets/mark.png" width="40" height="40" alt="">Neural Creative Suite</a>
+ <a class="textlink" href="index.html">← Back to the suite</a>
+</header>
+<main class="wrap">
+ <section class="letter">
+  <div>
+   <p class="kicker">A note from the creator</p>
+   <h1>Standing on the<br>shoulders of <em>giants.</em></h1>
+  </div>
+  <div class="message">
+   <p>I could build these four apps because other people spent years figuring out how to draw a curve, mix a track, blend a pixel or play two frames in sync. Then they shared their work.</p>
+   <p>To everyone who wrote code, trained a model, translated a menu, documented a format, tested an idea or reported a bug, thank you. Your work is part of every project someone makes here.</p>
+   <p class="signed"><a href="https://ai-created.com/">Marco van Hylckama Vlieg</a><span>AI &amp; Design</span></p>
+  </div>
+ </section>
+ <div id="directory">
+  <nav aria-label="Credits sections" class="credit-nav"><a href="#foundations">Foundations</a><a href="#models">AI models</a><a href="#people">People</a><a href="#libraries">Packages</a><a href="#records">Sources &amp; licenses</a></nav>
+  <form class="credit-search" role="search" hidden>
+   <label><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
+    <input id="find-credit" type="search" aria-label="Find a person, project or model" placeholder="Find a person, project or model" autocomplete="off" spellcheck="false"></label>
+   <select aria-label="Filter credits by app" id="credit-app">
+    <option value="">All apps</option><option value="video">OVP Studio</option><option value="image">NeuralChroma</option><option value="vector">NeuralVektor</option><option value="audio">Audacity Studio</option><option value="hub">Neural Hub</option>
+   </select>
+   <button type="reset" hidden>Clear</button>
+  </form>
+  <p role="status" id="credit-status"></p>
+  <section id="foundations" class="chapter" data-section>
+   <p class="kicker">01 &nbsp; / &nbsp; Foundations</p>
+   <h2>Where the work began.</h2>
+   <div class="projects">
+    <article data-entry data-app="image">
+     <h3><img src="assets/image.png" alt="" width="51" height="51">NeuralChroma</h3>
+     <div>
+      <p><a href="https://www.gimp.org/">GIMP</a> began with Spencer Kimball and Peter Mattis. Its maintainers, including Michael Natterer and Jehan, and generations of artists, developers and writers made the image editor possible. NeuralChroma builds on GIMP’s document engine, brushes, layers and XCF format.</p>
+      <p><a href="https://gegl.org/">GEGL</a> processes images, <a href="https://gegl.org/babl/">babl</a> converts pixels and <a href="https://www.littlecms.com/">Little CMS</a> handles color profiles. Thank you also to the people behind GLib, GIO, GObject, JSON-GLib, GdkPixbuf, Cairo, Pango, gexiv2, Exiv2, libmypaint, libarchive and <a href="https://github.com/Agamnentzar/ag-psd">ag-psd</a>.</p>
+      <p><a href="https://xp9.com/">Synthetic Beef</a> created the original NeuralChroma icon. Blender’s compositor inspired the node editor.</p>
+     </div>
+    </article>
+    <article data-entry data-app="vector">
+     <h3><img src="assets/vector.png" alt="" width="51" height="51">NeuralVektor</h3>
+     <div>
+      <p>NeuralVektor draws on the work of <a href="https://inkscape.org/">Inkscape</a> and <a href="https://gitlab.com/inkscape/lib2geom">lib2geom</a> for the geometry behind editable paths. Thank you to the Inkscape authors and translators and to the developers of Boost, GSL, libsigc++, glibmm and GNU gettext.</p>
+      <p>Tracing, vectorization and rendering draw on <a href="https://github.com/autotrace/autotrace">AutoTrace</a>, <a href="https://github.com/visioncortex/vtracer">VTracer</a>, visioncortex, image, moxcms, <a href="https://github.com/linebender/resvg">resvg</a> and <a href="https://github.com/yisibl/resvg-js">resvg-js</a>. Inkscape also provides optional file conversion.</p>
+     </div>
+    </article>
+    <article data-entry data-app="audio">
+     <h3><img src="assets/audio.png" alt="" width="51" height="51">Audacity Studio</h3>
+     <div>
+      <p>Dominic Mazzoni and Roger Dannenberg co-founded <a href="https://github.com/audacity/audacity">Audacity</a>. Audacity Studio is an independent fork. The Audacity community’s C++ engine underlies the editor on Mac, Windows and Linux.</p>
+      <p>Thank you to the Audacity and Muse teams, the people who maintain <a href="https://github.com/musescore/muse_deps">muse_deps</a>, PFFFT and PortMixer, and the audio library developers listed in Audacity’s original credits. The model authors and the people who made their work run locally are listed below.</p>
+     </div>
+    </article>
+    <article data-entry data-app="video" id="artcraft">
+     <h3><img src="assets/video.png" alt="" width="51" height="51">OVP Studio</h3>
+     <div>
+      <p><strong>Thank you to the ArtCraft Team</strong> and contributors to <a href="https://github.com/storytold/filmcraft">FilmCraft</a> and <a href="https://github.com/storytold/craft-libs">craft-libs</a>. FilmCraft’s audio DSP helps fit music to a cut and sync recordings by their waveforms. Studio also adapts one of its Premiere test fixtures.</p>
+      <p>The craft-prproj and craft-captions libraries read Premiere projects and exchange TTML, SCC and MCC captions. They draw on craft-timeline, craft-time and craft-xml. The Premiere parser builds on <a href="https://github.com/willluecke/llm-video-editor">willluecke’s LLM Video Editor</a>.</p>
+      <p><a href="https://ffmpeg.org/">FFmpeg</a> handles video and audio. Thanks to <a href="https://opencolorio.org/">OpenColorIO</a> for color management, <a href="https://wgpu.rs/">wgpu</a> for rendering, SQLite for project history, Mark Reid’s <a href="https://github.com/markreidvfx/pyaaf2">pyaaf2</a> for AAF interchange, and FreeType for typography.</p>
+      <p>Some ideas came from watching other editors work. <a href="https://github.com/OpenCut-app/opencut-classic">OpenCut Classic</a> inspired the curve editor and keyframe clipboard, <a href="https://github.com/KDE/kdenlive">KDE’s Kdenlive</a> inspired clip usage and background rendering, <a href="https://github.com/OpenShot/openshot-qt">OpenShot</a> inspired mask transitions, and the <a href="https://github.com/mltframework/mlt">MLT Framework</a> inspired loudness leveling and export tests.</p>
+     </div>
+    </article>
+    <article data-entry data-app="hub image audio video vector">
+     <h3><img src="assets/hub.png" alt="" width="51" height="51">Neural Hub</h3>
+     <div>
+      <p>Hub brings the editors together through the <a href="https://modelcontextprotocol.io/">Model Context Protocol</a>. Thank you to the MCP contributors, the Rust, Tauri, Swift and SQLite communities, and the authors of the frameworks and libraries below. SwiftUI, AppKit and Metal support the Mac apps.</p>
+      <p>Local and hosted integrations include <a href="https://github.com/Comfy-Org/ComfyUI">ComfyUI</a>, <a href="https://github.com/blacktop/mcp-tts">blacktop’s mcp-tts</a>, Google Design, fal.ai, Scenario, Magnific, Replicate, Hedra, Higgsfield, Hugging Face Spaces, Black Forest Labs, Recraft, ElevenLabs and Suno. The editors also support optional tools such as Ollama, OpenAI, Anthropic Claude and Google Gemini. Each provider sets its own terms.</p>
+     </div>
+    </article>
+    <article data-entry data-app="hub image audio video vector">
+     <h3><img src="assets/mark.png" alt="" width="51" height="51">Art &amp; design</h3>
+     <div>
+      <p>The Manrope Project Authors created the <a href="assets/fonts/Manrope-LICENSE.txt">typeface</a>. Thanks to the <a href="assets/Lucide-LICENSE.txt">Lucide contributors and Cole Bemis</a> for Lucide and Feather, and to <a href="assets/Tabler-LICENSE.txt">Paweł Kuna</a> for Tabler Icons. The manuals share OVP Studio’s reading layout and use illustrations from the individual editors.</p>
+      <p>The folded suite mark, NeuralChroma aperture, Hub icon and suite still life use OpenAI image generation with the editors’ artwork as references. The OVP Studio gallery includes imagery from <em>One Timeline</em>, created with Dreamina and OpenAI. The original film uses ElevenLabs’ George voice and OpenAI Sound. <a href="assets/OVP-Notices.md">Production credits</a></p>
+     </div>
+    </article>
+   </div>
+  </section>
+  <section id="models" class="chapter" data-section>
+   <p class="kicker">02 &nbsp; / &nbsp; Local AI</p>
+   <h2>The models behind the tools.</h2>
+   <p class="deck">Audacity Studio downloads these files on request. OVP Studio’s optional vision setup installs its own models. Thank you to the original research teams and the people who converted the weights for local use. Each model has its own license.</p>
+   <ul class="model-grid"><!-- MODELS --></ul>
+   <div class="research">
+    <p data-entry data-app="audio"><strong>Audio research.</strong> Rachel M. Bittner, Juan José Bosch, David Rubinstein, Gabriel Meseguer-Brocal and Sebastian Ewert developed the pitch research behind <a href="https://github.com/spotify/basic-pitch">Basic Pitch</a>. Simon Rouard, Francisco Massa and Alexandre Défossez wrote the <a href="https://arxiv.org/abs/2211.08553">Hybrid Transformer Demucs paper</a>. <a href="https://github.com/SplitFireAI/demucs-swift">SplitFireAI’s demucs-swift</a> supports stem separation on Mac. <a href="https://github.com/nomadkaraoke/python-audio-separator">Nomad Karaoke’s Audio Separator</a> is an optional additional tool.</p>
+    <p data-entry data-app="video"><strong>Vision research.</strong> <a href="https://github.com/xuebinqin/U-2-Net">U²-Net</a> is the work of Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar R. Zaiane and Martin Jagersand. <a href="https://github.com/DepthAnything/Depth-Anything-V2">Depth Anything V2</a> is by Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng and Hengshuang Zhao. Daniel Gatis and the rembg contributors made the segmentation file available.</p>
+    <p data-entry data-app="hub video audio image vector"><strong>Shared help.</strong> Neural Hub offers <a href="https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF">Liquid AI’s LFM3-1.7B</a> for optional reading highlights in all four editors. The local helper uses <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a> and ggml. Thanks also to the ggllm.cpp and YaRN contributors. Review the <a href="assets/LFM-Open-License-v1.0.txt">LFM Open License v1.0</a> before using the model. The five manuals work without it.</p>
+   </div>
+  </section>
+  <section id="people" class="chapter" data-section>
+   <p class="kicker">03 &nbsp; / &nbsp; People</p>
+   <h2>In their own credits.</h2>
+   <p class="deck">The projects name their contributors in different ways. These lists preserve each project’s own groupings. A translation entry can thank several people in their own language. Some teams credit the community as a whole.</p>
+   <!-- ROLL -->
+  </section>
+  <section id="libraries" class="chapter" data-section>
+   <p class="kicker">04 &nbsp; / &nbsp; Packages</p>
+   <h2>The smaller pieces.</h2>
+   <p class="deck">These are the packages recorded in the five projects’ dependency files, including supporting tools, platform components and indirect dependencies. The exact libraries shipped depend on the app, version and operating system.</p>
+   <!-- DEPENDENCIES -->
+  </section>
+ </div>
+ <section class="chapter sources" id="records">
+  <p class="kicker">05 &nbsp; / &nbsp; Sources &amp; licenses</p>
+  <h2>Follow the credits.</h2>
+  <p class="deck">The source records below document versions, contributors and license terms. The complete notices provided with each app and model apply to that distribution. Acknowledgment here does not imply endorsement.</p>
+  <ul class="sources-links">
+   <li><strong>NeuralChroma</strong> <a href="https://github.com/TheMarco/NeuralChroma/tree/codex/neural-hub">Source</a> · <a href="assets/NeuralChroma-Notices.md">Component notices</a> · <a href="https://github.com/TheMarco/NeuralChroma/blob/codex/neural-hub/authors.xml">GIMP authors</a></li>
+   <li><strong>NeuralVektor</strong> <a href="https://github.com/TheMarco/Neural-Vektor/tree/codex/neural-hub">Source</a> · <a href="assets/NeuralVektor-Notices.md">Distribution notices</a></li>
+   <li><strong>Audacity Studio</strong> <a href="https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub">Source</a> · <a href="assets/Audacity-LICENSE.txt">Licenses</a> · <a href="https://github.com/TheMarco/Audacity-Studio/blob/codex/neural-hub/docs/local-audio-tools.md">Local audio tools</a></li>
+   <li><strong>OVP Studio</strong> <a href="https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub">Source</a> · <a href="assets/OVP-Notices.md">Notices, ArtCraft and other licenses</a> · <a href="guides/video/manual/index.html#credits">Editing credits</a></li>
+   <li><strong>Neural Hub &amp; site</strong> <a href="https://github.com/TheMarco/NeuralCreativeSuite">Source</a> · <a href="https://github.com/TheMarco/NeuralCreativeSuite/blob/main/website/Artwork.md">Artwork</a> · <a href="assets/GPL-3.0.txt">GNU GPL v3</a></li>
+  </ul>
+  <details class="roll"><summary>Dependency records</summary><ul class="sources-links"><!-- SOURCES --></ul></details>
+  <p class="correction">Did we miss someone? <a href="https://github.com/TheMarco/NeuralCreativeSuite/issues/new?title=Credits%20correction">Suggest a correction on GitHub</a> so we can credit them properly.</p>
+ </section>
+</main>
+<footer class="wrap"><div class="footer-base"><a href="index.html">← Neural Creative Suite</a><a class="textlink" href="#top">Back to top ↑</a></div></footer>
+</body>
+</html>

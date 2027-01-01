@@ -63,8 +63,8 @@ def payload(role, app, work):
     if role == "hub":
         help_runtime.verify(contents / "MacOS", contents / "Resources")
         help_runtime.reject_weights(contents)
-        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 5:
-            raise SystemExit("Rebuild the Mac Hub with scripts/pilot-macos.sh first.")
+        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 7:
+            raise SystemExit("Rebuild the Mac Hub with scripts/build-macos.sh first.")
         hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd"),
                   "help-runtime": digest(contents / "MacOS" / "neural-help-model")}
     else:
@@ -124,8 +124,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hub", type=Path, required=True, help="Path to a built development Neural Hub.app")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--editors", type=Path, help="Directory containing all four signed pilot editors")
-    group.add_argument("--editor", type=Path, help="Package one signed SDK-enabled pilot editor")
+    group.add_argument("--editors", type=Path, help="Directory containing all four signed editors")
+    group.add_argument("--editor", type=Path, help="Package one signed SDK-enabled editor")
     parser.add_argument("--output", type=Path, required=True, help="New installer directory")
     parser.add_argument("--archives", action="store_true", help="Also create local ZIPs and checksums")
     args = parser.parse_args()

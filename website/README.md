@@ -1,0 +1,44 @@
+# Neural Creative Suite website
+
+[Visit the site](https://themarco.github.io/NeuralCreativeSuite/) · [Search the manuals](https://themarco.github.io/NeuralCreativeSuite/#guides) · [People and projects](https://themarco.github.io/NeuralCreativeSuite/credits.html)
+
+This directory contains the shared website for Neural Hub and four creative editors. It builds static files that work over HTTPS, inside the Mac kit and directly from Finder. Searches stay on the device. Opening a download, project website or license link on another site requires a network connection.
+
+## Build from the suite repository
+
+Run these commands from the repository root with Git and Python 3.11 or newer. The builder uses the Python standard library.
+
+```sh
+python3 website/prepare.py
+python3 website/build.py
+python3 website/verify.py
+```
+
+Open `target/site/index.html` or run `python3 -m http.server 8000 --bind 127.0.0.1 --directory target/site`. The first command fetches the exact editor revisions in [sources.json](sources.json) from public repositories into `target/site-inputs/` and builds OVP Studio’s documentation. No compiled editor, API key or model download is needed.
+
+To prepare the same revisions from existing Git checkouts, pass `--local /path/to/repos` to `prepare.py`. The directory must contain the four repository names in the source manifest. Use a fresh `SUITE_INPUTS` directory when changing revisions. Set `SUITE_OUT` to choose another output directory. Use a fresh output directory for distribution.
+
+To work on a manual in place, skip the preparation step and set `SUITE_VIDEO`, `SUITE_IMAGE`, `SUITE_VECTOR` and `SUITE_AUDIO` to the four editor repository roots. Build OVP Studio’s `website/dist` with `python3 website/build.py` in OVP Studio. Refresh the generated image and vector manuals in their own repositories before building the shared site. When this directory has been copied outside the suite repository, set `NEURAL_HUB` to the suite repository root.
+
+## What to edit
+
+- [index.html](index.html), [styles.css](styles.css) and [site.js](site.js) provide the homepage, editor tour, downloads and search.
+- [reader.py](reader.py), [reader.html](reader.html), [guides.py](guides.py) and the manual styles adapt the four editor manuals and [Hub Help](../docs/NeuralHubHelp.html) to OVP Studio’s reading layout. Preserve original section IDs so existing Help links keep working.
+- [credits.html](credits.html) gives credit for individual features and influences. [credits.py](credits.py) reads the upstream credits, translation entries, model manifests and dependency records. It removes contact addresses from the contributor directory. Package entries include indirect and build-time dependencies. Review model author and conversion credits whenever a model source changes.
+- [Artwork.md](Artwork.md) describes the suite mark, NeuralChroma aperture, Neural Hub icon and homepage image. Editor artwork, documentation, examples and notices come from their individual projects. The [credits page](https://themarco.github.io/NeuralCreativeSuite/credits.html#records) links the sources and licenses.
+
+## Release links
+
+Public downloads come from the per-release JSON records beside this file. The website does not host app binaries. When a release changes, refresh the corresponding public GitHub release record with `gh release view TAG --repo TheMarco/REPOSITORY --json url,isDraft,assets` and keep the manifest format used by [build.py](build.py). Record each asset’s exact public URL, filename, digest, state and byte count. Check every platform before changing the public version. Audacity Studio publishes separate versions for Mac and Windows/Linux. Keep existing asset URLs intact.
+
+## Verification and publication
+
+[verify.py](verify.py) checks the output, local links, search targets, provider count, contributor credits, release links and sample archive contents. Run the browser checks with Node and Playwright Core plus Chrome, WebKit and Firefox installed locally.
+
+```sh
+node website/check.mjs chrome webkit firefox
+```
+
+Set `SUITE_PLAYWRIGHT` to the absolute path of an existing Playwright Core module if needed. `SUITE_DIR` selects the built site and `SHOTS` controls the screenshot directory. The checks block external requests and never initiate a download.
+
+The [GitHub Pages workflow](../.github/workflows/website.yml) validates pull requests and publishes the generated site from `main`. Only `target/site` is staged. The Hub application, model files, SDK and local installers are outside this directory. Set `NEURAL_SUITE_GUIDES` to the absolute path of the checked export before running [the Mac builder](../scripts/build-macos.sh) to include the same site in Hub.

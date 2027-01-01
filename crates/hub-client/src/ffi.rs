@@ -412,6 +412,33 @@ async fn compose(kinds: Vec<String>, existing: bool) -> Result<Value> {
     }
     Ok(result)
 }
+/// Locate the manuals belonging to the enrolled Mac manager without starting
+/// the broker, looking up an arbitrary installed copy, or opening a browser.
+#[cfg(target_os = "macos")]
+fn guide_directory() -> Option<CString> {
+    let registry = Registry::load(&platform::root().ok()?).ok()?;
+    let manager = registry.builds.iter().find(|b| b.role == "manager")?;
+    registry.identify(&manager.path).ok()?;
+    if !manager.path.ends_with("Contents/MacOS/neural-manager") {
+        return None;
+    }
+    let root = manager
+        .path
+        .parent()?
+        .parent()?
+        .join("Resources/SuiteGuides");
+    if !root.is_dir() || root.canonicalize().ok()? != root {
+        return None;
+    }
+    CString::new(root.to_str()?).ok()
+}
+
+#[cfg(target_os = "macos")]
+#[no_mangle]
+pub extern "C" fn hub_guide_directory() -> *mut c_char {
+    guide_directory().map_or(std::ptr::null_mut(), CString::into_raw)
+}
+
 #[no_mangle]
 pub extern "C" fn hub_open_connections() -> bool {
     thread::spawn(|| {

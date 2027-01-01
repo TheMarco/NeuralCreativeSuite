@@ -220,10 +220,10 @@ struct AppIdentity {
     self.version = version
     self.build = build
     hubProtocol = info["NeuralHubProtocol"] as? String
-    // Development builds through 0.2.0 (4) predate the local model helper.
+    // Development builds through 0.2.0 (6) predate the local model helper.
     // Check their enrolled pair so setup can update a known, signed old copy.
     var binaries = product.binaries
-    if product == .hub && version == "0.2.0", let number = Int(build), number < 5,
+    if product == .hub && version == "0.2.0", let number = Int(build), number < 7,
       !FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/MacOS/neural-help-model").path) {
       binaries.removeValue(forKey: "help-runtime")
     }
