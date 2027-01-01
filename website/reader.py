@@ -55,7 +55,7 @@ def vector(source):
         intro='Draw a shape, edit its curves and trace a bitmap. Start with <a href="#make-your-first-mark">your first mark</a> or open the sample artwork and move an anchor.',
         primary=('../assets/Afterglow.svg','Sample artwork','download'),
         extra='<a class="external" href="#agent-hub">Agent Hub '+icon('arrow-right')+'</a>',
-        version='NeuralVektor · Mac 1.2.0 · Windows and Linux 1.1.0', content=content, article='guide')
+        version='NeuralVektor 1.2.0 · Standalone Windows and Linux 1.1.0', content=content, article='guide')
 
 
 ADAPTERS = dict(video=video, image=chroma, vector=vector, audio=audio, hub=hub)
@@ -67,6 +67,11 @@ def render(key, source, icons, supplement=""):
     if key != 'hub':
         hub_anchor = 'neural-hub'
         hub_link = '<p class="to-hub"><a href="../../hub/index.html#connect">Connect a provider in Neural Hub '+icon('arrow-right')+'</a></p>'
+        menu = dict(video="Neural Hub in the editor toolbar", audio="AI Studio",
+                    image="Adobe Assets Hub → Swatches", vector="AI Studio → External MCP")[key]
+        hub_link += ('<p><strong>Windows and Linux with Hub.</strong> Start the editor from <strong>Hub → Apps</strong>. '
+                     f'Open <strong>{menu}</strong> and choose <strong>Manage Hub Connections…</strong>. '
+                     '<a href="../../hub/index.html#windows-linux">Install the suite and connect a provider</a>.</p>')
         pattern = r'(<h[23] id="'+hub_anchor+r'"[^>]*>.*?</h[23]>)'
         if key=='vector': pattern = r'(<section id="'+hub_anchor+r'">\s*<h2>.*?</h2>)'
         spec['content'], count = re.subn(pattern,lambda m: m[1]+hub_link,spec['content'],count=1,flags=re.S)
@@ -76,8 +81,8 @@ def render(key, source, icons, supplement=""):
     home = root+'index.html'
     logo = root+'assets/'+key+'.png'
     product = home+('#hub' if key == 'hub' else '#app-'+key)
-    get = home+('#source' if key == 'hub' else '#download-'+key)
-    get_label = 'Build Hub' if key == 'hub' else ('Get Studio' if key in ('video','audio') else 'Download')
+    get = home+'#downloads'
+    get_label = 'Get Hub' if key == 'hub' else ('Get Studio' if key in ('video','audio') else 'Download')
     chapters = re.findall(r'<section id="([^"]+)"[^>]*>\s*<h2\b[^>]*>(.*?)</h2>', spec['content'], re.S)
     assert chapters and len(chapters) == len(set(c[0] for c in chapters))
     links = '\n'.join(f'<a href="#{anchor}">{escape(text(label))}</a>' for anchor,label in chapters)

@@ -84,7 +84,7 @@
     $("#tour-guide").href=guide(key);
     const get=$("#tour-get");
     get.lastChild.nodeValue=" Get "+title(key);
-    get.href="#download-"+key;
+    get.href=$("#mac-start").hidden?"#downloads":"#download-"+key;
     $(".tour-options").replaceChildren(...tour.views.map(([name],i)=>{
       const button=node("button",name);
       button.type="button";
@@ -123,7 +123,14 @@
     all(".switch button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.os===value)));
     $("#platform-label").textContent=({mac:"Apple silicon",windows:"Windows · x64",linux:"Linux · x86-64"})[value];
     $("#mac-start").hidden=value!=="mac";
-    $("#install-note").textContent=value==="mac"?"Each editor includes Neural Hub. The Mac apps are Developer ID signed and Apple notarized.":"These editions install independently and use their own connections.";
+    if(current) $("#tour-get").href=value==="mac"?"#download-"+current:"#downloads";
+    $("#desktop-start").hidden=$("#standalone-note").hidden=value==="mac";
+    $("#windows-kit").hidden=value!=="windows";
+    $("#linux-kit").hidden=value!=="linux";
+    $("#desktop-instructions").textContent=value==="windows"
+      ? "Extract the entire ZIP, then run Install Neural Hub.exe inside Installer. You’ll need WebView2 and the Visual C++ x64 runtime."
+      : "On Ubuntu 24.04, install the libraries in the setup guide. Extract the tar.gz, then run Install Neural Hub inside Installer.";
+    $("#install-note").textContent=value==="mac"?"Each editor includes Neural Hub. The Mac apps are Developer ID signed and Apple notarized.":"Choose the suite kit to use Neural Hub.";
     if(data.hub) $("#get-hub").title="Neural Hub "+data.hub.version+" · "+size(data.hub.bytes);
     $("#platform-status").textContent="Showing downloads for "+label;
     for (const row of all("[data-release]")) {

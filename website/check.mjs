@@ -77,7 +77,8 @@ const check=async(engine,browser)=>{
     for(const key of ["video","vector","image","audio"]){
       await page.click(".rail [data-app="+key+"]");
       await page.waitForFunction(k=>document.querySelector(".rail [aria-current]")?.dataset.app===k,key);
-      assert.equal(await page.locator("#tour-get").getAttribute("href"),"#download-"+key);
+      assert.equal(await page.locator("#tour-get").getAttribute("href"),
+        (await page.locator("#mac-start").isVisible())?"#download-"+key:"#downloads");
       for(let i=0;i<3;i++){
         await page.locator(".tour-options button").nth(i).click();
         await page.locator("#workspace").evaluate(el=>el.decode());
@@ -96,6 +97,27 @@ const check=async(engine,browser)=>{
       let list=await page.locator(".release .package").evaluateAll(links=>links.map(l=>l.href));
       assert.equal(list.length,4);
       assert.equal(await page.isVisible("#mac-start"),os==="mac");
+      assert.equal(await page.locator("#tour-get").getAttribute("href"),os==="mac"?"#download-audio":"#downloads");
+      for(const key of ["video","audio"]) {
+        await page.click(".rail [data-app="+key+"]");
+        await page.waitForFunction(k=>document.querySelector(".rail [aria-current]")?.dataset.app===k,key);
+        assert.equal(await page.locator("#tour-get").getAttribute("href"),os==="mac"?"#download-"+key:"#downloads");
+      }
+      assert.equal(await page.isVisible("#desktop-start"),os!=="mac");
+      assert.equal(await page.isVisible("#standalone-note"),os!=="mac");
+      for(const [platform,file] of [["windows","Windows-x64.zip"],["linux","Linux-x64.tar.gz"]]) {
+        const kit=page.locator("#"+platform+"-kit");
+        assert.equal(await kit.isVisible(),os===platform);
+        assert.equal(await kit.getAttribute("href"),
+          "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-"+file);
+      }
+      if(os!=="mac"){
+        await widthCheck(os+" downloads");
+        if(engine==="chrome") {
+          await page.locator("#downloads").scrollIntoViewIfNeeded();
+          await img("download-"+os);
+        }
+      }
       if(os==="mac"){
         assert((await page.getAttribute("#get-hub","href")).endsWith("/Install-Neural-Hub-0.2.0-macOS-arm64.zip"));
         assert((await page.getAttribute("#get-kit","href")).endsWith("/Neural-Creative-Suite-0.2.2-macOS-arm64.zip"));

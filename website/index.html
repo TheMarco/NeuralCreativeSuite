@@ -52,7 +52,7 @@
   <div class="copy">
    <p class="byline">By <a href="https://ai-created.com/">AI &amp; Design</a></p>
    <h1 id="intro">Four creative apps.<br><span>One AI hub.</span></h1>
-   <p class="lead">Cut video, edit images, draw vectors and mix audio with four free, open-source apps. On Mac, Neural Hub brings their AI connections together.</p>
+   <p class="lead">Cut video, edit images, draw vectors and mix audio with four free, open-source apps. Neural Hub brings their AI connections together on Mac, Windows and Linux.</p>
    <div class="actions"><a class="primary" href="#apps">Explore the apps <i><svg class="ico"><use href="#down"/></svg></i></a>
    <a class="textlink" href="#hub">How Hub works <svg class="ico"><use href="#right"/></svg></a></div>
   </div>
@@ -93,14 +93,14 @@
  <section id="hub" class="hub band">
   <div class="wrap hub-main">
    <div class="hub-lead">
-    <div class="title-row"><img loading="lazy" alt="" src="assets/hub.png" width="52" height="52"><div><b>Neural Hub</b><small>0.2.0 for Mac</small></div></div>
+    <div class="title-row"><img loading="lazy" alt="" src="assets/hub.png" width="52" height="52"><div><b>Neural Hub</b><small>0.2.0 · Mac, Windows and Linux</small></div></div>
     <h2>Your apps.<br>One Hub.</h2>
-    <p>Choose your editors, sign in to creative services in your browser and get a reminder when an update is ready. The four Mac apps share one Hub, one set of manuals and one optional local AI download.</p>
+    <p>Connect creative services, open your editors and check for updates in one place. Download the optional local AI model once and choose which editors can use it.</p>
     <a class="primary" href="guides/hub/index.html#apps">Read the setup guide <i><svg class="ico"><use href="#right"/></svg></i></a>
    </div>
    <div class="steps">
-    <div><span>01</span><div><h3>Choose your editors</h3><p>Download Neural Hub and open <strong>Apps</strong>. Click <strong>Install</strong> beside an editor, then review the download and confirm. Each editor installer also includes Hub.</p></div></div>
-    <div><span>02</span><div><h3>Connect a service</h3><p>Choose <strong>Manage Hub Connections…</strong> in the editor’s app menu. Select <strong>Connect…</strong> beside a provider or <strong>Add MCP Server</strong> for your own URL or program.</p>
+    <div><span>01</span><div><h3>Get the suite</h3><p>On Mac, install Hub and choose your editors under <strong>Apps</strong>. On Windows and Linux, the <a href="#downloads">suite kit</a> installs all four. Open an editor from <strong>Apps</strong>.</p></div></div>
+    <div><span>02</span><div><h3>Connect a service</h3><p>Open <strong>Connections</strong> in Hub. Choose a provider or use <strong>Add MCP Server</strong> for your own URL or local program. Review permissions before signing in.</p>
     <details class="provider-list"><summary>View all 14 providers <svg class="ico"><use href="#more"/></svg></summary><ul id="providers"></ul><p>You can reopen an editor without signing in again. When Hub quits or a provider expires access, reconnect in Connections. Hub lists the available tools. For paid actions, keep using your editor’s existing account.</p></details></div></div>
     <div><span>03</span><div><h3>Create and review</h3><p>Choose <strong>Create in Neural Hub…</strong> in an editor to see the tools that fit your project. Review the result before you apply it.</p></div></div>
    </div>
@@ -129,9 +129,24 @@
     <div class="mac-links"><a id="get-hub" class="primary" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/Install-Neural-Hub-0.2.0-macOS-arm64.zip">Download Hub <i><svg class="ico"><use href="#download"/></svg></i></a>
     <a id="get-kit" class="textlink" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/Neural-Creative-Suite-0.2.2-macOS-arm64.zip">Get the complete offline kit <svg class="ico"><use href="#download"/></svg></a></div>
    </div>
+   <div id="desktop-start" hidden>
+    <div class="mac-hub"><img src="assets/hub.png" alt="" width="68" height="68"><div>
+     <h3>Get Neural Hub and all four editors</h3>
+     <p id="desktop-instructions"></p>
+     <small>Suite 0.2.2 · Hub 0.2.0 · x64 · <a href="guides/hub/index.html#windows-linux">Setup and requirements</a></small>
+    </div></div>
+    <div class="mac-links">
+     <a id="windows-kit" class="primary" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Windows-x64.zip">Download for Windows <i><svg class="ico"><use href="#download"/></svg></i></a>
+     <a id="linux-kit" class="primary" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz">Download for Linux <i><svg class="ico"><use href="#download"/></svg></i></a>
+     <a class="textlink" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/SHA256SUMS">SHA-256 checksums <svg class="ico"><use href="#download"/></svg></a>
+    </div>
+   </div>
+   <noscript><p>Get Hub and all four editors for <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Windows-x64.zip">Windows x64</a> or <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz">Linux x64</a>. <a href="guides/hub/index.html#windows-linux">Read the setup guide</a>.</p></noscript>
+   <p class="standalone" id="standalone-note" hidden><strong>Individual downloads without Hub</strong> · These standalone releases use their own connections and updates.</p>
    <div class="release-table"><!-- DOWNLOADS --></div>
    <p id="platform-status" class="visually-hidden" role="status"></p>
    <details class="source" id="source"><summary>Build the suite from source <svg class="ico"><use href="#plus"/></svg></summary>
+    <p>Windows and Linux · <a href="https://github.com/TheMarco/NeuralCreativeSuite/tree/desktop-v0.2.2">Suite 0.2.2</a> includes Hub, OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. See the <a href="https://github.com/TheMarco/NeuralCreativeSuite/tree/desktop-v0.2.2/scripts/desktop-sources.json">exact source revisions and build records</a>.</p>
     <p>The Mac installers use the same Hub SDK. Use the linked revisions to build the suite. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires macOS 15 or later, and OVP Studio and NeuralVektor require macOS 27 or later.</p>
     <a class="textlink" href="https://github.com/TheMarco/NeuralCreativeSuite/blob/main/docs/HANDOFF.md">Build instructions <svg class="ico"><use href="#external"/></svg></a>
     <div class="repos"><a href="https://github.com/TheMarco/NeuralCreativeSuite/tree/v0.2.2">Hub 0.2.0 build 16</a>
@@ -153,16 +168,16 @@
     <a href="guides/audio/manual/index.html"><img width="44" height="44" alt="" src="assets/audio.png"><div><b>Audacity Studio</b><small>Record and mix</small></div><svg class="ico"><use href="#right"/></svg></a>
     <a href="guides/hub/index.html"><img loading="lazy" width="44" height="44" alt="" src="assets/hub.png"><div><b>Neural Hub</b><small>Connect a service</small></div><svg class="ico"><use href="#right"/></svg></a>
    </div>
-   <p class="subnote">All five manuals come with the Mac apps. Windows and Linux use the editors’ existing connections.</p>
+   <p class="subnote">All five manuals come with the Mac apps. For the Windows and Linux kits, start with the <a href="guides/hub/index.html#windows-linux">Hub setup guide</a>.</p>
   </div>
  </section>
  <section class="wrap section qa" id="faq">
   <h2>Questions.</h2>
   <div class="accordion">
-   <details><summary>Do I need all four apps?<svg class="ico"><use href="#plus"/></svg></summary><p>Install only the editors you need. Each Mac installer includes Neural Hub and reuses the same copy. Windows and Linux editions run independently.</p></details>
+   <details><summary>Do I need all four apps?<svg class="ico"><use href="#plus"/></svg></summary><p>On Mac you can install one editor with Hub. On Windows and Linux the suite kit includes all four. If you only want a standalone editor, use its individual download.</p></details>
    <details><summary>Can I work without an AI account?<svg class="ico"><use href="#plus"/></svg></summary><p>Yes. Edit, save and export locally. Neural Hub starts offline. Try an editable icon in NeuralVektor, a color card in NeuralChroma or a reference tone in Audacity Studio.</p></details>
-   <details><summary>Where do I add an MCP server?<svg class="ico"><use href="#plus"/></svg></summary><p>On Mac, go to <strong>Neural Hub → Connections → Add MCP Server</strong>. Choose a remote URL or a trusted local program. A program runs with your Mac account’s permissions. <a href="guides/hub/index.html#connect">Read the connection guide.</a></p></details>
-   <details><summary>Do I need a local AI model to use Help?<svg class="ico"><use href="#plus"/></svg></summary><p>No. You can <a href="#guides">search all five manuals</a> without a model or a sign-in. The Mac suite includes an offline copy. On Mac, choose <strong>Ask</strong> in any editor to get a walkthrough. Choose <strong>Stuck?</strong> for a check at the current step or <strong>Ask about this</strong> for a follow-up. For an optional reading highlight, <a href="guides/hub/index.html#local-ai">install the model once in Neural Hub</a> and enable it in each editor you choose.</p></details>
+   <details><summary>Where do I add an MCP server?<svg class="ico"><use href="#plus"/></svg></summary><p>Go to <strong>Neural Hub → Connections → Add MCP Server</strong>. Choose a remote URL or a trusted local program. A program runs with your user account’s permissions. <a href="guides/hub/index.html#connect">Read the connection guide.</a></p></details>
+   <details><summary>Do I need a local AI model to use Help?<svg class="ico"><use href="#plus"/></svg></summary><p>No. You can <a href="#guides">search all five manuals</a> without a model or a sign-in. The Mac suite includes an offline copy. Choose <strong>Ask</strong> in a suite editor to get a walkthrough. Choose <strong>Stuck?</strong> for a check at the current step or <strong>Ask about this</strong> for a follow-up. For an optional reading highlight, <a href="guides/hub/index.html#local-ai">install the model once in Neural Hub</a> and enable it in each editor you choose.</p></details>
    <details><summary>Will Hub move my existing keys?<svg class="ico"><use href="#plus"/></svg></summary><p>No. Existing editor accounts stay where you set them up. Hub keeps sign-ins for the current session. Each editor shows the tools it supports.</p></details>
    <details><summary>What does it cost?<svg class="ico"><use href="#plus"/></svg></summary><p>The editors are free and open source. External services may charge for their own models, subscriptions or generation. Check that service’s terms before using it.</p></details>
   </div>

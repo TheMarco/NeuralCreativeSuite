@@ -20,13 +20,15 @@ def video(source):
     content = content.replace('an older Studio preview', 'an older version of OVP Studio')
     content = content.replace('https://themarco.github.io/OVP-Studio/assets/north-atlantic.zip',
                               '../assets/north-atlantic.zip')
+    content = content.replace('In development after 0.9.0.', 'In Studio 0.10.0 with Hub.')
+    content = content.replace('Ask Studio comes with Studio 0.10.0 for Mac.', 'Ask Studio comes with the suite edition of Studio 0.10.0.')
     return dict(
         title='Your', accent='first cut.', example='voiceover', art='../assets/color.webp',
         alt='The OVP Studio color workspace with a three-way grade and video scopes',
-        intro='Try a 12-second edit with North Atlantic. Explore <a href="#whats-new">Studio 0.10.0 for Mac</a> or follow the Windows and Ubuntu instructions.',
+        intro='Try a 12-second edit with North Atlantic. Explore <a href="#whats-new">Studio 0.10.0 with Hub</a> or follow the Windows and Ubuntu instructions.',
         primary=('../assets/north-atlantic.zip', 'Sample project', 'download'),
         extra='<a class="external" href="https://themarco.github.io/OVP-Studio/format/index.html">OVP format ↗</a>',
-        version='OVP Studio · Mac 0.10.0 · Windows and Linux 0.9.0',content=content)
+        version='OVP Studio 0.10.0 · Standalone Windows and Linux 0.9.0',content=content)
 
 
 def audio(source):
@@ -39,7 +41,7 @@ def audio(source):
         intro='Record a track, balance the levels and export your mix. Choose your editor below to follow the steps for Mac or Windows and Linux.',
         primary=('#first-session', 'First session', 'arrow-right'),
         extra='<a class="external" href="#shortcuts">Keyboard shortcuts →</a>',
-        version='Audacity Studio · Mac 4.2.0 · Windows and Linux 0.5.1',
+        version='Audacity Studio · Mac 4.2.0 · Windows and Linux 0.6.0 · Standalone desktop 0.5.1',
         controls=controls, content=content, article='chapters')
 
 
@@ -120,7 +122,7 @@ def chroma(source):
         intro='Open a photo, make a selection and edit it in layers. Follow the <a href="#workday">Solstice walkthrough</a> or look up a tool in the <a href="#index-az">A–Z index</a>.',
         primary=('#workday','Edit a photo','arrow-right'),
         extra='<a class="external" href="#everyday">Everyday tasks →</a><a class="external" href="#photoshop-compatibility">Photoshop workflows →</a><a class="external" href="MANUAL.md" download>Markdown ↓</a>',
-        version='NeuralChroma · Mac 1.8.0 · Windows and Linux 1.7.3', content='\n'.join(parts))
+        version='NeuralChroma 1.8.0 · Standalone Windows and Linux 1.7.3', content='\n'.join(parts))
 
 
 def hub(source):
@@ -136,9 +138,28 @@ def hub(source):
                             ('Audacity Studio','audio','neural-hub'),('OVP Studio','video','neural-hub')]:
         details = details.replace('<dt>'+name+'</dt>',f'<dt><a href="../{key}/manual/index.html#{anchor}">{name}</a></dt>')
     content = f'''<section id="apps"><h2>Install and update your apps</h2>
+<p>For Windows or Linux, <a href="#windows-linux">start with the complete kit</a>.</p>
+<h3 id="mac-setup">Mac</h3>
 {chapters["apps"]}
 <figure><img src="apps.png" alt="Apps in Neural Hub showing installed versions, Install and Open buttons, and Check for Updates" width="2100" height="1400" loading="lazy"><figcaption>Install only the editors you want. Installed editors open from the same list.</figcaption></figure></section>
-<section id="connect"><h2>Connect a service</h2>
+<section id="windows-linux"><h2>Windows and Linux setup</h2>
+<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get all four editors with Hub. The individual Windows and Linux downloads use their own connections and updates.</p>
+<h3 id="windows-kit">Windows x64</h3>
+<p>Use Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. Verify the ZIP against the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/SHA256SUMS">published checksums</a>, then choose <strong>Extract All</strong>. The installer verifies signed package records. The Windows executable has no Authenticode signature.</p>
+<h3 id="ubuntu-kit">Ubuntu 24.04 x86-64</h3>
+<p>Install the desktop libraries in the <a href="https://github.com/TheMarco/NeuralCreativeSuite/blob/desktop-v0.2.2/docs/Desktop%20installation.md">Ubuntu installation instructions</a>. Verify the tar.gz against the published checksum. Extract it with an archive tool that preserves executable permissions.</p>
+<h3 id="desktop-apps">Open the editors</h3>
+<ol><li>Quit any earlier Hub and editors. Open the extracted <strong>Installer</strong> folder. Keep <strong>Packages</strong> beside the setup program.</li>
+<li>Run <strong>Install Neural Hub</strong> as your own user. Check the five names and choose <strong>Install</strong>. Choose <strong>Open Neural Hub</strong>.</li>
+<li>In <strong>Apps</strong>, open the editor you want. A standalone or copied editor can’t use this registration.</li></ol>
+<h3 id="desktop-mcp">Connect a provider</h3>
+<p>Open <strong>Connections → Add MCP server</strong>. Choose <strong>Go online</strong> if prompted. Select a provider and use the sign-in option it offers. Approve access on the provider’s site. Choose <strong>Review</strong> to see its tools. You can add a custom URL or trusted local program here too.</p>
+<p>Restarting an editor keeps the Hub session. When you quit Hub or access expires, use <strong>Review → Reconnect</strong>. Each editor decides which tools it can run. Listing a service’s tools does not run them.</p>
+<h3 id="desktop-updates">Help and updates</h3>
+<p>Choose <strong>Local AI</strong> to review the optional model download and enable it for selected editors. The optional model requires SSE4.2, AVX, AVX2, FMA and F16C on x86-64. The editor’s manual works offline without the model.</p>
+<p>Open <strong>Apps → Check for Updates</strong>. Online checks compare signed versions locally. Offline checks use the original installer folder. When a newer build is available, save and quit, extract the new kit and run setup again. Keep your projects outside the installation.</p>
+</section>
+<section id="connect"><h2>Connect a service</h2><p>Using Windows or Linux? <a href="#desktop-mcp">Follow the desktop steps</a>. On Mac, start here.</p>
 <p>{intro}</p>
 {steps}
 <p>For a first connection without a key, choose <strong>Google Design</strong>. Click <strong>Enable Network</strong> if prompted, then <strong>Connect</strong>. Use <strong>Manage</strong> to see which tools the service returned.</p>
@@ -160,6 +181,6 @@ def hub(source):
     return dict(
         title='One',accent='Hub.',example='MCP server',art='apps.png',
         alt='Apps in Neural Hub on Mac with all four suite editors and their versions',
-        intro='Install your editors in Apps. Set up a service in Connections and use it from compatible editors. Sign-ins last until you quit Hub.',
+        intro='Open your editors in Apps. Set up a service in Connections and use it from compatible editors. Sign-ins last until you quit Hub or the provider expires access.',
         primary=('#apps','Manage your apps','arrow-right'),
-        version='Neural Hub 0.2.0 · Mac',content=content)
+        version='Neural Hub 0.2.0 · Mac, Windows and Linux',content=content)

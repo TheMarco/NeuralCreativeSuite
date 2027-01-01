@@ -13,7 +13,6 @@ from manual_sections import native_chapters, variant
 
 OUT = Path(os.environ.get("SUITE_OUT", ROOT / "target/site"))
 INPUTS = Path(os.environ.get("SUITE_INPUTS", ROOT / "target/site-inputs"))
-BRANCH = "codex/neural-hub"
 PROJECTS = {
     "video": ("OVP Studio", "OVP-Studio", "0.9.0", "0.10.0", "icon.png", "neural-hub"),
     "image": ("NeuralChroma", "NeuralChroma", "1.7.3", "1.8.0", "neuralchroma-icon.png", "neural-hub"),

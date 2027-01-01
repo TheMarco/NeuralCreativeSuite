@@ -42,7 +42,9 @@ The Mac app reads [macos-updates.json](macos-updates.json) on a requested update
 
 The signed downloads live on GitHub Releases. To build the manuals that go inside them, set `SUITE_EMBEDDED=1`. That export links to the published checksums. Build the public site without that variable after the release artifacts are final.
 
-Windows and Linux downloads come from their existing per-release JSON records beside this file. Refresh those from the matching public GitHub release. Record each asset's exact public URL, filename, digest, state and byte count. Verify all platforms before changing the public version. Audacity Studio has separate Mac and Windows/Linux versions.
+The Windows and Linux suite kits are published under the separate **desktop-v0.2.2** tag. Their exact inputs and release archive digests are in [desktop-sources.json](../scripts/desktop-sources.json) and [desktop-candidate.json](../scripts/desktop-candidate.json). Copy the signed [desktop-updates.json](desktop-updates.json) from the same assembly after both native installation checks pass. Check the kit links, the setup guide, and both public downloads before deploying. See [desktop releases](../docs/Releasing%20on%20Windows%20and%20Linux.md).
+
+Standalone Windows and Linux editor downloads come from their existing per-release JSON records beside this file. Refresh those from the matching public GitHub release. Record each asset's exact public URL, filename, digest, state and byte count. Verify all platforms before changing the public version. Audacity Studio has separate Mac and Windows/Linux versions.
 
 ## Verification and publication
 

@@ -19,11 +19,11 @@ LABELS = {
     "audio": "Audacity Studio", "hub": "Neural Hub",
 }
 BASE = "https://github.com/TheMarco/"
-BRANCH = "codex/neural-hub"
+SOURCE_REVISIONS = json.loads((HERE / "sources.json").read_text())
 
 
 def ref(key, path="", kind="blob"):
-    revision = "main" if key == "hub" else BRANCH
+    revision = "main" if key == "hub" else SOURCE_REVISIONS[REPOS[key]]
     return BASE + REPOS[key] + "/" + kind + "/" + revision + ("/" + path if path else "")
 
 

@@ -12,6 +12,7 @@ def check_desktop_index():
     index = json.loads(raw)
     assert len(raw) <= 32768 and set(index) == {"format", "releases"} and index["format"] == 1
     assert isinstance(index["releases"], list) and len(index["releases"]) <= 64
+    expected = {"hub": "0.2.0", "ovp": "0.10.0", "vektor": "1.2.0", "chroma": "1.8.0", "audacity": "0.6.0"}
     seen = set()
     for entry in index["releases"]:
         assert set(entry) == {"manifest", "signature"} and re.fullmatch("[a-f0-9]{128}", entry["signature"])
@@ -19,13 +20,19 @@ def check_desktop_index():
         assert set(record) == {"format", "channel", "os", "arch", "packages"}
         assert record["format"] == "neural-desktop-updates-v1" and record["channel"] == "stable"
         assert record["os"] in {"windows","linux"} and record["arch"] in {"x86_64","aarch64"}
-        assert record["packages"] and set(record["packages"]) <= {"hub","ovp","audacity","chroma","vektor"}
+        assert {k: v["version"] for k, v in record["packages"].items()} == expected
         for role, version in record["packages"].items():
             key = (record["os"], record["arch"], role)
             assert key not in seen
             seen.add(key)
             assert set(version) == {"version", "build"} and re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,3}", version["version"])
             assert type(version["build"]) is int and 0 <= version["build"] < 2**32
+
+    assert seen == {(platform, "x86_64", name) for platform in ("windows", "linux") for name in expected}
+    base = "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/"
+    assert {base + name for name in ("Neural-Creative-Suite-0.2.2-Windows-x64.zip",
+                                    "Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz", "SHA256SUMS")} <= main.targets
+    assert "windows-linux" in documents[root/"guides/hub/index.html"].ids
 
 def check_update_index():
     raw = (root / "macos-updates.json").read_bytes()

@@ -1,4 +1,6 @@
-# Neural Hub on Windows and Linux
+# Testing Neural Hub on Windows and Linux
+
+For the public kit, follow [Install the suite](Desktop%20installation.md).
 
 This is a test build for one user account. It keeps its Hub settings, connections, model and credentials in a separate test profile. It does not upgrade your public copy of Neural Hub. The editors still use their normal preferences, so use a test project for the walkthrough.
 
@@ -19,7 +21,7 @@ Open **Apps → Check for Updates** at any time. When Hub starts and about every
 
 Choose **Review Updates** to see what changed or **Remind Me Tomorrow** to hide the reminder for 24 hours. A newer build can alert you sooner. You can turn automatic checks off in **Settings**. Hub never downloads or installs an update during a check. For a local update, quit Hub and the editors and run **Install Neural Hub** from the updated kit.
 
-The public release list has no Windows or Linux Hub releases yet. Test kits have their own signing keys. To try the reminder, use a newer package from the same kit builder and signing key.
+Test kits have their own signing keys and ignore public builds signed with the release key. To try the reminder, use a newer package from the same kit builder and signing key.
 
 ## Connect a service or your own MCP server
 

@@ -2,8 +2,6 @@
 
 # Neural Creative Suite
 
-**Windows and Linux testing** · The [desktop kit](docs/Desktop%20testing.md) builds a separate per-user installation for testing Hub, optional local AI and compatible editors. The public Hub download below is for Mac.
-
 [**Visit the website**](https://themarco.github.io/NeuralCreativeSuite/) · [Downloads](https://themarco.github.io/NeuralCreativeSuite/#downloads) · [Search all five manuals](https://themarco.github.io/NeuralCreativeSuite/#guides) · [People and projects](https://themarco.github.io/NeuralCreativeSuite/credits.html)
 
 Neural Creative Suite brings together four open-source editors for video, images, vector art and audio. This repository is home to **Neural Hub**, the desktop app they share, and **[the suite website](website/)**, which brings their downloads, manuals and credits together in one place.
@@ -17,19 +15,29 @@ Each editor lives in its own repository. This keeps its project files, release h
 | [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.2) |
 | [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.2) |
 
+## Install the suite
+
+**Windows and Linux** · Choose the complete kit to use Neural Hub with all four editors. Extract the whole archive. Open **Installer → Install Neural Hub** and then launch the editors from **Apps**. Individual editor downloads run independently.
+
+[**Windows x64 ZIP**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Windows-x64.zip) · [**Linux x86-64 tar.gz**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz) · [Requirements and setup](docs/Desktop%20installation.md) · [Release notes and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2) · [Source revisions](scripts/desktop-sources.json)
+
+Windows requires WebView2 and the Visual C++ v14 x64 runtime. Linux targets Ubuntu 24.04 with the desktop libraries listed in the setup guide. Both installers verify signed packages. The Windows executable has no Authenticode signature.
+
+**Mac** · Install Hub first to choose your editors or get the complete kit.
+
 [**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/Neural-Creative-Suite-0.2.2-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.2)
 
-**Suite 0.2.2 includes Neural Hub 0.2.0 build 16.** If you use the 0.2.1 editors, update Hub alone. Save your work first. Quitting Hub ends active provider sessions.
+**Suite 0.2.2 for Mac includes Neural Hub 0.2.0 build 16.** If you use the 0.2.1 editors, update Hub alone. Save your work first. Quitting Hub ends active provider sessions.
 
-The Apple silicon installers are Developer ID signed and notarized by Apple. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires 15 or later, and NeuralVektor and OVP Studio require 27 or later. Each editor installer includes Hub. Windows and Linux downloads remain independent.
+The Apple silicon installers are Developer ID signed and notarized by Apple. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires 15 or later, and NeuralVektor and OVP Studio require 27 or later. Each Mac editor installer includes Hub. If setup asks you to wait, quit Hub and the editors with **⌘Q**. The background service exits after up to five idle minutes. Choose **Try Again**.
 
 ## Neural Hub
 
-Open the ZIP and run **Install Neural Hub**. Choose **Open Neural Hub**, then **Apps → Install** beside the editor you want. Hub starts offline. Allow it to go online to download the installer, or use **Choose Folder…** to select the complete kit’s **Installers** folder. You can open editors and check for updates from the same page.
+On Mac, open the ZIP and run **Install Neural Hub**. Choose **Open Neural Hub**, then **Apps → Install** beside the editor you want. Hub starts offline. Allow it to go online to download the installer, or use **Choose Folder…** to select the complete kit’s **Installers** folder. You can open editors and check for updates from the same page.
 
-The [Windows and Linux test kit](docs/Desktop%20testing.md#check-for-updates) also checks for signed updates to Hub and its installed editors. Use **Apps → Check for Updates** to check manually. A test kit accepts builds signed with its own key. Public Windows and Linux Hub releases are still pending.
+On Windows and Linux, **Apps → Check for Updates** compares the installed apps with the signed versions in the extracted kit and, when online, the public release list. Download a newer kit and run setup to install an update. [Development kits](docs/Desktop%20testing.md) use separate profiles and signing keys.
 
-**Starting with Mac build 13**, Hub checks for updates at launch and every six hours. Offline Mode limits the check to your installer folder. When online, Hub checks the suite website too. Choose **Review Update** to see what’s available or **Remind Me Tomorrow** to keep working. You decide when to install. [Read the Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps).
+Automatic checks run at launch and about every six hours on Windows, Linux and Mac (from Mac build 13). Use **Remind Me Tomorrow** to keep working. You decide when to install. [Read the Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps).
 
 Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.
 
@@ -110,7 +118,7 @@ python3 scripts/package-installers-macos.py --hub "$NEURAL_HUB_MAC_DIR/Neural Hu
 scripts/check-installers-macos.sh "$PWD/target/Installers"
 ```
 
-Only use a new output directory. The package builder creates local, ad hoc signed apps and a compatibility manifest. The kit includes the setup guides, any offline manuals supplied to the Hub build and a `Help Source` folder with the exact llama.cpp archive, helper source, build files and notices. Keep these with the installers. No model weights ship in the kit. Add `--archives` to also create ZIPs with SHA-256 checksums. No workflow uploads installers. Windows and Linux builds do not yet include this installer.
+Only use a new output directory. The package builder creates local, ad hoc signed apps and a compatibility manifest. The kit includes the setup guides, any offline manuals supplied to the Hub build and a `Help Source` folder with the exact llama.cpp archive, helper source, build files and notices. Keep these with the installers. No model weights ship in the kit. Add `--archives` to also create ZIPs with SHA-256 checksums. These locally built Mac installers stay on your machine. Windows and Linux use a [separate release process](docs/Releasing%20on%20Windows%20and%20Linux.md).
 
 ## Structure
 

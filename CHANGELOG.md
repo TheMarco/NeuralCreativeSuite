@@ -1,5 +1,17 @@
 # Neural Hub changes
 
+## Suite 0.2.2 · Windows x64 and Linux x86-64
+
+The [complete kits](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2) bring Neural Hub 0.2.0 build 1 to Windows and Ubuntu 24.04. Each kit includes OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. Extract everything and open **Installer → Install Neural Hub**.
+
+- Launch registered editors from **Apps**. Hub verifies packages at installation and checks the identity of connecting editors.
+- Manage provider connections and review MCP tools, sign-in methods and editor permissions. Available operations vary by editor. Quitting Hub ends provider sessions.
+- Set up the optional local help model separately. Read the included Hub guide or browse the online manuals without downloading the model.
+- Look for update reminders at launch and about every six hours. **Check for Updates** compares compatible signed builds. You control when to install.
+- Existing standalone editor downloads remain available. They use their own connections and updater channels.
+
+See [installation and system requirements](docs/Desktop%20installation.md), [the exact source revisions](scripts/desktop-sources.json) and the notices inside each kit.
+
 ## Suite 0.2.2 · Neural Hub 0.2.0 build 16 for Mac
 
 Update Hub to get the new browser sign-in and update reminders. The four editors are unchanged from Suite 0.2.1. The complete kit and individual installers include the updated Hub. The offline manuals now point to this release’s downloads.
