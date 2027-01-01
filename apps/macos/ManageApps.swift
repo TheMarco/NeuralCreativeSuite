@@ -15,6 +15,7 @@ import SwiftUI
 
   private let locations: InstallLocations
   private let hub: URL
+  private let loadUpdates: @MainActor () async throws -> PublishedApps
   private(set) var catalog: AppLibrary?
   private(set) var published = [Product: PublishedApps.Release]()
   private(set) var checking = false
@@ -31,9 +32,13 @@ import SwiftUI
     worker != nil && progress != "Finishing installation…" && progress != "Canceling…"
   }
 
-  init(locations: InstallLocations = .current, hub: URL = Bundle.main.bundleURL) {
+  init(
+    locations: InstallLocations = .current, hub: URL = Bundle.main.bundleURL,
+    loadUpdates: @escaping @MainActor () async throws -> PublishedApps
+  ) {
     self.locations = locations
     self.hub = hub
+    self.loadUpdates = loadUpdates
   }
 
   var startWithApps: Bool {
@@ -92,7 +97,7 @@ import SwiftUI
       guard let online else { return }
       published = [:]
       if online {
-        do { published = try await PublishedApps.check() } catch {
+        do { published = try await loadUpdates().available() } catch {
           status(
             "Checked this Mac. Couldn’t reach the suite update list. Try again later.", failed: true
           )

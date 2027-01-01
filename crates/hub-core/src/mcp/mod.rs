@@ -36,6 +36,42 @@ impl Policy {
     }
 }
 
+/// Fetch public Mac release metadata under the same network policy as the
+/// directory. Never accept a destination, headers or device details from IPC.
+/// The manager validates compatibility and constructs repository links itself.
+pub async fn mac_updates(db: Db, app: &str, params: &Value) -> Result<Value> {
+    if app != "manager" {
+        return Err(Error("PEER_DENIED"));
+    }
+    keys(params, &[])?;
+    let policy = Policy(db);
+    policy.check()?;
+    let endpoint = net::address(
+        "https://themarco.github.io/NeuralCreativeSuite/macos-updates.json",
+        false,
+    )?;
+    // The SDK allows ten seconds for the entire round trip, including DNS.
+    timeout(Duration::from_secs(8), async {
+        let client = net::client(&endpoint, false).await?;
+        policy.check()?;
+        let response = client
+            .get(endpoint)
+            .send()
+            .await
+            .map_err(net::network_error)?;
+        if response.status() != reqwest::StatusCode::OK
+            || !net::mime(&response).eq_ignore_ascii_case("application/json")
+        {
+            return Err(Error("UNREACHABLE"));
+        }
+        let data = net::bounded(response, 32_768).await?;
+        policy.check()?;
+        hub_client::wire::parse(&data).map_err(|_| Error("INVALID_RESPONSE"))
+    })
+    .await
+    .map_err(|_| Error("UNREACHABLE"))?
+}
+
 enum Phase {
     Checking,
     Register { document: Value, cimd: bool },

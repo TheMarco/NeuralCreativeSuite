@@ -136,6 +136,8 @@ impl Server {
                 || (app == "manager" && req.method == "settings.set")
             {
                 help.request(req.method, req.params).await?
+            } else if req.method == "updates.check" {
+                hub_core::mcp::mac_updates(this.db.clone(), app, p).await
             } else if req.method == "editors.locate" && app == "manager" {
                 // Native UI only. The caller may select an enrolled editor role,
                 // never a path, launch option, project, command or custom scheme.

@@ -123,7 +123,7 @@ struct CheckInstaller {
       ]}
       """
     #if arch(arm64)
-      let updates = try PublishedApps.available(Data(index.utf8))
+      let updates = try JSONDecoder().decode(PublishedApps.self, from: Data(index.utf8)).available()
       try require(
         updates.count == 1 && updates[.audacity]?.isNewer(than: current) == true
           && updates[.audacity]?.isNewer(than: newer) == false
@@ -132,8 +132,8 @@ struct CheckInstaller {
         "Check for Updates selected an incompatible or older build")
     #endif
     try mustFail("The update list accepted an external destination") {
-      _ = try PublishedApps.available(
-        Data(index.replacingOccurrences(of: "v4.2.0", with: "https://example.com").utf8))
+      let malformed = index.replacingOccurrences(of: "v4.2.0", with: "https://example.com")
+      _ = try JSONDecoder().decode(PublishedApps.self, from: Data(malformed.utf8)).available()
     }
     print("Apps found the local installers and filtered published updates")
 
