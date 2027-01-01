@@ -94,6 +94,16 @@ for platform, version in (("mac", native), ("portable", portable)):
     lessons = document("lessons", platform)
     if set(controls) != {"targets", "flags"} or set(lessons) != {"topics", "requirements"}:
         parser.error("Expected controls (targets, flags) and lessons (topics, requirements)")
+    # A model permission belongs to the editor being used. Prevent copied
+    # setup instructions from sending someone to enable a different app.
+    names = {"audacity": "Audacity Studio", "chroma": "NeuralChroma", "vektor": "NeuralVektor",
+             "ovp": "OVP Studio"}
+    for topic in lessons["topics"]:
+        if topic.get("id") == "local-help":
+            for step in topic["steps"]:
+                for product, name in names.items():
+                    if product != app and name.casefold() in step["instruction"].casefold():
+                        parser.error(f"{platform} Local AI instructions refer to {name}, expected {names[app]}")
     for values in controls.values():
         if not isinstance(values, list) or len(set(values)) != len(values):
             parser.error("Invalid or duplicate editor control")

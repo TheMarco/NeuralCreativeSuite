@@ -63,7 +63,7 @@ import SwiftUI
     }
     model.show()
     try await wait(model)
-    precondition(!model.presented && model.guide?.current.target == "wave")
+    precondition(!model.presented && model.currentTarget == "wave")
     model.completed("unrelated")
     precondition(model.guide?.bookmark.index == 0)
     model.completed("wave")
@@ -127,7 +127,7 @@ import SwiftUI
       try await capture(workspace, size: screen, file: shots + "/guided.png")
     }
     model.finish()
-    precondition(model.turns.isEmpty && model.guide == nil && !model.presented)
+    precondition(model.turns.isEmpty && model.guide == nil && !model.presented && model.currentTarget == nil)
     print(
       "PASS SwiftUI offline question, guide, missing/restored selection, follow-up, document change and layout"
     )

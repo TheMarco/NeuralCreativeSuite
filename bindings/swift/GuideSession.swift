@@ -63,6 +63,10 @@
     private let compatible: Bool
     public let local = LocalHelp()
     public private(set) var presented = false
+    /// A scroll container may need to bring an offscreen control into view.
+    /// This is only a destination from the validated local registry.
+    public var currentTarget: String? { presented ? nil : guide?.current.target }
+
     private(set) var lessons = [LessonLink]()
     private(set) var turns = [GuideTurn]()
     private(set) var busy = false

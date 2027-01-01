@@ -24,6 +24,8 @@ if target.resolve() != target:
 files = [source / "localHelp.js", source / "localHelp.d.ts"]
 if not (base / "crates/ovp-help").is_dir():
     files.extend(source / name for name in ("guide.js", "guide.d.ts"))
+    if target.parent.name == "src":
+        files.append(source / "useEditorGuide.ts")
 for file in files:
     copy = target / file.name
     if copy.is_symlink():
