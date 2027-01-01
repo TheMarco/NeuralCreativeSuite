@@ -116,6 +116,18 @@ def stage(inputs, role, os, pin, package):
         if (notices / "Sources.txt").read_text().splitlines()[0] != (
                 "https://github.com/TheMarco/NeuralChroma/tree/" + pin["commit"]):
             raise ValueError("Image worker notices belong to another revision")
+        # Some MSYS2 builds omit GEGL's own license directory. Preserve
+        # upstream notices and contributor lists for these two exact versions.
+        sources = (notices / "Sources.txt").read_text()
+        for name, version in (("gegl", "0.4.72"), ("babl", "0.1.128")):
+            match = f"mingw-w64-ucrt-x86_64-{name} {version}-" if os == "windows" else f"/{name}-{version}.tar.xz"
+            if match not in sources:
+                raise ValueError(f"Review {name} attribution for the new engine version")
+        credit = ROOT / "licenses/desktop/chroma/GEGL-babl.txt"
+        if credit.is_symlink() or not credit.is_file() or not credit.stat().st_size:
+            raise ValueError("Invalid image engine notice")
+        with (notices / credit.name).open("xb") as target:
+            target.write(credit.read_bytes())
     if role == "audacity":
         credits = ROOT / "licenses/desktop/audacity"
         names = {"README.md", "Engine.txt", "Audacity.txt", "ICU.txt", "Sources.json", "QtCore.txt",
