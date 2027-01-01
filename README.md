@@ -23,13 +23,15 @@ The Apple silicon installers are Developer ID signed and notarized by Apple. Hub
 
 ## Neural Hub
 
-Open the ZIP and run **Install Neural Hub**. Choose **Open Neural Hub**, then **Apps → Install** beside the editor you want. Hub starts offline. Allow it to go online to download the installer, or use **Choose Folder…** to select the complete kit’s **Installers** folder. You can open editors and check for updates from the same page. [Read the Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps).
+Open the ZIP and run **Install Neural Hub**. Choose **Open Neural Hub**, then **Apps → Install** beside the editor you want. Hub starts offline. Allow it to go online to download the installer, or use **Choose Folder…** to select the complete kit’s **Installers** folder. You can open editors and check for updates from the same page.
+
+**Starting with Mac build 13**, Hub checks for updates at launch and every six hours. Offline Mode limits the check to your installer folder. When online, Hub checks the suite website too. Choose **Review Update** to see what’s available or **Remind Me Tomorrow** to keep working. You decide when to install. [Read the Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps).
 
 Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.
 
 1. Open **Neural Hub → Connections** or choose **Manage Hub Connections…** from an editor’s app menu.
 2. Choose **Connect…** next to one of the 14 providers. For a custom server, choose **Add MCP Server** and enter its URL or select a local program.
-3. For **Browser sign-in**, choose **Sign In with Browser** and approve access on the provider’s own site. Hub build 12 handles registration automatically. The advanced client ID option is for developers who registered their own app.
+3. For **Browser sign-in**, choose **Sign In with Browser** and approve access on the provider’s own site. Hub build 12 and later handle registration automatically. Use build 14 or later for Magnific and Suno. The advanced client ID option is for developers who registered their own app.
 4. Select an editor in the sidebar to check its access. In the editor, choose **Create in Neural Hub…** to start a compatible task.
 
 [Hub manual](https://themarco.github.io/NeuralCreativeSuite/guides/hub/) · [Install on Mac](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Release notes](CHANGELOG.md) · [Build and verification notes](docs/HANDOFF.md)

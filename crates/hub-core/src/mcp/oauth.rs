@@ -298,17 +298,21 @@ fn validate_scopes(profile: &Profile, exchange: &Exchange, response: &Value) -> 
     {
         return Ok(());
     }
-    // Some issuers attach a refresh grant to browser logins. Hub discards
-    // refresh tokens and still requires every requested access permission.
-    if matches!(profile.id, "audio.suno" | "chroma.higgsfield") {
-        let access = grant
-            .split_ascii_whitespace()
-            .filter(|s| *s != "offline_access")
-            .collect::<Vec<_>>()
-            .join(" ");
-        return exchange.check_scopes(&access).map_err(|_| mismatch);
-    }
-    Err(mismatch)
+    // These providers add fixed scopes to their native browser grants. Suno
+    // requires API access even to list tools. Its profile-only grant gets a
+    // 401. Keep every requested scope mandatory and reject unrelated extras.
+    let defaults: &[&str] = match profile.id {
+        "chroma.magnific" => &["email", "profile", "offline_access"],
+        "audio.suno" => &["visuals", "offline_access"],
+        "chroma.higgsfield" => &["offline_access"],
+        _ => return Err(mismatch),
+    };
+    let access = grant
+        .split_ascii_whitespace()
+        .filter(|s| exchange.scopes.contains(*s) || !defaults.contains(s))
+        .collect::<Vec<_>>()
+        .join(" ");
+    exchange.check_scopes(&access).map_err(|_| mismatch)
 }
 
 async fn token(
@@ -499,13 +503,17 @@ mod tests {
                 let url = address(profile.address, false).unwrap();
                 let policy = Policy(db.clone());
                 if profile.issuer.is_some() {
-                    let result = discover(&profile, &url, &policy)
+                    let meta = discover(&profile, &url, &policy)
                         .await
-                        .map(|m| (m.registration.is_some(), m.cimd));
-                    eprintln!(
-                        "{} login {:?} (registration, client doc)",
-                        profile.id, result
+                        .unwrap_or_else(|e| panic!("{} discovery failed: {e:?}", profile.id));
+                    let hosted = meta.cimd && hosted_path(&meta.issuer).is_some();
+                    assert!(
+                        hosted || meta.registration.is_some(),
+                        "{} has no automatic browser sign-in path",
+                        profile.id
                     );
+                    let path = if hosted { "hosted" } else { "registration" };
+                    eprintln!("{} metadata OK ({path}), login untested", profile.id);
                 }
                 let mut t =
                     Transport::Web(Box::new(Http::new(url, false, None, policy).await.unwrap()));
@@ -513,9 +521,12 @@ mod tests {
                     .directory(profile.id)
                     .await
                     .map(|d| (d.revision, d.names.len()));
-                eprintln!("{} public directory {:?}", profile.id, result);
-                if profile.id == "google.design" {
-                    assert!(result.is_ok())
+                match result {
+                    Ok((_, n)) if n > 0 => eprintln!("{} public tools: {n}", profile.id),
+                    Err(Error("AUTH_REQUIRED")) if !profile.modes.contains(&"none") => {
+                        eprintln!("{} sign-in required, tool list untested", profile.id)
+                    }
+                    other => panic!("{} unexpected discovery result: {other:?}", profile.id),
                 }
             });
             if checks.len() >= 4 {

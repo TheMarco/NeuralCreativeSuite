@@ -112,7 +112,7 @@ Each installer verifies the packages before changing any app, stages Hub before 
 
 Setup remembers a local installer folder in the current profile. **Apps** reads that folder and the enrolled identities. Keep the original installer names. A moved folder can be selected again with **Change Folder…**.
 
-On **Check for Updates**, the Mac manager can ask the broker for at most 32 KiB from the fixed [update list](../website/macos-updates.json). Online checks and downloads respect Offline Mode. Only the manager can request a download. The stable broker checks the publisher’s signature, constructs a fixed GitHub path, permits only the GitHub release asset redirect and verifies the size and SHA-256. The manager verifies the staged archive, the Developer ID requirement, Gatekeeper and the selected product before installation.
+At launch, when going online, every six hours while open, or on **Check for Updates**, the Mac manager can ask the broker for at most 32 KiB from the fixed [update list](../website/macos-updates.json). Online checks and downloads respect Offline Mode. Only the manager can request a download. The stable broker checks the publisher’s signature, constructs a fixed GitHub path, permits only the GitHub release asset redirect and verifies the size and SHA-256. The manager verifies the staged archive, the Developer ID requirement, Gatekeeper and the selected product before installation.
 
 Hub 0.2.0 build 7 can list later kits that keep the same installer format and add the shared model runtime from build 9. Apps hands these updates to the new standalone Hub installer. The current installation engine refuses to unpack unfamiliar components. Earlier build 8 lacks the Apps view, so it is excluded from this upgrade path.
 
@@ -147,6 +147,24 @@ cargo test -p hub-core google::tests::live -- --ignored --nocapture
 - Audacity reviewed and added a one-second 440 Hz take, then undid the edit. The explicit handoff imported a 96,044-byte WAV into an OVP project at revision 1. The timeline stayed empty. Reopening preserved the media and a second intake found nothing pending. These GUI checks occurred during development. Later packaging and receipt changes received the focused checks above.
 
 ### Live provider record
+
+Before shipping provider changes, run these checks from the Hub checkout. The first uses synthetic token responses. The second contacts public endpoints only, without a browser, account or provider action. A mandatory login is a successful discovery check only.
+
+```sh
+cargo test --locked -p hub-core --lib mcp::oauth
+cargo test --locked -p hub-core --lib public_provider_checks -- --ignored --nocapture
+```
+
+On 1 January 2027 the following checks covered build 14’s provider changes.
+
+| Connection | Observed evidence | Remaining check |
+|---|---|---|
+| Magnific and Suno | A consenting account holder completed browser sign-in in a local test of Hub’s OAuth and directory flow. Magnific listed 334 tools and Suno 42. The two grant shapes are now regression cases. | Repeat in the packaged app when these flows change. Tool counts can vary. |
+| Google Design and Hugging Face Spaces | Public discovery listed 5 and 3 tools respectively. | Test Hugging Face account sign-in separately. |
+| Scenario, ElevenLabs, fal.ai, Replicate, Hedra, Higgsfield, Black Forest Labs and Recraft | OAuth discovery and a sign-in challenge. | Account holder sign-in and tool listing. |
+| Local speech server and ComfyUI | Isolated program and HTTP fixtures. | Test with the actual executable or bridge being distributed. |
+
+For the last check, a tester with their own account opens **Connections → Connect**, leaves the advanced client option off and approves the provider’s page. Confirm that **Manage** lists named tools, refresh the list, disconnect and verify the entry disappears. Record only the build, platform, date, provider, stage and result. A sign-in page alone does not verify access. Never collect tokens, authorization URLs, callback codes, project files or account identifiers. No paid tool needs to run.
 
 On 31 December 2026, `design.googleapis.com/mcp` answered all three tests without an account, API key or supplied credential. The discovery probe returned method-not-found and the initialized protocol was 2025-11-25. No region was selected. The tests requested no billed generation. No provider billing account was consulted.
 

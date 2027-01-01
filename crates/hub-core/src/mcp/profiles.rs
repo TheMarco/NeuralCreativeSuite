@@ -148,7 +148,7 @@ impl Profile {
                 p.address = "https://api.suno.com/mcp";
                 oauth(
                     "https://studio-api-prod.suno.com/api/v2/external/oauth",
-                    "profile:read",
+                    "api:v0",
                 );
                 ("audio.suno", "Music and sound", "https://suno.com/mcp")
             }

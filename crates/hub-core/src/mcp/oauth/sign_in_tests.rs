@@ -142,11 +142,16 @@ fn provider_grants_remain_scoped_to_the_requested_directory_access() {
     for (id, scope) in [
         ("chroma.scenario", "email offline_access profile"),
         ("chroma.scenario", "profile email"),
-        ("audio.suno", "profile:read"),
-        ("audio.suno", "offline_access profile:read"),
+        ("audio.suno", "api:v0"),
+        ("audio.suno", "api:v0 visuals"),
+        ("audio.suno", "offline_access visuals api:v0"),
         ("chroma.higgsfield", "offline_access openid"),
         ("audio.elevenlabs", "user_read"),
         ("chroma.magnific", "mcp:custom-audience openid"),
+        (
+            "chroma.magnific",
+            "openid email profile mcp:custom-audience offline_access",
+        ),
     ] {
         check(id, json!(scope)).unwrap();
         check(id, Value::Null).unwrap();
@@ -157,15 +162,27 @@ fn provider_grants_remain_scoped_to_the_requested_directory_access() {
     }
     for (id, scope) in [
         ("audio.suno", "offline_access"),
-        ("audio.suno", "profile:read credits:spend"),
-        ("audio.suno", "profile:read library:write"),
+        ("audio.suno", "profile:read"),
+        ("audio.suno", "visuals"),
+        ("audio.suno", "api:v0 visuals credits:spend"),
+        ("audio.suno", "api:v0 visuals library:write"),
+        ("chroma.magnific", "openid mcp:custom-audience visuals"),
         ("chroma.scenario", "profile projects:write"),
         ("chroma.replicate", "profile email"),
         ("audio.elevenlabs", "user_read text_to_speech"),
         ("chroma.magnific", "openid"),
+        ("chroma.magnific", "openid profile email offline_access"),
+        (
+            "chroma.magnific",
+            "profile email offline_access mcp:custom-audience",
+        ),
+        (
+            "chroma.magnific",
+            "openid mcp:custom-audience credits:spend",
+        ),
     ] {
         assert_eq!(check(id, json!(scope)), Err(Error("OAUTH_SCOPE_MISMATCH")));
     }
-    assert!(check("audio.suno", json!(["profile:read"])).is_err());
+    assert!(check("audio.suno", json!(["api:v0", "visuals"])).is_err());
     assert_eq!(status(403), Err(Error("SCOPE_REQUIRED")));
 }

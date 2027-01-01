@@ -4,6 +4,8 @@
 
 Open the ZIP, run **Install Neural Hub**, then select **Open Neural Hub**. In **Apps**, select **Install** beside an editor. Hub starts offline. Turn off Offline Mode when prompted to download the editor, or choose the complete kit’s **Installers** folder to stay offline. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor installer includes Hub.
 
+Starting with Mac build 13, Hub checks for newer builds of itself and your installed editors at launch and every six hours while open. Offline Mode keeps the check local. Going online also checks the suite website. Choose **Review Update** to open **Apps**, or **Remind Me Tomorrow** to hide the banner for those builds. A newer build can still appear. Turn off **Settings → Automatically check for updates** to check manually instead. A check never downloads an installer, quits an app or sends your project.
+
 **Check for Updates** looks in the selected installers folder and, when network access is enabled, on the suite website. Use **Change Folder…** to switch to a newer kit. If you see **Update Hub first…**, finish that step and reopen **Apps**. Save your work and quit the editor before updating it. The Mac kit’s **Read Me** covers system requirements and recovery.
 
 ## Open Hub from any editor
@@ -60,6 +62,8 @@ The other providers currently support connecting and inspecting their tools in H
 3. In OVP Studio choose **File → Import from Neural Hub…** within ten minutes. Review the target project and cut. The approved file goes into the media library.
 
 ## Troubleshooting
+
+For **Magnific** and **Suno**, use Mac build 14 or later. Leave the advanced client ID option off. Magnific may include email, profile and offline access. Suno requires API access to list tools and may include visuals. Review the permissions in your browser. Hub discards refresh tokens. Listing tools won’t generate media or spend credits.
 
 If Hub cannot reach a provider, check **Settings → Offline Mode** and the exact MCP address. If a server rejects a credential, use the account for that server. Click **?** for help. If two editors are waiting, choose the intended one under **Waiting for you**.
 

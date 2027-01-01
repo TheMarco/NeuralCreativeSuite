@@ -27,6 +27,8 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 
 ## Check for updates
 
+In Hub build 13 and later, you’ll see a banner when a newer build of Hub or an installed editor is available. Choose **Review Update** to see it in **Apps**. **Remind Me Tomorrow** defers that build for a day. A newer build can still appear. Hub checks at launch and every six hours while open. Use **Settings → Automatically check for updates** to turn off scheduled checks.
+
 Choose **Neural Hub → Check for Updates…** or open **Apps** and click **Check for Updates**. To use a newer kit or find one you moved, choose **Change Folder…** or **Choose Folder…** and select its **Installers** folder. Save your project and quit the editor before clicking **Update**.
 
 If Apps says **Update Hub first…**, choose it and review the Hub update. After setup, open Hub again and return to **Apps** to install or update the editors. If an older Hub can’t read the kit, run **Install Neural Hub** from the new folder.

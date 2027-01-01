@@ -134,6 +134,7 @@ struct RootView: View {
               Button("Dismiss") { model.error = nil }.buttonStyle(.borderless)
             }.padding(12).background(.orange.opacity(0.1))
           }
+          UpdateBanner(model: model)
           switch model.page {
           case .apps: SuiteApps(model: model, apps: model.apps)
           case .discover: Discover(model: model)
@@ -152,6 +153,9 @@ struct RootView: View {
     .task {
       while !Task.isCancelled {
         await model.refresh()
+        if model.connected && !model.modalPresented && !model.submitting {
+          model.apps.checkAutomatically()
+        }
         try? await Task.sleep(for: .seconds(2))
       }
     }
@@ -320,7 +324,13 @@ private struct SettingsView: View {
           isOn: Binding(
             get: { model.snapshot.offline },
             set: { v in Task { await model.write("settings.set", ["offline": v]) } }))
-        Text("Use bundled assets and local tools only. Remote lookups require an explicit request.")
+        Text("Offline Mode keeps Hub on this Mac. Online update checks, downloads and remote providers are unavailable.")
+          .foregroundStyle(.secondary)
+      }
+      Section("Updates") {
+        @Bindable var reminders = model.apps.reminders
+        Toggle("Automatically check for updates", isOn: $reminders.enabled)
+        Text("Hub checks your installer folder at launch and every six hours. When online, it also checks the suite website. You choose when to download and install.")
           .foregroundStyle(.secondary)
       }
       Section("MCP servers") {

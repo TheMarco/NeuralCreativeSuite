@@ -22,6 +22,8 @@ header{color:var(--accent);font-size:13px;letter-spacing:.06em;font-weight:600}h
 <li>To stay offline, get the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Neural-Creative-Suite-0.2.0-macOS-arm64.zip">complete kit</a> and keep the <strong>Installers</strong> folder together. To find it again, choose <strong>Change Folder…</strong> or <strong>Choose Folder…</strong>. No account is required.</li>
 </ol>
 <h3 id="updates">Check for updates</h3>
+<p>Starting with Mac build 13, Hub checks for newer builds of Hub and your installed editors when you open it and every six hours. In Offline Mode it checks only your selected installer folder. When you go online, it also checks the suite website. The check sends no projects or list of installed apps.</p>
+<p>Choose <strong>Review Update</strong> to open Apps. The number beside Apps tells you how many updates are available. Choose <strong>Remind Me Tomorrow</strong> to hide the banner for those builds for a day. A newer build can still appear. To check only when you ask, turn off <strong>Settings → Automatically check for updates</strong>.</p>
 <p>Choose <strong>Check for Updates</strong> in Apps or the Neural Hub menu. Hub checks the selected folder. When networking is enabled, it also checks the suite website for compatible releases. The older standalone downloads use separate updates.</p>
 <p>Save your work, quit the editor and choose <strong>Update</strong>. A Hub update opens its installer and quits Hub. Checking online never installs anything automatically. To turn off network access again, choose <strong>Settings → Offline Mode</strong>.</p>
 <h2 id="connect">Connect a service</h2>
@@ -31,6 +33,7 @@ header{color:var(--accent);font-size:13px;letter-spacing:.06em;font-weight:600}h
 <li>For a service with <strong>Browser sign-in</strong>, choose <strong>Sign In with Browser</strong>. Sign in on the provider’s page and approve the permissions you want to grant. Return to Hub to see the tool list. You can use <strong>Manage</strong> to disconnect.</li>
 </ol>
 <p>Leave <strong>Use my own registered client ID</strong> off for a normal sign-in. If you opened the developer form by mistake, choose <strong>Cancel</strong>, then <strong>Sign In with Browser</strong>. Never enter an API key in the client ID field.</p>
+<p>Use Mac build 14 or later for <strong>Magnific</strong> and <strong>Suno</strong>. Magnific may include email, profile and offline access. Suno requires API access to list tools and may include visuals. Review the permissions in your browser. Hub discards refresh tokens and only lists tools. Connecting won’t generate media or spend credits.</p>
 <p>If the provider refuses access, check the account and workspace selected in the browser. If Hub reports different permissions, it stopped before saving the connection. Try signing in again or use another method offered by that provider. Only enter a key or token in its own masked field.</p>
 <p>Neural Hub keeps provider sign-ins for the Hub session. Existing generation accounts remain in each editor. Some connected services are available for inspection only. Local editing needs no online account.</p>
 <h2 id="local-ai">Ask for help in your editor</h2>

@@ -245,6 +245,11 @@ private struct ProviderForm: View {
           Text(
             "Choose Sign In with Browser, sign in to \(profile.name) and review the permissions. Return here to see the tools available to your account."
           )
+          if profile.id == "audio.suno" {
+            Text("Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.")
+          } else if profile.id == "chroma.magnific" {
+            Text("Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in.")
+          }
           Toggle("Advanced · Use my own registered client ID", isOn: $flow.manual)
             .toggleStyle(.checkbox)
             .help("For developers with a registered app. Leave this off for a normal sign-in.")

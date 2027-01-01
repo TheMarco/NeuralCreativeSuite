@@ -89,9 +89,11 @@ struct StudioSidebar: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 3) {
           RailItem(
-            title: Page.apps.rawValue, symbol: Page.apps.symbol, selected: model.page == .apps
+            title: Page.apps.rawValue, symbol: Page.apps.symbol, selected: model.page == .apps,
+            count: model.apps.offers.count
           ) { model.go(.apps) }
           .accessibilityIdentifier("go.apps")
+          .accessibilityValue(model.apps.offers.isEmpty ? "" : "\(model.apps.offers.count) available updates")
           ForEach([Page.connections, .discover, .activity, .localHelp, .settings]) { page in
             RailItem(
               title: page.rawValue, symbol: page.symbol,
