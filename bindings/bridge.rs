@@ -26,8 +26,10 @@ pub async fn compose(kinds: &'static str, existing: bool) -> Result<serde_json::
     }).await.map_err(|_| "Neural Hub is unavailable.".to_string())?
 }
 unsafe extern "C" {
+    #[allow(dead_code)]
     fn hub_inventory(audio: bool, data: *const u8, len: usize) -> *mut c_char;
 }
+#[allow(dead_code)]
 pub fn inventory(bytes: &[u8]) -> Result<serde_json::Value,String> {
     let raw = unsafe { hub_inventory(false, bytes.as_ptr(), bytes.len()) };
     if raw.is_null() {return Err("Inventory too large.".into())}
@@ -36,8 +38,10 @@ pub fn inventory(bytes: &[u8]) -> Result<serde_json::Value,String> {
     result.map_err(|_|"Invalid inventory result".into())
 }
 unsafe extern "C" {
+    #[allow(dead_code)]
     fn hub_intake(handle:*const c_char,receipt:*const c_char)->bool;
 }
+#[allow(dead_code)]
 pub async fn intake(id:String,receipt:Option<String>)->Result<(),String> {
     tauri::async_runtime::spawn_blocking(move || {
         let id=CString::new(id).map_err(|_|"Invalid offer")?;

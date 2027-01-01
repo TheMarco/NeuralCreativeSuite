@@ -4,7 +4,7 @@ mod desktop;
 
 use hub_client::Client;
 use serde_json::Value;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tokio::sync::Mutex;
 fn authorize(window: &tauri::WebviewWindow) -> Result<(), String> {
     let u = window.url().map_err(|_| "PEER_DENIED")?;
@@ -82,6 +82,9 @@ fn main() {
                 let _ = w.unminimize();
                 let _ = w.show();
                 let _ = w.set_focus();
+                // Ignore launch arguments. Only an authenticated snapshot may
+                // choose a view or select a pending editor request.
+                let _ = w.emit("hub-wake", ());
             }
         }))
         .manage(Mutex::new(None::<Client>))

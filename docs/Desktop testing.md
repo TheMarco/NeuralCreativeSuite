@@ -26,8 +26,10 @@ python scripts/desktop_kit.py locate ../desktop-test
 The first command builds the manager, broker, help runtime and native SDK. The check command runs the per-user setup on this machine. For editor testing, set `NEURAL_HUB_SDK` to the absolute path of `../desktop-test/SDK` when compiling the editor. Stage its complete runnable directory, including native dependencies and license notices. Before running the installer, add the directory to the kit with its actual version.
 
 ```sh
-python scripts/desktop_kit.py add ../desktop-test --editor ovp --version 0.9.0 --payload ../ovp-payload
+python scripts/desktop_kit.py add ../desktop-test --editor ovp --version 0.10.0 --payload ../ovp-payload
 ```
+
+The editor test branches pin the Hub revision in their workflows. Each runner builds the native desktop UI and executable, runs the test installer, then calls `--check-neural-hub` from the installed executable and an identical copy outside the installation. Only the enrolled copy should succeed. The check reads help availability without downloading the model. It exercises the bridge and enrollment only. Check each editor’s native engines and notices separately before distributing any complete kit.
 
 Only copy the **Installer** directory to another test machine of the same OS and architecture. Never include `desktop.pem`, the build directory, your Hub data or model weights. The kit uses its own ephemeral test key. Its signature checks bind package identity, version, target architecture, OS, test channel and file digests. This does not sign or notarize a public installer. No release or website deployment runs in the desktop test workflow.
 

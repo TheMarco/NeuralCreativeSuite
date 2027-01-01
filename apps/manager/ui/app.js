@@ -626,6 +626,9 @@ function bind() {
 
 document.addEventListener("DOMContentLoaded", () => {
   bind();
+  // A second launch should route immediately, even when this window is
+  // already focused. The regular polling loop remains a fallback.
+  window.__TAURI__?.event?.listen("hub-wake", refresh).catch(() => {});
   document.getElementById("modelDialog").addEventListener("close", () => refresh());
   refresh();
   startPolling();

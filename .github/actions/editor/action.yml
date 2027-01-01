@@ -1,0 +1,88 @@
+name: Test an enrolled editor
+description: Build the checked-out Hub and editor, validate signed enrollment and refuse a loose copy
+inputs:
+  editor:
+    description: One of audacity, vektor, chroma or ovp
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22.23.4'
+    - if: runner.os == 'Linux'
+      shell: bash
+      env:
+        EDITOR_ID: ${{ inputs.editor }}
+      run: |
+        set -euo pipefail
+        deps=(libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libssl-dev ninja-build)
+        if [[ "$EDITOR_ID" == ovp ]]; then
+          deps+=(ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopencolorio-dev libasound2-dev)
+        fi
+        sudo apt-get update
+        sudo apt-get install -y "${deps[@]}"
+    - if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+    - name: Build the bundled editor UI
+      shell: bash
+      env:
+        EDITOR_ID: ${{ inputs.editor }}
+      run: |
+        set -euo pipefail
+        case "$EDITOR_ID" in
+          audacity) node --check editor/desktop/ui/services.js; exit 0 ;;
+          chroma)
+            cd editor/modernization/desktop
+            npm install --global pnpm@11.2.2
+            pnpm install --frozen-lockfile
+            pnpm run build
+            exit 0 ;;
+          vektor) cd editor/studio/desktop ;;
+          ovp) cd editor/apps/desktop ;;
+          *) exit 2 ;;
+        esac
+        npm ci
+        npm run build
+    - name: Build private Hub installation and native SDK
+      shell: python
+      working-directory: hub
+      run: |
+        import os, subprocess, sys
+        subprocess.run(["rustup", "show", "active-toolchain"], check=True)
+        subprocess.run([sys.executable, "scripts/desktop_kit.py", "build",
+                        os.path.join(os.environ["RUNNER_TEMP"], "Hub Test")], check=True)
+    - if: runner.os != 'Windows' || inputs.editor != 'ovp'
+      shell: python
+      env:
+        EDITOR_ID: ${{ inputs.editor }}
+      run: |
+        import os, subprocess, sys
+        subprocess.run([sys.executable, "hub/scripts/desktop_editor.py",
+                        os.path.join(os.environ["RUNNER_TEMP"], "Hub Test"),
+                        os.environ["EDITOR_ID"], "editor"], check=True)
+    - if: runner.os == 'Windows' && inputs.editor == 'ovp'
+      uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e
+      with:
+        msystem: UCRT64
+        update: true
+        path-type: inherit
+        install: >-
+          mingw-w64-ucrt-x86_64-rust
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+          mingw-w64-ucrt-x86_64-pkgconf
+          mingw-w64-ucrt-x86_64-ffmpeg
+          mingw-w64-ucrt-x86_64-opencolorio
+    - name: Check OVP Studio with its native media libraries
+      if: runner.os == 'Windows' && inputs.editor == 'ovp'
+      shell: msys2 {0}
+      run: |
+        set -euo pipefail
+        "$(cygpath -u "$pythonLocation")/python.exe" hub/scripts/desktop_editor.py "$RUNNER_TEMP/Hub Test" ovp editor
