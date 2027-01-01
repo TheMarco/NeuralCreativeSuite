@@ -14,6 +14,16 @@ header{color:var(--accent);font-size:13px;letter-spacing:.06em;font-weight:600}h
 <h1>Using Neural Hub</h1>
 <p>Open your editor’s app menu next to the Apple logo and choose <strong>Manage Hub Connections…</strong>. You can do this before opening a project.</p>
 <nav aria-label="On this page"><a href="#connect">Connect a service</a><a href="#editors">Create in an editor</a><a href="#send">Send to video</a><a href="#repair">Repair setup</a></nav>
+<h2 id="local-ai">Ask for help in your editor</h2>
+<p>Describe what you want to do in <strong>Ask</strong>. Try “My picture looks green.” Your editor searches its own manual and can point to the control. This works without a model or a network connection.</p>
+<p>For optional highlighting, open <strong>Neural Hub → Local AI</strong>. LiquidAI LFM3-1.7B chooses a passage from that manual. It can be mistaken. The full steps stay available and help never makes an edit.</p>
+<ol>
+<li>Allow 1.1 GB on disk. Choose <strong>Review &amp; copy from Studio…</strong> if offered. This works offline and keeps the original file. Otherwise, turn off <strong>Offline Mode</strong> in Settings, return to Local AI and choose <strong>Review &amp; download…</strong> for a fresh copy from Liquid AI on Hugging Face.</li>
+<li>Read the separate model license. Confirm only if you accept the terms and are eligible. Turn Offline Mode back on after setup if you wish.</li>
+<li>In each editor where you want highlighting, open Ask and choose <strong>Use local AI</strong>. Your question and relevant manual passages go to Hub on this computer. Keep private details out of the question. Highlighting may take a few seconds and use extra memory and battery.</li>
+<li>To disable one editor, choose <strong>Turn off</strong> beside it in Hub. To free space, use <strong>Remove model…</strong> and review the affected editors. Your projects, guides and any old Studio copy stay in place.</li>
+</ol>
+
 <h2 id="connect">Connect a service</h2>
 <ol>
 <li>In <strong>Connections</strong>, choose <strong>Connect…</strong> beside a provider. To use a different server, choose <strong>Add MCP Server</strong> and select a URL or a local program.</li>

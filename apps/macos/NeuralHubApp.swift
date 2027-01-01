@@ -80,6 +80,7 @@ struct RootView: View {
           case .connections: Connections(model: model)
           case .activity: Activity(model: model)
           case .settings: SettingsView(model: model)
+          case .localHelp: HelpModelView(model:model)
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -121,12 +122,14 @@ struct RootView: View {
       } label: {
         Image(systemName: "arrow.clockwise").frame(width: 28, height: 28).contentShape(Rectangle())
       }.buttonStyle(.plain).help("Refresh (⌘R)").accessibilityLabel("Refresh")
-      Button {
-        model.addServer()
-      } label: {
-        Label("Add MCP Server", systemImage: "plus")
-      }.buttonStyle(StudioAction(primary: true)).disabled(!model.canAdd)
-        .help("Add a provider or your own server (⌘N)").accessibilityIdentifier("server.add")
+      if model.page != .localHelp {
+        Button {
+          model.addServer()
+        } label: {
+          Label("Add MCP Server", systemImage: "plus")
+        }.buttonStyle(StudioAction(primary: true)).disabled(!model.canAdd)
+          .help("Add a provider or your own server (⌘N)").accessibilityIdentifier("server.add")
+      }
     }.padding(.trailing, 12).frame(height: 47).background(StudioTheme.header)
   }
 }
@@ -255,6 +258,9 @@ private struct SettingsView: View {
           Button("Choose Local Program…") { model.addServer("custom.stdio") }.disabled(
             !model.canAdd)
         }
+      }
+      Section("Local AI") {
+        Button("Manage the shared help model…") { model.go(.localHelp) }
       }
       Section("Storage") {
         LabeledContent("Lucide icons", value: "12 installed · ISC")

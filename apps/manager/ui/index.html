@@ -37,6 +37,10 @@
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h3.5l2-5 3 10 2-5H17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Activity
       </button>
+      <button type="button" class="nav-btn" data-route="local">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4h12v12H4ZM7 7h6v6H7ZM7 1v3M13 1v3M7 16v3M13 16v3M1 7h3M1 13h3M16 7h3M16 13h3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+        Local AI
+      </button>
       <button type="button" class="nav-btn" data-route="settings">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5v2.6M10 14.9v2.6M2.5 10h2.6M14.9 10h2.6M4.7 4.7l1.8 1.8M13.5 13.5l1.8 1.8M15.3 4.7l-1.8 1.8M6.5 13.5l-1.8 1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         Settings
@@ -175,6 +179,13 @@
       </div>
     </section>
 
+    <section id="view-local" aria-label="Local AI for help" hidden>
+      <div id="helpIssue" role="alert" hidden></div>
+      <div id="helpReadError" role="alert" hidden></div>
+      <div class="panel" id="helpModel">Checking the help model…</div>
+      <div class="panel"><h2>Editor access</h2><div id="helpAccess"></div></div>
+      <p class="muted">When enabled, the editor passes your question and relevant manual passages to Hub on this computer. Leave private details out. Hub doesn’t send questions online or store them in Activity. The manual and guided steps always work without the model.</p>
+    </section>
     <section id="view-settings" aria-label="Settings" hidden>
       <div class="panel">
         <h2>Settings</h2>
@@ -192,6 +203,15 @@
     <p id="live" class="sr-only" aria-live="polite"></p>
   </main>
 </div>
+<dialog id="modelDialog" aria-labelledby="modelTitle">
+  <h2 id="modelTitle"></h2>
+  <p id="modelExplanation"></p>
+  <pre id="modelTerms" tabindex="0"></pre>
+  <label id="modelConsent"><input type="checkbox" id="modelAccepted"> I have read and accept this model license.</label>
+  <div class="row"><button class="btn secondary" id="modelDismiss" autofocus>Cancel</button>
+  <button class="btn primary" id="modelConfirm" disabled>Download</button></div>
+</dialog>
+<script src="local.js" defer></script>
 <script src="app.js" defer></script>
 <dialog id="disclosure"><form method="dialog">
 <h2>Send to Google Design?</h2><p id="outbound"></p><p>Only the value shown will be sent to design.googleapis.com. No account is required.</p>

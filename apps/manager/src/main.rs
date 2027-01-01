@@ -28,6 +28,11 @@ async fn hub(
             | "grants.set"
             | "jobs.cancel"
             | "settings.set"
+            | "help.info"
+            | "help.install"
+            | "help.stop"
+            | "help.remove"
+            | "help.revoke"
             | "diagnostics.export"
             | "storage.prune"
     ) {

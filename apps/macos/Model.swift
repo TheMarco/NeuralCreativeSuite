@@ -6,6 +6,7 @@ enum Page: String, CaseIterable, Identifiable {
   case connections = "Connections"
   case activity = "Activity"
   case settings = "Settings"
+  case localHelp = "Local AI"
   var id: String { rawValue }
   var symbol: String {
     switch self {
@@ -13,6 +14,7 @@ enum Page: String, CaseIterable, Identifiable {
     case .connections: "link"
     case .activity: "waveform.path.ecg"
     case .settings: "gearshape"
+    case .localHelp: "cpu"
     }
   }
 }
@@ -75,6 +77,7 @@ struct Request: Identifiable, Decodable {
 }
 struct Snapshot: Decodable {
   var manageAccess: Editor?
+  var manageHelp: Editor?
   var profiles: [Provider]?
   var servers: [ServerAccount]?
   var googleDisabled: Bool?
@@ -143,6 +146,9 @@ struct Submission: Identifiable {
   let broker = Broker()
   var serverSheet: SetupRoute?
   var showHelp = false
+  var reviewingHelp = false
+  private var pendingRoute: (Page,Editor?)?
+  private var unseenRequests = Set<String>()
   var serverSearch = ""
   var snapshot = Snapshot.empty
   var page: Page = .connections
@@ -223,18 +229,24 @@ struct Submission: Identifiable {
       let next: Snapshot = try await broker.call("state.snapshot")
       snapshot = next
       connected = true
-      if let editor = next.manageAccess, disclosure == nil, serverSheet == nil, !showHelp,
-        !submitting
-      {
-        accessEditor = editor
-        page = .connections
-        NSApp.activate(ignoringOtherApps: true)
-      } else if let new = open.first(where: { !oldIDs.contains($0.id) }), requestID == nil,
-        disclosure == nil, serverSheet == nil, !showHelp, !submitting
-      {
-        target(new)
-        NSApp.activate(ignoringOtherApps: true)
+      let ids = Set(open.map(\.id))
+      unseenRequests.formIntersection(ids)
+      unseenRequests.formUnion(ids.subtracting(oldIDs))
+      if next.manageHelp != nil { pendingRoute = (.localHelp,nil) }
+      if let editor = next.manageAccess { pendingRoute = (.connections,editor) }
+      if disclosure == nil, serverSheet == nil, !showHelp, !submitting, !reviewingHelp {
+        if let (destination,editor) = pendingRoute {
+          pendingRoute = nil
+          accessEditor = editor
+          page = destination
+          NSApp.activate(ignoringOtherApps: true)
+        } else if requestID == nil, let new = open.first(where: { unseenRequests.contains($0.id) }) {
+          unseenRequests.remove(new.id)
+          target(new)
+          NSApp.activate(ignoringOtherApps: true)
+        }
       }
+      if let requestID { unseenRequests.remove(requestID) }
       if request == nil, requestID != nil, !submitting {
         requestID = nil
         composing = false

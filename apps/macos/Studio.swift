@@ -65,7 +65,7 @@ struct StudioSidebar: View {
     VStack(alignment: .leading, spacing: 0) {
       ScrollView {
         VStack(alignment: .leading, spacing: 3) {
-          ForEach([Page.connections, .discover, .activity, .settings]) { page in
+          ForEach([Page.connections, .discover, .activity, .localHelp, .settings]) { page in
             RailItem(
               title: page.rawValue, symbol: page.symbol,
               selected: model.page == page && !(page == .connections && model.accessEditor != nil),

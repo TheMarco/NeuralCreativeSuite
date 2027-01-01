@@ -5,6 +5,7 @@ const ROUTES = {
   discover: { title: "Discover", sub: "Browse the capability catalog and preview results." },
   connections: { title: "Connections", sub: "Review granted editors and toggle per-app access." },
   activity: { title: "Activity", sub: "Track jobs and cancel queued work." },
+  local: {title:"Local AI for help", sub:"Highlight the most relevant passage in each editor’s own manual."},
   settings: { title: "Settings", sub: "Offline mode, diagnostics and storage." }
 };
 const OP_FIELDS = {
@@ -35,6 +36,8 @@ const ui = {
 };
 let snap = { offline: false, catalog: [], connections: [], jobs: [], requests: [] };
 let polling = false;
+let deferredNavigation = null;
+let unseenRequests = new Set();
 
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -102,18 +105,11 @@ async function refresh() {
   }
   try {
     const next = await invoke("state.snapshot", {});
-    const pending = (next.requests || []).find(r=>r.state==="open" && !snap.requests.some(old=>old.id===r.id));
-    if (APPS.includes(next.manageAccess) && !document.getElementById("disclosure").open) {
-      ui.editor = next.manageAccess;
-      setRoute("connections");
-    } else if (pending && !ui.requestId && !document.getElementById("disclosure").open) {
-      ui.editor = pending.app;
-      ui.app = pending.app;
-      ui.requestId = pending.id;
-      ui.result = null;
-      setRoute("discover");
-      ui.requestId = pending.id;
-    }
+    const open = (next.requests || []).filter(r => r.state === "open");
+    const known = new Set(snap.requests.filter(r => r.state === "open").map(r => r.id));
+    unseenRequests = new Set(open.filter(r => !known.has(r.id) || unseenRequests.has(r.id)).map(r => r.id));
+    if (APPS.includes(next.manageHelp)) deferredNavigation = { route:"local" };
+    if (APPS.includes(next.manageAccess)) deferredNavigation = { route:"connections", editor:next.manageAccess };
     snap = {
       offline: !!next.offline,
       catalog: Array.isArray(next.catalog) ? next.catalog : [],
@@ -121,6 +117,24 @@ async function refresh() {
       jobs: Array.isArray(next.jobs) ? next.jobs : [],
       requests: Array.isArray(next.requests) ? next.requests : []
     };
+    // Snapshot navigation is one-shot. Keep it until a modal closes. Only
+    // resume composer requests that still exist in the latest snapshot.
+    if (!document.getElementById("modelDialog").open && !document.getElementById("disclosure").open) {
+      const pending = open.find(r => unseenRequests.has(r.id));
+      if (deferredNavigation) {
+        if (deferredNavigation.editor) ui.editor = deferredNavigation.editor;
+        setRoute(deferredNavigation.route);
+        deferredNavigation = null;
+      } else if (pending && !ui.requestId) {
+        unseenRequests.delete(pending.id);
+        ui.editor = pending.app;
+        ui.app = pending.app;
+        ui.requestId = pending.id;
+        ui.result = null;
+        setRoute("discover");
+      }
+    }
+    if (ui.requestId) unseenRequests.delete(ui.requestId);
     showError("");
   } catch (err) {
     showError(err && err.message ? err.message : String(err));
@@ -151,7 +165,7 @@ function setRoute(route) {
     if (b.dataset.route === route) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
-  ["discover", "connections", "activity", "settings"].forEach((r) => {
+  Object.keys(ROUTES).forEach((r) => {
     document.getElementById("view-" + r).hidden = r !== route;
   });
   withPreservedFocus(renderAll);
@@ -168,6 +182,7 @@ function renderAll() {
   renderCatalog();
   renderConnections();
   renderActivity();
+  if (ui.route === "local" && shellAvailable()) localModel.refresh();
 }
 
 function editorRequests() {
@@ -559,6 +574,7 @@ function bind() {
 
 document.addEventListener("DOMContentLoaded", () => {
   bind();
+  document.getElementById("modelDialog").addEventListener("close", () => refresh());
   refresh();
   startPolling();
 });

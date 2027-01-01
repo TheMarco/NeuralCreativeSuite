@@ -8,6 +8,8 @@ This repository contains development source. There are no public installers yet.
 
 [Preview notes](CHANGELOG.md) · [Install the Mac pilot](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Build, checks and release gaps](docs/HANDOFF.md)
 
+**Shared help in the development build.** Editors search their own versioned manuals offline. **Local AI** in Hub manages one optional 1.1 GB LiquidAI LFM3-1.7B installation. Each editor can ask the model to highlight a passage only after you enable it there. [Setup and privacy](docs/Using%20Neural%20Hub.md#find-the-right-step-with-local-ai) · [Model terms and runtime source](licenses/help/README.md) · [How to add editor help](docs/Shared%20Help.md)
+
 In any linked Mac editor, choose **Manage Hub Connections…** from the app menu next to the Apple logo. Or open **Neural Hub → Connections** to see all 14 providers. Choose **Connect…** beside a provider or **Add MCP Server** for a custom URL or an installed program. The Mac app asks before enabling the network. A successful check lists the tools that the server returned.
 
 To make something for a project, start with **Create in Neural Hub…** in the editor. Hub filters the choices to compatible operations. Review and apply the result in the originating editor. **Discover** groups services by task and keeps standalone previews separate.
@@ -36,7 +38,7 @@ Run `cargo xtask demo` separately to see the offline broker demonstration. It is
 
 ## Build on Mac
 
-Use the Xcode command line tools. The following example creates an isolated manager with no enrolled editors. The standard build needs only this checkout.
+Use the Xcode command line tools, CMake 3.24 or newer and Ninja. The following example creates an isolated manager with no enrolled editors. The standard build needs only this checkout.
 
 ```sh
 export NEURAL_HUB_DEV_ROOT="$(mktemp -d)"
