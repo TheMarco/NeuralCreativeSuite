@@ -1,12 +1,12 @@
 # Neural Hub changes
 
-## Unreleased · Hub 0.2.0 build 13
+## Unreleased · Hub 0.2.0 build 14
 
 - On Mac, Hub checks for new builds of itself and installed editors at launch and every six hours. A banner takes you to Apps. Choose **Remind Me Tomorrow** for the builds you’ve seen or turn automatic checks off in Settings.
 - Offline Mode keeps the check in your selected installer folder. When online, Hub also checks the signed release list. You still approve each download and installation.
 
 - Browser sign-in uses Hub’s public client information or automatic registration. The developer form opens only if you choose to supply your own client ID.
-- Scenario’s standard sign-in defaults are recognized. Suno requests read-only profile access for tool discovery. A permissions mismatch and a provider refusing access now have distinct messages.
+- Hub recognizes Scenario’s and Magnific’s identity defaults. Suno uses its API permission to list tools and can include visuals. Hub discards refresh tokens and rejects unrelated grants. A permissions mismatch and a provider refusing access now have distinct messages.
 - Hub preserves the service’s exact resource address during sign-in. Black Forest Labs uses the current FLUX endpoint and no longer offers the retired API-key address.
 
 ## 0.2.0 · Neural Creative Suite

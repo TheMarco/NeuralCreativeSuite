@@ -67,7 +67,7 @@ cp catalog/LICENSE-lucide docs/NeuralHubHelp.html "$contents/Resources/"
 python3 scripts/suite_guides.py --stage "$contents/Resources"
 if (( release )); then
   plutil -replace CFBundleIdentifier -string studio.neural.hub "$contents/Info.plist"
-  plutil -replace CFBundleVersion -string 13 "$contents/Info.plist"
+  plutil -replace CFBundleVersion -string 14 "$contents/Info.plist"
   # Developer ID signing happens inside-out once every resource is final.
   exit 0
 fi

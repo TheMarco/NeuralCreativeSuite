@@ -63,6 +63,8 @@ The other providers currently support connecting and inspecting their tools in H
 
 ## Troubleshooting
 
+For **Magnific** and **Suno**, use Mac build 14 or later. Leave the advanced client ID option off. Magnific may include email, profile and offline access. Suno requires API access to list tools and may include visuals. Review the permissions in your browser. Hub discards refresh tokens. Listing tools won’t generate media or spend credits.
+
 If Hub cannot reach a provider, check **Settings → Offline Mode** and the exact MCP address. If a server rejects a credential, use the account for that server. Click **?** for help. If two editors are waiting, choose the intended one under **Waiting for you**.
 
 Rerun an editor’s installer to repair a missing Hub. If setup finds an unrecognized copy, move that copy to a backup folder before trying again. Keep project backups when switching versions.
