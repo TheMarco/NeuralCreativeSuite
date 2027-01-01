@@ -5,13 +5,13 @@ fn fixture() -> (Value, Value) {
     let host = json!({"app":"audio","version":"1.2.3","locale":"en","platform":"mac","targets":["wave","volume","save"],"flags":["range"]});
     let pack = json!({
     "app":"audio","version":"1.2.3","locale":"en","platform":"mac","schema":1,"revision":"a",
-    "requirements":{"range":{"target":"wave","instruction":"Drag across the loud words first."}},
+    "requirements":{"range":{"target":"wave","instruction":"Drag across the loud words first.","recovery":"Drag in the waveform, below the ruler."}},
     "topics":[
         {"id":"gain","title":"Quiet part of a recording","phrases":["too loud","quieter","loud words","volume","recording"],
          "summary":"Change only the selected words.","glossary":{"gain":"Gain changes loudness."},
          "steps":[
             {"label":"Select","instruction":"Drag across the words.","detail":"Only the highlight will change.","target":"wave"},
-            {"label":"Adjust gain","instruction":"Reduce gain.","detail":"Listen and undo if necessary.","target":"volume","requires":["range"]}]},
+            {"label":"Adjust gain","instruction":"Reduce gain.","detail":"Listen and undo if necessary.","recovery":"Check that only the loud words are selected.","target":"volume","requires":["range"]}]},
         {"id":"export","title":"Export a copy","phrases":["export","share file"],"summary":"Keep the project.",
          "steps":[{"label":"Save","instruction":"Export.","detail":"Check the copy.","target":"save"}]}
     ]});
@@ -181,4 +181,93 @@ fn browse_offline_and_advance_one_step_at_a_time() {
         bad.to_string().as_bytes()
     )
     .is_err());
+}
+
+#[test]
+fn a_follow_up_answers_the_actual_problem_without_skipping_or_calling_the_model() {
+    let at = ask(json!({"scope":"doc","topic":"gain","index":1,"flags":["range"]}));
+    let reply = |text: &str, selected: bool| {
+        let flags = if selected { vec!["range"] } else { vec![] };
+        let r = ask(
+            json!({"scope":"doc","text":text, "flags":flags,"bookmark":at["answer"]["bookmark"]}),
+        );
+        let a = &r["answer"];
+        assert_eq!(a["bookmark"]["index"], 1);
+        assert!(a["selection"].is_null());
+        a["advice"]["message"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(reply("Where is that button?", true), "Reduce gain.");
+    assert_eq!(
+        reply("So what’s that mean?", true),
+        "Listen and undo if necessary."
+    );
+    for q in [
+        "That didn’t work.",
+        "I tried that!",
+        "I can’t click it",
+        "Nothing changed",
+    ] {
+        assert_eq!(
+            reply(q, true),
+            "Check that only the loud words are selected."
+        );
+        assert_eq!(reply(q, false), "Drag in the waveform, below the ruler.");
+    }
+    assert_eq!(reply("Next", false), "Drag across the loud words first.");
+    assert_eq!(reply("Next", true), "Listen and undo if necessary.");
+    let another = ask(
+        json!({"scope":"doc","text":"That didn't work. How do I export?","bookmark":at["answer"]["bookmark"]}),
+    );
+    assert!(another["answer"]["advice"].is_null());
+}
+
+#[test]
+fn then_what_uses_the_live_guide_and_bare_what_does_not() {
+    let start = ask(json!({"scope":"doc","topic":"gain","index":0}));
+    for text in [
+        "Then what?",
+        "And then what?",
+        "So then what?",
+        "Then what please?",
+    ] {
+        let next = ask(json!({"scope":"doc","text":text,"bookmark":start["answer"]["bookmark"]}));
+        assert_eq!(next["answer"]["bookmark"]["index"], 1);
+        assert_eq!(next["answer"]["bookmark"]["state"], "blocked");
+        let blocked = ask(json!({"scope":"doc","text":text,"bookmark":next["answer"]["bookmark"]}));
+        assert_eq!(blocked["answer"]["advice"]["heading"], "Get ready first");
+        let ready = ask(
+            json!({"scope":"doc","text":text,"flags":["range"],"bookmark":start["answer"]["bookmark"]}),
+        );
+        assert_eq!(ready["answer"]["advice"]["heading"], "Next step");
+    }
+    assert_eq!(neural_help::intent("What?"), None);
+}
+
+#[test]
+fn a_specific_step_can_be_highlighted_offline_but_never_skips_the_first_step() {
+    let (host, mut book) = fixture();
+    let run = |book: &Value| -> Value {
+        serde_json::from_str::<Value>(
+            &manual(
+                host.to_string().as_bytes(),
+                book.to_string().as_bytes(),
+                br#"{"scope":"demo","text":"How do I use the volume knob?"}"#,
+            )
+            .unwrap(),
+        )
+        .unwrap()["answer"]
+            .clone()
+    };
+    book["topics"][0]["steps"][1]["highlights"] = json!(["volume knob"]);
+    book["topics"][0]["steps"][0]["highlights"] = json!(["volume"]);
+    let a = run(&book);
+    assert_eq!(a["focus"], 1);
+    assert_eq!(a["directFocus"], true);
+    assert!(a["selection"].is_null());
+    assert_eq!(a["bookmark"]["index"], 0);
+    assert_eq!(a["steps"][1]["ready"], false);
+    book["topics"][0]["steps"][0]["highlights"] = json!(["volume knob"]);
+    let a = run(&book);
+    assert_eq!(a["directFocus"], false);
+    assert!(a["selection"].is_object());
 }

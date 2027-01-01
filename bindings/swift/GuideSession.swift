@@ -16,6 +16,7 @@
     struct Preview: Decodable, Sendable { let label, instruction, detail: String }
     let label, instruction, detail, target: String
     let ready: Bool
+    let recovery: String?
     let preview: Preview?
   }
 
@@ -26,6 +27,8 @@
     let steps: [LessonStep]
     let bookmark: LessonPlace
     var focus: Int
+    struct Advice: Decodable, Sendable { let heading, message: String }
+    let advice: Advice?
     let followUp: Bool
     var selection: HubHelpClient.Selection?
     var current: LessonStep { steps[bookmark.index] }
@@ -237,6 +240,13 @@
     func show() {
       guard let a = guide ?? turns.last?.reply.answer else { return }
       follow(a.source.id, at: a.bookmark.index)
+    }
+
+    func showStep(_ index: Int) {
+      guard !busy, let answer = turns.last?.reply.answer, answer.steps.indices.contains(index) else {
+        return
+      }
+      follow(answer.source.id, at: index)
     }
 
     /// Call only after a user action succeeded. A destructive operation can

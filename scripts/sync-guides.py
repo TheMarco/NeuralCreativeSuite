@@ -89,6 +89,9 @@ extension View {{
 """
 
 
+# Equivalent goals in the three teaching books share plain-language names.
+# Compile them into each book before hashing so no SDK lookup depends on a file at runtime.
+shared_phrases = json.loads((root / "scripts/common-phrases.json").read_bytes())
 fixtures = []
 outputs = {tauri / "src/guide_commands.rs": (root / "bindings/web/guide_commands.rs").read_bytes()}
 for platform, version in (("mac", native), ("portable", portable)):
@@ -102,6 +105,8 @@ for platform, version in (("mac", native), ("portable", portable)):
     names = {"audacity": "Audacity Studio", "chroma": "NeuralChroma", "vektor": "NeuralVektor",
              "ovp": "OVP Studio"}
     for topic in lessons["topics"]:
+        extra = shared_phrases.get(topic["id"], [])
+        topic["phrases"] = list(dict.fromkeys([*topic["phrases"], *extra]))
         if topic.get("id") == "local-help":
             for step in topic["steps"]:
                 for product, name in names.items():

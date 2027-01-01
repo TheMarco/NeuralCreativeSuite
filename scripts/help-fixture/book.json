@@ -8,7 +8,8 @@
   "requirements": {
     "range": {
       "target": "wave",
-      "instruction": "Drag across the words in the waveform. The lighter area is the part you selected."
+      "instruction": "Drag across the words in the waveform. The lighter area is the part you selected.",
+      "recovery": "Drag across the wave, below the time ruler."
     }
   },
   "topics": [
@@ -40,7 +41,8 @@
           "detail": "Listen for an even voice. Use Undo if the words sound too quiet.",
           "requires": [
             "range"
-          ]
+          ],
+          "recovery": "Check the highlight before changing the gain again."
         }
       ]
     },

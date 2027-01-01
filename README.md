@@ -49,6 +49,8 @@ Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rus
 
 In this shared help build, open **Help → Ask…** in your editor or use its Ask button. Try “How do I crop?” in NeuralChroma, “How do I group shapes?” in NeuralVektor, “How do I make a selection quieter?” in Audacity Studio or “How do I do color grading?” in OVP Studio. Choose **Show me** for steps beside the controls. Steps stay available offline. You decide what to change.
 
+Choose **Show me** to see the control. If a step doesn’t work, try **Stuck?** or ask “That didn’t work” from **Ask about this**. The walkthrough checks what you have selected and leaves the edit to you.
+
 For an optional reading highlight, open **Neural Hub → Local AI**. Review the [separate model terms](licenses/help/README.md) and install Liquid AI LFM3-1.7B once. Enable **Use local AI** in each editor you choose. The model selects from the current answer and can be wrong. [Setup and removal](docs/Using%20Neural%20Hub.md) · [Shared help architecture and tests](docs/Shared%20Help.md) · [Combined verification checklist](docs/HANDOFF.md#how-to-verify-the-combined-build)
 
 ## Standing on the shoulders of giants

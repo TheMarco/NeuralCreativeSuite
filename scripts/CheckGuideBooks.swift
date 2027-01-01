@@ -13,6 +13,7 @@ extension CheckHelp {
     struct Topic: Decodable {
       struct Step: Decodable {
         let label, instruction, detail: String
+        let highlights: [String]?
         var passage: String { "\(label). \(instruction) \(detail)" }
       }
       let id: String
@@ -28,6 +29,8 @@ extension CheckHelp {
       struct Bookmark: Decodable { let index: Int }
       let source: Link
       let bookmark: Bookmark
+      let directFocus: Bool
+      let focus: Int
       let selection: HubHelpClient.Selection?
     }
     let answer: Answer?
@@ -59,6 +62,12 @@ extension CheckHelp {
           guard let answer = reply.answer, answer.source.id == id, answer.bookmark.index == 0,
             let topic = book.topics.first(where: { $0.id == id }) else {
             throw Failure(description: "Lost the first step in \(role) / \(id)")
+          }
+          if answer.directFocus {
+            try check(answer.selection == nil && topic.steps.indices.contains(answer.focus) &&
+              topic.steps[answer.focus].highlights?.isEmpty == false,
+              "Invalid direct highlight in \(role) / \(id)")
+            continue
           }
           if topic.steps.count == 1 {
             try check(answer.selection == nil, "Sent a single passage for inference")

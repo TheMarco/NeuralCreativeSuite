@@ -14,6 +14,8 @@ On Mac, click the editor’s name next to the Apple logo and choose **Manage Hub
 
 Start in the editor’s **Ask** window. Type what you see, such as “The picture looks too green.” The editor searches its own manual, shows the instructions and can point you to a control. You can do all of this offline without installing anything.
 
+In the shared Help preview, choose **Show me** to follow the steps in the editor. **Why?** explains what a control does. **Stuck?** gives you something to check, such as whether you selected an audio clip or the whole track. To ask “Where is that?” or “That didn’t work” about the current step, choose **Ask about this**.
+
 **Optional highlighting.** LiquidAI LFM3-1.7B reads your question and a few relevant manual passages locally. It picks a passage to emphasize. It can pick the wrong one, so the full instructions stay available. Help doesn’t edit your work. Keep personal information out of the question.
 
 1. Open **Neural Hub → Local AI**. Allow 1.1 GB on disk. If you already downloaded the model in OVP Studio, choose **Review & copy from Studio…**. This works offline. It leaves the old copy untouched and needs space for the additional file.
