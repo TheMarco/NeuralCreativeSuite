@@ -23,6 +23,8 @@ Run [the real-model client test](Shared%20Help.md#build-and-test-the-optional-he
 
 ### Apps and Local AI
 
+Build 10 adds step-specific troubleshooting and direct navigation to the guided Help. Ask each editor for a task, try **Stuck?**, ask “That didn’t work”, then return to the guide. Try once before enabling local AI. The walkthrough and its recovery tips should already work offline.
+
 Build 9 brings the Apps panel and shared help together. If upgrading from an earlier kit, run the new standalone Hub installer first. An older manager may reject a package containing the new model helper. Install or reinstall the four editors from the same folder.
 
 After building the SDK, run [the manager routing check](../scripts/check-manager-routes-macos.sh). It replays snapshots with creation requests, an explicit help or access page, and a delayed installer review. An older request should stay under **Waiting for you** while a later one can still open Discover. The installer review belongs to the window. It can finish loading on any page and waits while the model license is open.

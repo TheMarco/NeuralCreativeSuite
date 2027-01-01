@@ -71,7 +71,7 @@ for page in root.rglob("*.html"):
     parsed=Document()
     parsed.feed(markup)
     visible=" ".join(" ".join(parsed.text).split())
-    if re.search(r"\b(?:desktop|product|macOS|developer|public|source|local Mac|Mac|suite|Studio|Neural Hub|NeuralVektor|NeuralChroma|Audacity Studio|OVP Studio) (?:v?\d+\.\d+(?:\.\d+)? )?(?:preview|pilot)\b|\b(?:this preview is unsigned|preview builds?|preview release|the three previews)\b",visible,re.I):
+    if re.search(r"\b(?:desktop|product|macOS|developer|public|source|local Mac|Mac|suite|Studio|Neural Hub|NeuralVektor|NeuralChroma|Audacity Studio|OVP Studio|shared Help|guided Help) (?:v?\d+\.\d+(?:\.\d+)? )?(?:preview|pilot)\b|\b(?:this preview is unsigned|preview builds?|preview release|the three previews)\b",visible,re.I):
         errors.append((str(page),"unexpected product status label"))
     if "github.com/TheMarco/Neural-Hub" in markup or "codex/neural-hub-preview" in markup:
         errors.append((str(page),"stale repository link"))

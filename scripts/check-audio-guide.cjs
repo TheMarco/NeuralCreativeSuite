@@ -50,6 +50,9 @@ checkEditor(path.resolve(process.argv[2],'desktop'),'ui',setup,async({
   await ask('How do I make these words quieter?');
   await show();
   await pointsAt('#add','empty session requires audio');
+  await action('Stuck?');
+  assert((await card.innerText()).includes('short recording'));
+  await action('Hide tip');
   await insert(false);
   await pointsAt('#wave','importing audio keeps the guide open');
   await action('Done');
@@ -113,6 +116,7 @@ checkEditor(path.resolve(process.argv[2],'desktop'),'ui',setup,async({
   await pointsAt('#inspect','Source FX directs user to track inspector before Delete');
   assert.match(await card.innerText(),/Save a project copy/);
   await page.click('#inspect');
+  await pointsAt('#track-source','open inspector points directly at Source FX');
   await page.click('#track-source');
   await page.locator('dialog #commit').click();
   await pointsAt('.clip.selected','restoring sample editing requires a new selection');

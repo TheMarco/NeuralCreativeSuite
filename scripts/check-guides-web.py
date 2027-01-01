@@ -45,6 +45,7 @@ ready = reply(["range"], topic="gain", index=1)
 responses = {
     "catalog": reply(catalog=True), q: gain, "gain0": steps[0], "gain1": steps[1], "gain1range": ready,
     "gain0range": reply(["range"], topic="gain", index=0),
+    "That didn’t work": reply(["range"], text="That didn’t work", bookmark=ready["answer"]["bookmark"]),
     "Why this step?": reply(["range"], text="Why this step?", bookmark=ready["answer"]["bookmark"]),
     "zzxyzz": reply(text="zzxyzz"), "export0": reply(topic="export"),
     "readexport": reply(topic="export", browse=True)
@@ -146,7 +147,10 @@ test = r"""
  panel.scrollTop=78;panel.dispatchEvent(new Event('scroll'));await wait();
  check(outline.hidden && Array.from(card.children).some(n=>!n.hidden && n.textContent.includes('out of view')),'clipped control');
  panel.scrollTop=0;panel.dispatchEvent(new Event('scroll'));await wait();positioned();
+ await click('Stuck?','aside');positioned();
+ check(card.innerText.includes('Check the highlight'),'recovery next to selected control');
  await click('Why?','aside');positioned();
+ check(!card.innerText.includes('Check the highlight'),'why replaces recovery');
  guide.update(doc);await wait();check(card.textContent.includes('Get ready'),'lost range');
  guide.update(doc,['range']);await wait();
  await click('Ask about this','aside');await ask('zzxyzz');
@@ -157,6 +161,13 @@ test = r"""
  check(card.textContent.includes('Turn down'),'resumed on current step');
  await click('Ask about this','aside');await ask('zzxyzz');await ask('Why this step?');
  check(bookmark.index===1 && bookmark.scope===manuals.at(-1).scope && find('article:last-child').textContent.includes('Step 2'),'follow up bookmark');
+ await click('That didn’t work');
+ const advice=find('article:last-child');
+ check(advice.innerText.includes('Check the highlight') && !advice.innerText.includes('Drag from the beginning'),'short recovery reply');
+ advice.querySelector('details summary').click();await wait();
+ await click('Show step 2');
+ check(card.innerText.includes('Turn down'),'show a chosen step through the normal guide');
+ await click('Ask about this','aside');
  await click('Local AI · Off');
  const enable=find('input[type=checkbox]'); enable.focus(); enable.click();await wait();
  check(enabled && view.activeElement===find('input[type=checkbox]'),'access focus');

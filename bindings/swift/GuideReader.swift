@@ -173,16 +173,19 @@
         if let definition = answer.definition {
           Text(verbatim: definition).fontWeight(.medium).textSelection(.enabled)
         }
-        Text(verbatim: answer.summary).textSelection(.enabled)
+        if let advice = answer.advice {
+          Text("Step \(answer.bookmark.index + 1) · \(answer.current.label)").font(.headline)
+          Text(verbatim: advice.heading).fontWeight(.medium)
+          Text(verbatim: advice.message).textSelection(.enabled)
+        } else {
+          Text(verbatim: answer.summary).textSelection(.enabled)
+        }
         if active {
           let place = model.guide ?? answer
-          if !place.current.ready || answer.followUp || model.guide != nil {
+          if model.guide != nil || (!place.current.ready && answer.advice == nil) {
             VStack(alignment: .leading, spacing: 5) {
               Text("Step \(place.bookmark.index + 1) · \(place.current.label)").font(.headline)
               Text(verbatim: place.current.instruction)
-              if place.current.ready {
-                Text(verbatim: place.current.detail).foregroundStyle(.secondary)
-              }
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
@@ -192,7 +195,26 @@
           } label: {
             Label(model.guide == nil ? "Show me" : "Resume guide", systemImage: "scope")
           }.buttonStyle(.borderedProminent).disabled(model.busy)
+          LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 2), spacing: 8) {
+            ForEach(["Where is it?", "Why this step?", "That didn’t work", "What’s next?"], id: \.self) { prompt in
+              Button(prompt) { model.ask(prompt, preserveDraft: true) }
+            }
+          }.buttonStyle(.link).disabled(model.busy)
         }
+        if answer.advice != nil {
+          DisclosureGroup("Full guide") {
+            Text(verbatim: answer.summary).padding(.vertical, 6)
+            numbered(answer, active: active)
+          }
+        } else {
+          numbered(answer, active: active)
+        }
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func numbered(_ answer: LessonAnswer, active: Bool) -> some View {
+      VStack(alignment: .leading, spacing: 8) {
         ForEach(answer.steps.indices, id: \.self) { i in
           let step = answer.steps[i]
           let selected = answer.focus == i
@@ -205,21 +227,17 @@
               Text(verbatim: step.preview?.detail ?? step.detail).foregroundStyle(.secondary)
                 .textSelection(.enabled)
             }
+            if active {
+              Button("Show") { model.showStep(i) }
+                .accessibilityLabel("Show step \(i + 1)").buttonStyle(.link).disabled(model.busy)
+            }
           }
           .padding(10).frame(maxWidth: .infinity, alignment: .leading)
           .background(
             selected ? Color.accentColor.opacity(0.11) : Color.clear,
             in: RoundedRectangle(cornerRadius: 8))
         }
-        if active {
-          HStack(spacing: 14) {
-            ForEach(["Where is it?", "Why this step?", "What’s next?"], id: \.self) { prompt in
-              Button(prompt) { model.ask(prompt, preserveDraft: true) }
-            }
-          }.buttonStyle(.link).disabled(model.busy)
-        }
       }
-      .fixedSize(horizontal: false, vertical: true)
     }
 
     private var composer: some View {

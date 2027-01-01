@@ -10,6 +10,14 @@ A beginner should be able to ask “How do I make just these words quieter?”, 
 4. When the reader chooses **Show me**, the editor uses its own list of destinations. It reveals the relevant control, explains what to do, shows how to tell if it worked and leaves the edit to the reader. The host rechecks readiness as the selection changes.
 5. A follow-up such as “Where is that?” can reuse a bookmark from this document, app, language, platform, version and content revision. An explicit question about another tool starts a new lookup. Closing the conversation clears its state.
 
+### Teaching a step
+
+Keep navigation separate from reading. A unique match to a step’s authored highlight phrases can emphasize that step immediately. If the wording points to several steps, keep the normal reading order and let the optional local model suggest a passage when eligible. A highlight never advances the guide, bypasses a prerequisite or runs a command.
+
+Authors supply a plain-language action, an explanation and a recovery tip. **Stuck?** and the matching follow-up share the tip. If a required selection is missing, the editor explains what to select first. **Show** (Mac) and **Show step** (portable) resolve through the editor’s registered targets. A document switch invalidates the bookmark. Studio uses its own control tips with per-step overrides for different uses of a shared control.
+
+Keep ordinary-language examples in the app’s question fixtures and shared expressions in `scripts/common-phrases.json`. Verify both platform books and exercise a blocked step, recovery and completion in the editor. Evaluate the displayed instructions as well as routing. Finding the right lesson can still leave a beginner stuck if the final action is missing.
+
 ## Adding a lesson
 
 Use [the small audio example](../crates/neural-help/tests/contract.rs) to see the two input documents. The editor owns the registry of target names and boolean flags. The author supplies a versioned book, ordered steps, the earliest way to satisfy each unmet prerequisite, and examples in the user's words. Include one sentence about the outcome and a safe way back. Each book is tied to the exact host version. Change the revision when the content changes.

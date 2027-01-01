@@ -13,6 +13,7 @@ checkEditor(path.join(studio,'desktop'),'dist',async page=>{
   const {Session}=await engine('session');
   session=new Session('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">'+
     '<rect id="box" width="117" height="95" x="30" y="45" fill="#22aabb"/>'+
+    '<text id="copy" x="8" y="258" font-size="22">Practice words</text>'+
     '<circle id="disc" cx="190" cy="190" r="60" fill="#cb2968"/></svg>');
   await page.exposeFunction('svgSession',request=>{
     calls.push(request.op);
@@ -40,6 +41,15 @@ checkEditor(path.join(studio,'desktop'),'dist',async page=>{
   const input=chat.getByRole('textbox',{name:'Ask a question'});
   await input.click();
   await page.keyboard.press('Control+s');
+  await ask('How do I import a PDF?');
+  await show();
+  await pointsAt('[data-guide=save]','protect existing drawing first');
+  await action('Next');
+  await pointsAt('[data-guide=pdf-open]','PDF input options, separate from Export');
+  await action('Next');
+  await pointsAt('[data-guide=place]','Place keeps the current drawing');
+  await action('Done');
+  await button.click();
   await ask('How do I change the color of a shape?');
   await show();
   await pointsAt('[data-guide=layers]','choose in Layers');
@@ -85,6 +95,19 @@ checkEditor(path.join(studio,'desktop'),'dist',async page=>{
   await pointsAt('[data-guide=select]','successful group advances even when the pair is consumed');
   assert.equal(session.revision,revision+1);
   assert.equal(session.current.selected.length,1);
+  await action('Done');
+  await button.click();
+  await ask('Can I fix a spelling mistake?');
+  await show();
+  await action('Next');
+  await card.getByText('Get ready',{exact:true}).waitFor();
+  await pointsAt('[data-guide=layers]','an existing label is required');
+  await page.locator('.nv-layer-name[title^="text "]').first().click();
+  await pointsAt('[data-guide=edit-copy]','correct an existing label without creating another one');
+  await action('Stuck?');
+  assert((await card.innerText()).includes('paths or part of a picture'));
+  assert.equal(session.revision,revision+1);
+  assert(!JSON.stringify(queries).includes('Practice words'));
   await control('new').click();
   await card.waitFor({state:'hidden'});
   assert.notEqual(session.identity,document);

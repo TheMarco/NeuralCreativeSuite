@@ -170,7 +170,8 @@
     let lesson: LessonAnswer
     let anchored, canMove: Bool
     let move: () -> Void
-    @State private var more = false
+    private enum Extra { case why, stuck }
+    @State private var more: Extra?
 
     var body: some View {
       let index = lesson.bookmark.index
@@ -193,7 +194,10 @@
         Text(verbatim: step.instruction).textSelection(.enabled)
         if !step.ready {
           Text("Then · \(step.detail)").font(.callout).foregroundStyle(.secondary)
-        } else if more {
+        }
+        if more == .stuck, let recovery = step.recovery {
+          Text(verbatim: recovery).font(.callout).textSelection(.enabled)
+        } else if more == .why && step.ready {
           Text(verbatim: step.detail).font(.callout).foregroundStyle(.secondary)
         }
         if !anchored {
@@ -203,8 +207,17 @@
         HStack {
           Button("Ask about this") { model.open() }.buttonStyle(.link)
           if step.ready {
-            Button(more ? "Less" : "Why?") { more.toggle() }.buttonStyle(.link)
+            Button(more == .why ? "Less" : "Why?") {
+              more = more == .why ? nil : .why
+            }.buttonStyle(.link)
           }
+          if step.recovery != nil {
+            Button(more == .stuck ? "Hide tip" : "Stuck?") {
+              more = more == .stuck ? nil : .stuck
+            }.buttonStyle(.link)
+          }
+        }.controlSize(.small)
+        HStack {
           Spacer()
           Button("Previous") { model.move(-1) }.disabled(index == 0 || model.busy)
           if index + 1 < lesson.steps.count {
@@ -216,7 +229,7 @@
         }.controlSize(.small)
       }
       .font(.body).foregroundStyle(.primary).buttonStyle(.bordered)
-      .onChange(of: GuideDestination(lesson)) { _, _ in more = false }
+      .onChange(of: GuideDestination(lesson)) { _, _ in more = nil }
       .padding(14).fixedSize(horizontal: false, vertical: true)
     }
   }
