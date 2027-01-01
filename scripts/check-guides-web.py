@@ -43,6 +43,7 @@ gain = reply(text=q)
 steps = [reply(topic="gain", index=i) for i in range(2)]
 ready = reply(["range"], topic="gain", index=1)
 responses = {
+    "How do I add reverb?": reply(text="How do I add reverb?"),
     "catalog": reply(catalog=True), q: gain, "gain0": steps[0], "gain1": steps[1], "gain1range": ready,
     "gain0range": reply(["range"], topic="gain", index=0),
     "That didn’t work": reply(["range"], text="That didn’t work", bookmark=ready["answer"]["bookmark"]),
@@ -66,6 +67,7 @@ test = r"""
      const key=req.catalog?'catalog':req.browse?'read'+req.topic:req.text??(req.topic+(req.index??0)+req.flags.join(''));
      const reply=structuredClone(responses[key]);
      if (reply.answer) reply.answer.bookmark.scope=req.scope;
+     if (reply.reference) reply.reference.bookmark.scope=req.scope;
      return reply;
    },
    hub:async request=>{
@@ -99,6 +101,11 @@ test = r"""
  const doc='/Private/document-name.wav';
  guide.update(doc,[]); guide.open();await wait();
  check(dialog.open && view.activeElement===find('form input'),'focus');
+ await ask('How do I add reverb?');
+ check(find('article .source').textContent==='Editor manual' &&
+   find('article .reading.active').textContent.includes('Add Room Return') && !button('Show me'),
+   'read-only manual answer without fake navigation');
+ guide.finish();guide.open();await wait();
  await click('Guides');
  const filter=find('input');filter.value='export';filter.dispatchEvent(new Event('input'));
  check(find('main').textContent.includes('Export')&&!find('main').textContent.includes('words'),'filter');

@@ -34,7 +34,7 @@ If the model is unavailable, keep using the manual. For a missing helper, reinst
 
 For your own server use **Add MCP Server** (⌘N). Choose **Custom URL** for a remote HTTPS endpoint or an approved local address. Choose **Local program** for a standalone MCP executable. Review the resolved path, arguments and SHA-256 fingerprint. A program runs with your Mac user permissions. Use only software you trust. The Local ComfyUI preset needs a running MCP bridge.
 
-Neural Hub keeps provider sign-ins only while Hub is open. Never paste a key into a URL, a program argument, a chat or a connection name. If a provider requires its own OAuth client registration, Hub shows the callback and asks for a public client ID. If you do not have one, choose another available sign-in method. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
+Neural Hub keeps provider sign-ins only while Hub is open. Never paste a key into a URL, a program argument, a chat or a connection name. For regular sign-in, leave **Use my own registered client ID** off. Choose **Sign In with Browser**, approve the requested access on the service’s own page and return to Hub. If you opened the developer form by mistake, choose **Cancel** and start browser sign-in again. A client ID identifies an app. Never paste a password, API key or token there. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
 
 ## Use an editor
 

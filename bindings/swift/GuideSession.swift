@@ -9,7 +9,7 @@
 
   struct LessonPlace: Codable, Sendable {
     let app, platform, version, revision, locale, scope, topic, state: String
-    let index: Int
+    var index: Int
   }
 
   struct LessonStep: Decodable, Sendable {
@@ -34,8 +34,24 @@
     var current: LessonStep { steps[bookmark.index] }
   }
 
+  struct ManualReading: Decodable, Sendable {
+    let source: LessonLink
+    let passages: [String]
+    var bookmark: LessonPlace
+    var focus: Int
+    var selection: HubHelpClient.Selection?
+
+    mutating func highlight(_ index: Int) {
+      guard passages.indices.contains(index) else { return }
+      bookmark.index += index - focus
+      focus = index
+    }
+  }
+
   struct LessonReply: Decodable, Sendable {
     var answer: LessonAnswer?
+    var reference: ManualReading?
+    var bookmark: LessonPlace? { answer?.bookmark ?? reference?.bookmark }
     let related: [LessonLink]
   }
 
@@ -182,6 +198,12 @@
           a.bookmark.scope == q.scope
         else { return nil }
       }
+      if let ref = result.reference {
+        guard result.answer == nil, ref.passages.indices.contains(ref.focus),
+          ref.bookmark.index >= ref.focus, ref.bookmark.scope == q.scope,
+          ref.source.id == ref.bookmark.topic, ref.source.id.hasPrefix("manual.")
+        else { return nil }
+      }
       return result
     }
 
@@ -193,7 +215,7 @@
         return
       }
       let bookmark =
-        guide?.bookmark ?? turns.last(where: { $0.reply.answer != nil })?.reply.answer?.bookmark
+        guide?.bookmark ?? turns.last(where: { $0.reply.bookmark != nil })?.reply.bookmark
       let query = Query(
         scope: scope, flags: flags, text: topic == nil ? text : "",
         bookmark: topic == nil ? bookmark : nil, topic: topic, browse: topic != nil)
@@ -208,13 +230,14 @@
         guard stamp == self.generation else { return }
         self.pending = nil
         self.busy = false
-        let selection = result?.answer?.selection
+        let selection = result?.answer?.selection ?? result?.reference?.selection
         result?.answer?.selection = nil
+        result?.reference?.selection = nil
         guard let result else {
           self.error = "This guide couldn’t load. Check that this editor and its manual match."
           return
         }
-        if result.answer != nil { self.guide = nil }
+        if result.bookmark != nil { self.guide = nil }
         self.liveRequest = nil
         let item = GuideTurn(question: text, reply: result)
         if self.turns.count == 8 { self.turns.removeFirst() }
@@ -223,7 +246,7 @@
           self.draft = ""
         }
         if let selection, self.flags == query.flags, optIn, selection.question == text,
-          selection.candidates.count == result.answer?.steps.count
+          selection.candidates.count == (result.answer?.steps.count ?? result.reference?.passages.count)
         {
           let id = item.id
           self.local.choose(selection) { [weak self] index in
@@ -231,6 +254,7 @@
               let last = self.turns.indices.last, self.turns[last].id == id
             else { return }
             self.turns[last].reply.answer?.focus = index
+            self.turns[last].reply.reference?.highlight(index)
             self.turns[last].local = true
           }
         }

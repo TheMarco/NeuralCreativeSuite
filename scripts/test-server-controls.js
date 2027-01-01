@@ -3,7 +3,7 @@ async function checkServers(check, wait, get) {
   const profiles = [
     {id:"custom.http",name:"Custom URL",modes:["none","token"],address:""},
     {id:"custom.stdio",name:"Local program",modes:["stdio"],address:""},
-    {id:"fixture",name:"Browser service",modes:["oauth"],address:"https://example.org"}
+    {id:"fixture",name:"Browser service",modes:["oauth","token"],address:"https://example.org"}
   ];
   const account = {label:"<Sample>",id:"id",provider:"custom.http",local:true,count:1,verified:1000,mode:"none"};
   let offline = true, servers = [], start, pending, cancel, registration, delayPoll, waiting, inspected;
@@ -18,7 +18,7 @@ async function checkServers(check, wait, get) {
       return {attempt:"a"};
     case "servers.poll":
       if (delayPoll) return new Promise(resolve=>{waiting=resolve;});
-      if (start.mode==="oauth" && !registration) {
+      if (start.mode==="oauth" && start.manual && !registration) {
         return {phase:"registration",registration:{redirect_uris:["http://localhost/cb"]}};
       }
       return {phase:"ready"};
@@ -79,7 +79,18 @@ async function checkServers(check, wait, get) {
   check(!dialog.open && !servers.length && cancel==="a","late poll committed after cancel");
   delayPoll=false;
   get("addServer").click(); choose("fixture");
+  check(!get("serverManual").checked,"advanced sign-in must be opt-in");
+  get("serverManual").click();
+  fill("serverMode","token","change");
+  fill("serverMode","oauth","change");
+  check(!get("serverManual").checked,"another sign-in method resets the OAuth choice");
   btn("Sign in with browser").click(); await wait();
+  check(start.manual===false && !get("serverClient") && btn("Disconnect"),"normal sign-in requires no client ID");
+  btn("Disconnect").click(); btn("Disconnect").click(); await wait();
+  get("addServer").click(); choose("fixture");
+  get("serverManual").click();
+  btn("Sign in with browser").click(); await wait();
+  check(start.manual===true && get("serverClient"),"advanced sign-in shows registration");
   fill("serverClient","public-client");
   btn("Continue").click(); await wait();
   check(registration==="public-client" && btn("Disconnect"),"manual registration");

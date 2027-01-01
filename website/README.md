@@ -4,6 +4,8 @@
 
 This directory contains the shared website for Neural Hub and four creative editors. It builds static files that work over HTTPS, inside the Mac kit and directly from Finder. Searches stay on the device. Opening a download, project website or license link on another site requires a network connection.
 
+The Mac walkthroughs and quick reference in the vector, photo and audio manuals come directly from each pinned editor’s authored guide files. The same text is packed into Ask for offline use. When updating a guide, regenerate the editor’s books before advancing its source pin here.
+
 ## Build from the suite repository
 
 Run these commands from the repository root with Git and Python 3.11 or newer. The builder uses the Python standard library.
@@ -23,11 +25,16 @@ To work on a manual in place, skip the preparation step and set `SUITE_VIDEO`, `
 ## What to edit
 
 - [index.html](index.html), [styles.css](styles.css) and [site.js](site.js) provide the homepage, editor tour, downloads and search.
+- [Inside the edit](https://themarco.github.io/NeuralCreativeSuite/film.html) uses [player.html](player.html) on the homepage and the share page. Keep both H.264/AAC MP4 edits in [film](film/) synchronized with the WebVTT captions, transcript and chapter times. Export with the MP4 index at the start for fast playback. The homepage loads the player on demand. The offline manuals omit it. Use the local HTTP server to test captions.
 - [reader.py](reader.py), [reader.html](reader.html), [guides.py](guides.py) and the manual styles adapt the four editor manuals and [Hub Help](../docs/NeuralHubHelp.html) to OVP Studio’s reading layout. Preserve original section IDs so existing Help links keep working.
 - [credits.html](credits.html) gives credit for individual features and influences. [credits.py](credits.py) reads the upstream credits, translation entries, model manifests and dependency records. It removes contact addresses from the contributor directory. Package entries include indirect and build-time dependencies. Review model author and conversion credits whenever a model source changes.
 - [Artwork.md](Artwork.md) describes the suite mark, NeuralChroma aperture, Neural Hub icon and homepage image. Editor artwork, documentation, examples and notices come from their individual projects. The [credits page](https://themarco.github.io/NeuralCreativeSuite/credits.html#records) links the sources and licenses.
 
 The [Mac library credits](mac-libraries.json) record projects found in the packaged apps. When rebuilding the native runtimes, compare OVP Studio’s `NativeOrigins.json` and recipe homepages, NeuralChroma’s bundled dylibs and their package records, and Audacity Studio’s frameworks, worker libraries and Muse dependency recipes. Record only project names, public links and the apps that use them. The builder folds in NeuralVektor’s pinned Mac dependency list automatically.
+
+## Browser sign-in
+
+[neural-hub.json](neural-hub.json) is the public identity of the native Hub client. Its exact HTTPS address is the client ID. Providers retrieve it directly. Each provider has its own loopback path. The browser returns to a temporary port on the computer running Hub. No login response passes through this website. Keep the file public and stable, and keep keys, tokens and secrets out of it.
 
 ## Release links
 

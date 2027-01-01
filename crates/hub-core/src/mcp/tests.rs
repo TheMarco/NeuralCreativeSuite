@@ -72,6 +72,9 @@ fn catalog_profiles_cover_every_server_and_pin_destinations() {
         assert!(seen.contains(p["id"].as_str().unwrap()))
     }
     assert!(Config::parse(json!({"provider":"chroma.bfl","mode":"none"})).is_err());
+    assert!(
+        Config::parse(json!({"provider":"chroma.bfl","mode":"key","secret":"old-key"})).is_err()
+    );
     assert!(Config::parse(
         json!({"provider":"chroma.fal","mode":"key","secret":"test\r\nheader: value"})
     )
@@ -184,9 +187,16 @@ async fn finish(session: &mut DirectorySession, db: &Db, p: &Value) -> Result<Va
 
 #[tokio::test]
 async fn loopback_session_verifies_tools_and_clears_access() {
+    for provider in ["custom.http", "chroma.comfyui-local"] {
+        check_loopback_directory(provider).await;
+    }
+}
+
+async fn check_loopback_directory(provider: &str) {
     let (_d, db) = database(true);
     let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let config = call_url(&l);
+    let mut config = call_url(&l);
+    config["provider"] = json!(provider);
     let fake = tokio::spawn(async move {
         for step in 0..3 {
             let (s, h, p) = read(&l).await;

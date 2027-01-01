@@ -4,7 +4,7 @@ import SwiftUI
 // verified broker. A server gets to contribute only its validated tool names.
 struct Provider: Identifiable, Decodable, Hashable {
   let id, name, address, category, guide: String
-  let keys, issuer, keyAddress: String?
+  let keys, issuer: String?
   let modes: [String]
   var custom: Bool { id.hasPrefix("custom.") }
   var program: Bool { modes == ["stdio"] }

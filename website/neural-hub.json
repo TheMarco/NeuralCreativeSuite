@@ -1,0 +1,24 @@
+{
+  "client_id": "https://themarco.github.io/NeuralCreativeSuite/neural-hub.json",
+  "client_name": "Neural Hub",
+  "client_uri": "https://themarco.github.io/NeuralCreativeSuite/",
+  "logo_uri": "https://themarco.github.io/NeuralCreativeSuite/assets/mark.png",
+  "application_type": "native",
+  "grant_types": [
+    "authorization_code"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none",
+  "redirect_uris": [
+    "http://127.0.0.1/callback/audio.elevenlabs",
+    "http://127.0.0.1/callback/audio.suno",
+    "http://127.0.0.1/callback/chroma.fal",
+    "http://127.0.0.1/callback/chroma.magnific",
+    "http://127.0.0.1/callback/chroma.hedra",
+    "http://127.0.0.1/callback/chroma.higgsfield",
+    "http://127.0.0.1/callback/chroma.huggingface",
+    "http://127.0.0.1/callback/chroma.bfl"
+  ]
+}

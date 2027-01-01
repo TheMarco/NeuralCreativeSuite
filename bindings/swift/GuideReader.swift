@@ -92,7 +92,7 @@
                   .foregroundStyle(.secondary)
                 Text("What would you like to do?").font(.title.weight(.semibold))
                 Text(
-                  "Ask in your own words or try a guide. Choose Show me to find each control. You make every edit."
+                  "Ask a question to search the manual, or choose a walkthrough. Show me points to each control."
                 )
                 .foregroundStyle(.secondary)
               }
@@ -117,8 +117,26 @@
                       links(turn.reply.related).padding(.top, 6)
                     }
                   }
+                } else if let ref = turn.reply.reference {
+                  Label(turn.local ? "Editor manual · LFM3 highlight" : "Editor manual", systemImage: "book")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                  Text(verbatim: ref.source.title).font(.title2.bold())
+                  ForEach(ref.passages.indices, id: \.self) { index in
+                    Text(verbatim: ref.passages[index])
+                      .textSelection(.enabled)
+                      .frame(maxWidth: .infinity, alignment: .leading)
+                      .padding(10)
+                      .background(
+                        Color.accentColor.opacity(index == ref.focus ? 0.1 : 0),
+                        in: RoundedRectangle(cornerRadius: 8))
+                  }
+                  if active && !turn.reply.related.isEmpty {
+                    DisclosureGroup("Related manual sections") {
+                      links(turn.reply.related).padding(.top, 6)
+                    }
+                  }
                 } else {
-                  Text("I couldn’t find that in \(model.editor)’s guide. Try one of these tasks.")
+                  Text("I couldn’t find that in \(model.editor)’s manual. Try the tool name or describe what you want to change.")
                     .font(.headline)
                   if active {
                     if model.guide != nil {
@@ -129,7 +147,8 @@
                       }
                       .buttonStyle(.borderedProminent).disabled(model.busy)
                     }
-                    links(turn.reply.related)
+                    Button("Browse walkthroughs") { model.browsing = true }
+                      .buttonStyle(.link).disabled(model.busy)
                   }
                 }
               }.id(turn.id)

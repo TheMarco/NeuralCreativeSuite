@@ -61,8 +61,9 @@ def vector(source):
 ADAPTERS = dict(video=video, image=chroma, vector=vector, audio=audio, hub=hub)
 
 
-def render(key, source, icons):
+def render(key, source, icons, supplement=""):
     spec = ADAPTERS[key](source)
+    spec["content"] += supplement
     if key != 'hub':
         hub_anchor = 'neural-hub'
         hub_link = '<p class="to-hub"><a href="../../hub/index.html#connect">Connect a provider in Neural Hub '+icon('arrow-right')+'</a></p>'

@@ -43,6 +43,22 @@ import SwiftUI
     let shots = CommandLine.arguments.dropFirst().first
     model.update(document: "session", flags: [])
     model.open()
+    model.ask("How do I add reverb?")
+    try await wait(model)
+    let manual = model.turns.last?.reply.reference
+    precondition(manual?.source.id == "manual.routing" && manual?.focus == 0)
+    precondition(manual?.selection == nil && model.currentTarget == nil)
+    model.show()
+    precondition(model.presented && model.guide == nil)
+    model.ask("What’s next?")
+    try await wait(model)
+    precondition(model.turns.last?.reply.reference?.focus == 1)
+    if let shots {
+      try await capture(
+        GuideReader(model: model), size: .init(width: 540, height: 542), file: shots + "/manual.png"
+      )
+    }
+    model.clear()
     model.ask("Make just these words quieter", topic: "gain")
     try await wait(model)
     model.ask("What's next?")

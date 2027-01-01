@@ -18,6 +18,10 @@
 <link rel="stylesheet" href="assets/styles.css">
 <script defer src="assets/library.js"></script>
 <script defer src="assets/site.js"></script>
+<!-- WEB -->
+<link rel="stylesheet" href="assets/film.css">
+<script defer src="assets/film.js"></script>
+<!-- /WEB -->
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -52,7 +56,16 @@
    <div class="actions"><a class="primary" href="#apps">Explore the apps <i><svg class="ico"><use href="#down"/></svg></i></a>
    <a class="textlink" href="#hub">How Hub works <svg class="ico"><use href="#right"/></svg></a></div>
   </div>
-  <div class="hero-art"><img src="assets/suite.png" alt="An iridescent strip of film winds past a reel, lens, fountain pen and headphones." width="1536" height="1024" fetchpriority="high"></div>
+  <div class="hero-art">
+   <!-- WEB --><a class="watch" href="film.html" aria-label="Watch the film, Inside the edit, 1 minute 28 seconds"><!-- /WEB -->
+   <img src="assets/suite.png" alt="An iridescent strip of film winds past a reel, lens, fountain pen and headphones." width="1536" height="1024" fetchpriority="high">
+   <!-- WEB -->
+    <span class="lens"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.4 4.7c0-1.1 1.2-1.8 2.1-1.2l11.8 7.3a1.4 1.4 0 0 1 0 2.4L9.5 20.5c-.9.6-2.1 0-2.1-1.2z" fill="currentColor"/></svg>
+     <span>Watch the film <time datetime="PT1M28S">1:28</time></span>
+    </span>
+   </a>
+   <!-- /WEB -->
+  </div>
  </section>
  <section class="wrap editors" aria-label="Explore the apps" id="apps">
   <div class="rail" aria-label="Choose an editor">
@@ -112,9 +125,9 @@
    <div id="mac-start">
     <div class="mac-hub"><img src="assets/hub.png" width="68" height="68" alt=""><div><h3>Start with Neural Hub</h3>
     <p>Open the ZIP, run <strong>Install Neural Hub</strong> and choose your editors in <strong>Apps</strong>.</p>
-    <small>Version 0.2.0 · Apple silicon · macOS 14+</small></div></div>
-    <div class="mac-links"><a id="get-hub" class="primary" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Install-Neural-Hub-0.2.0-macOS-arm64.zip">Download Hub <i><svg class="ico"><use href="#download"/></svg></i></a>
-    <a id="get-kit" class="textlink" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Neural-Creative-Suite-0.2.0-macOS-arm64.zip">Get the complete offline kit <svg class="ico"><use href="#download"/></svg></a></div>
+    <small>Hub 0.2.0 · Suite 0.2.1 · Apple silicon · macOS 14+</small></div></div>
+    <div class="mac-links"><a id="get-hub" class="primary" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/Install-Neural-Hub-0.2.0-macOS-arm64.zip">Download Hub <i><svg class="ico"><use href="#download"/></svg></i></a>
+    <a id="get-kit" class="textlink" href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/Neural-Creative-Suite-0.2.1-macOS-arm64.zip">Get the complete offline kit <svg class="ico"><use href="#download"/></svg></a></div>
    </div>
    <div class="release-table"><!-- DOWNLOADS --></div>
    <p id="platform-status" class="visually-hidden" role="status"></p>
@@ -122,10 +135,10 @@
     <p>The Mac installers use the same Hub SDK. Use the linked revisions to build the suite. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires macOS 15 or later, and OVP Studio and NeuralVektor require macOS 27 or later.</p>
     <a class="textlink" href="https://github.com/TheMarco/NeuralCreativeSuite/blob/main/docs/HANDOFF.md">Build instructions <svg class="ico"><use href="#external"/></svg></a>
     <div class="repos"><a href="https://github.com/TheMarco/NeuralCreativeSuite">Hub 0.2.0</a>
-     <a href="https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.0">OVP Studio 0.10.0</a>
-     <a href="https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.0">NeuralChroma 1.8.0</a>
-     <a href="https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.0">NeuralVektor 1.2.0</a>
-     <a href="https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.0">Audacity Studio 4.2.0</a></div>
+     <a href="https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.1">OVP Studio 0.10.0</a>
+     <a href="https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.1">NeuralChroma 1.8.0</a>
+     <a href="https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.1">NeuralVektor 1.2.0</a>
+     <a href="https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.1">Audacity Studio 4.2.0</a></div>
    </details>
  </section>
  <section id="guides" class="band guide-band">
@@ -169,4 +182,14 @@
  <div class="footer-base"><span>By <a href="https://ai-created.com/">AI &amp; Design</a> · Marco van Hylckama Vlieg</span><a class="textlink" href="#top">Back to top ↑</a></div>
 </footer>
 <dialog id="gallery" aria-label="Editor screenshot"><div class="gallery-head"><b></b><button type="button" aria-label="Close screenshot"><svg class="ico"><use href="#close"/></svg></button></div><img alt=""></dialog>
+<!-- WEB -->
+<dialog id="film-dialog" aria-labelledby="film-title">
+ <div class="gallery-head">
+  <b id="film-title">Inside the edit</b>
+  <a class="textlink" href="film.html#transcript">Transcript</a>
+  <button type="button" aria-label="Close film" autofocus><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+ </div>
+ <template><!-- PLAYER --></template>
+</dialog>
+<!-- /WEB -->
 </body></html>

@@ -218,11 +218,11 @@ def build_installer(work, output, hub, editor, minimum, identity=None):
     return app
 
 
-def include_help_files(hub, installers):
+def include_help_files(hub, installers, manuals=None):
     """Keep the kit readable and the local helper rebuildable while offline."""
     shutil.copyfile(ROOT / "docs/Using Neural Hub.md", installers / "Using Neural Hub.md")
-    guides = hub / "Contents/Resources/SuiteGuides"
-    if guides.exists():
+    guides = manuals if manuals is not None else hub / "Contents/Resources/SuiteGuides"
+    if manuals is not None or guides.exists():
         suite_guides.validate(guides)
         shutil.copytree(guides, installers / "Manuals")
 
@@ -248,6 +248,7 @@ def main():
     group.add_argument("--editor", type=Path, help="Package one signed SDK-enabled editor")
     parser.add_argument("--output", type=Path, required=True, help="New installer directory")
     parser.add_argument("--archives", action="store_true", help="Also create local ZIPs and checksums")
+    parser.add_argument("--manuals", type=Path, help="Updated offline manuals for the complete kit")
     parser.add_argument("--release-signer", type=Path, help="Developer ID-signed ReleaseSigner for distribution")
     parser.add_argument("--identity", help="Developer ID Application signing identity for distribution")
     args = parser.parse_args()
@@ -308,7 +309,7 @@ def main():
         if checksums:
             (installers / "SHA256SUMS").write_text("\n".join(checksums) + "\n")
         shutil.copyfile(ROOT / "docs/Installing on Mac.md", installers / "Read Me.md")
-        include_help_files(args.hub, installers)
+        include_help_files(args.hub, installers, args.manuals)
         os.rename(installers, output)
     print(output)
 

@@ -101,7 +101,7 @@
     gallery.querySelector("b").textContent=title(current)+" · "+tours[current].views[frame][0];
   }
   $("#enlarge").addEventListener("click",()=>{displayLarge();gallery.showModal()});
-  $(".gallery-head button").addEventListener("click",()=>gallery.close());
+  gallery.querySelector("button").addEventListener("click",()=>gallery.close());
   gallery.addEventListener("click",e=>{
     const rect=gallery.getBoundingClientRect();
     if (e.target===gallery && (e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)) gallery.close();
@@ -128,11 +128,11 @@
     $("#platform-status").textContent="Showing downloads for "+label;
     for (const row of all("[data-release]")) {
       const key=row.dataset.release;
-      const {release,version,files,minimum}=data.releases[key][value];
+      const {release,version,files,minimum,build}=data.releases[key][value];
       const [asset,...other]=files;
       const link=row.querySelector(".package"), notes=row.querySelector(".version");
       notes.href=release;
-      notes.textContent="v"+version+(minimum?" · macOS "+minimum+"+":"")+" · Release notes";
+      notes.textContent="v"+version+(build?" ("+build+")":"")+(minimum?" · macOS "+minimum+"+":"")+" · Release notes";
       link.href=asset.url;
       link.title=title(key)+" "+version+" · "+label+" · "+formats[asset.kind];
       link.setAttribute("aria-label","Download "+title(key)+" "+version+" for "+label+" ("+formats[asset.kind]+(asset.size?", "+size(asset.size):"")+")");
@@ -142,7 +142,7 @@
       extras.replaceChildren(...other.map(file=>anchor("Download "+formats[file.kind]+" · "+size(file.size),file.url)));
       extras.append(anchor("All files and release notes",release),anchor("Open the manual",guide(key)));
       if(!asset.digest) {
-        extras.append(anchor("Download SHA-256 checksums", "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/SHA256SUMS"));
+        extras.append(anchor("Download SHA-256 checksums", "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/SHA256SUMS"));
         continue;
       }
       const hash=node("button","Show SHA-256 for "+formats[asset.kind]);
@@ -184,11 +184,13 @@
     $("#more-topics").hidden=count<=limit;
   }
   function findGuide() {
-    const query=normalize(search.value);
+    const inputText=normalize(search.value);
+    const question = /^(?:(?:how|where) (?:can|do|should) i |how to |can i )(?:do |make |use )?/;
+    const query = inputText.replace(question, '').split(' ').filter(w=>!['a','an','the'].includes(w)).join(' ') || inputText;
     $("#results").hidden=!query;
     if(!query)return;
     const terms=query.split(" ");
-    const rank=t=>Number(t.label===query)*20+Number(t.label.includes(query))*7+Number(t.text.includes(query))*2+terms.filter(term=>t.label.includes(term)).length;
+    const rank=t=>Number(question.test(inputText) && t.id.startsWith('mac-ask-') && terms.every(w=>t.label.includes(w)))*12+Number(t.label===query)*20+Number(t.label.includes(query))*7+Number(t.text.includes(query))*2+terms.filter(term=>t.label.includes(term)).length;
     matches=index.filter(t=>terms.every(term=>t.text.includes(term))).sort((a,b)=>rank(b)-rank(a));
     limit=6;
     renderResults();
@@ -218,7 +220,7 @@
     closeMenus(e.target);
   });
   document.addEventListener("keydown",e=>{
-    if (gallery.open||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+    if ($("dialog[open]")||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
     if (e.key==="/" && !e.target.matches("input,textarea")) {
       e.preventDefault();search.focus();search.scrollIntoView({block:"center"});
     }

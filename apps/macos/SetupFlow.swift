@@ -53,11 +53,6 @@ private struct SetupProgress: Decodable {
     return ["127.0.0.1", "::1", "[::1]", "localhost"].contains(host)
   }
   var trimmedAddress: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
-  var summaryAddress: String {
-    guard let profile else { return "" }
-    if mode == "key", let original = profile.keyAddress { return original }
-    return profile.address
-  }
   var arguments: [String] {
     args.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter {
       !$0.isEmpty
@@ -264,7 +259,10 @@ private struct SetupProgress: Decodable {
     attempt = nil
     message = nil
     secret = ""
+    manual = false
     clientID = ""
+    redirect = nil
+    metadataSupported = false
   }
   func close() {
     active = false
@@ -288,10 +286,6 @@ private struct SetupProgress: Decodable {
     {
       return
         "Hub couldn’t find a ComfyUI MCP bridge there. Start the bridge and paste its local MCP URL. The standard ComfyUI web interface alone won’t work."
-    }
-    if profile?.id == "chroma.bfl", mode == "key", failure.code == "ENDPOINT_MISSING" {
-      return
-        "Black Forest Labs no longer answers at the older API-key address. Choose Browser sign-in to use its current server."
     }
     if failure.code == "NOT_MCP" && profile?.program == true {
       return

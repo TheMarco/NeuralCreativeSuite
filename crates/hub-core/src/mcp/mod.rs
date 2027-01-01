@@ -161,12 +161,7 @@ impl Config {
                 if local || v.get("address").is_some() || v.get("path").is_some() {
                     return Err(BAD);
                 }
-                let addr = if mode == "key" {
-                    p.key_address.unwrap_or(p.address)
-                } else {
-                    p.address
-                };
-                (Some(net::address(addr, false)?), None)
+                (Some(net::address(p.address, false)?), None)
             }
         };
         let credential = match mode {

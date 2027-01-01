@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build one portable, account-free Neural Creative Suite site from checked-out sources."""
-import os, json, html, re, shutil
+import os, json, html, re, shutil, sys
 import reader
 import credits
 from pathlib import Path
@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = Path(os.environ.get("NEURAL_HUB", SOURCE.parent))
+sys.path.insert(0, str(SOURCE.parent / "scripts"))
+from manual_sections import native_chapters, variant
+
 OUT = Path(os.environ.get("SUITE_OUT", ROOT / "target/site"))
 INPUTS = Path(os.environ.get("SUITE_INPUTS", ROOT / "target/site-inputs"))
 BRANCH = "codex/neural-hub"
@@ -53,8 +56,10 @@ mac_entries = {entry["product"]: entry for entry in mac_index["releases"]}
 mac_products = {"video":("ovp","OVP-Studio","27.0"),"audio":("audacity","Audacity-Studio","14.0"),
                 "image":("chroma","NeuralChroma-Mac","15.0"),"vector":("vektor","NeuralVektor","27.0")}
 suite_release = "https://github.com/TheMarco/NeuralCreativeSuite/releases/"
-suite_tag = "v0.2.0"
+suite_tag = "v0.2.1"
 if not embedded:
+    # Public OAuth client metadata for providers that support hosted registration.
+    copy(SOURCE/"neural-hub.json","neural-hub.json")
     assert set(mac_entries)=={"hub","ovp","audacity","chroma","vektor"}
     assert mac_entries["hub"]["version"] == "0.2.0"
     assert all(row["tag"] == suite_tag for row in mac_entries.values())
@@ -99,7 +104,7 @@ def releases(key,repo,version):
             asset = dict(name=name,kind="zip",url=suite_release+"download/"+suite_tag+"/"+name,
                          digest="sha256:"+row["sha256"] if row else None, size=row["bytes"] if row else None)
             data[system] = dict(version=current,release=suite_release+"tag/"+suite_tag,files=[asset],
-                                minimum=minimum.removesuffix(".0"))
+                                minimum=minimum.removesuffix(".0"), build=row["build"] if row else None)
             continue
         tag='desktop-v0.5.1' if key=='audio' and system!='mac' else 'v'+version
         release=json.loads((SOURCE/(repo+'-'+tag+'.json')).read_text())
@@ -136,6 +141,28 @@ def route_links(key,source,repo):
         return 'href="'+link+'"'
     return re.sub(r'href="(\.\./[^"]*)"',route,source)
 
+def mac_reference(editor):
+    """Publish the same Mac text that powers Ask. Only escape and format it."""
+    def heading(anchor, title, terms):
+        label = html.escape(" ".join(terms), quote=True)
+        return f'<h3 id="{html.escape(anchor, quote=True)}" data-keywords="{label}">{html.escape(title)}</h3>'
+
+    topics = variant(json.loads((editor / "guides/lessons.json").read_bytes()), "mac")["topics"]
+    parts = ['<section id="mac-walkthroughs" data-exclusive="mac"><h2>Mac walkthroughs</h2>',
+             '<p>In the Mac editor, open Help and choose Ask. Select a walkthrough and choose Show me to find the controls.</p>']
+    for topic in topics:
+        parts.append(heading("mac-ask-" + topic["id"], topic["title"], topic["phrases"]))
+        parts.append("<p>" + html.escape(topic["summary"]) + "</p><ol>")
+        for step in topic["steps"]:
+            parts.append("<li>" + html.escape(step["instruction"]) + "</li>")
+        parts.append("</ol>")
+    parts.append('</section><section id="mac-reference" data-exclusive="mac"><h2>Mac quick reference</h2>')
+    for anchor, title, terms, passages in native_chapters(editor):
+        parts.append(heading("reference-" + anchor, title, terms))
+        parts.extend("<p>" + html.escape(passage) + "</p>" for passage in passages)
+    return "\n".join(parts) + "</section>"
+
+
 icons=(sites['video']/'manual/index.html').read_text()
 reader.publish_assets(OUT)
 for key,(name,repo,current,integrated,icon,hub) in PROJECTS.items():
@@ -144,7 +171,8 @@ for key,(name,repo,current,integrated,icon,hub) in PROJECTS.items():
     copy(site/'assets'/icon,'assets/'+key+'.png')
     downloads[key]=releases(key,repo,current)
     source=(site/'manual/index.html').read_text()
-    page=route_links(key,reader.render(key,source,icons),repo)
+    supplement = "" if key == "video" else mac_reference(roots[key])
+    page=route_links(key,reader.render(key,source,icons,supplement),repo)
     if key=='image':
         # Check the rendered targets and terms against the editor's current index.
         entries = json.loads(source.split('const DATA = ',1)[1].split(';\n',1)[0])['indexEntries']
@@ -175,6 +203,18 @@ index_headings("hub",hub)
 data={"hub":mac_entries.get("hub"),"terms":terms,"apps":PROJECTS,"releases":downloads,"topics":topics,"providers":names}
 write("assets/library.js","window.suite = "+json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+";\n")
 document=(SOURCE/"index.html").read_text()
+# Keep both large encodes and the player out of the offline manual bundle.
+if embedded:
+    document=re.sub(r"<!-- WEB -->.*?<!-- /WEB -->","",document,flags=re.S)
+else:
+    player=(SOURCE/"player.html").read_text().strip()
+    # Firefox's speculative loader also fetches posters inside templates.
+    document=document.replace("<!-- PLAYER -->",player.replace(" poster="," data-poster="))
+    write("film.html",(SOURCE/"film.html").read_text().replace("<!-- PLAYER -->",player))
+    for filename in ("film.css","film.js"):
+        copy(SOURCE/filename,"assets/"+filename)
+    for filename in ("cover.jpg","portrait.jpg","inside-the-edit.mp4","inside-the-edit-portrait.mp4","inside-the-edit.en.vtt"):
+        copy(SOURCE/"film"/filename,"assets/film/"+filename)
 rows=[]
 for key,(name,repo,*_) in PROJECTS.items():
     mac=downloads[key]["mac"]

@@ -18,6 +18,16 @@ import Foundation
     precondition(manager.receive(snapshot(["early", "late"])))
     precondition(manager.requestID == "late" && manager.page == .discover)
 
+    let browserProvider = Provider(
+      id: "audio.elevenlabs", name: "ElevenLabs", address: "", category: "", guide: "",
+      keys: nil, issuer: nil, modes: ["oauth", "token"])
+    let flow = SetupFlow(model: manager, route: SetupRoute(provider: browserProvider))
+    precondition(flow.primaryTitle == "Sign In with Browser" && !flow.manual)
+    flow.manual = true
+    flow.clientID = "example"
+    flow.stage = "registration"
+    flow.stop()
+    precondition(!flow.manual && flow.clientID.isEmpty && !flow.working)
     let selected = Model()
     let pair = snapshot(["early", "late"])
     precondition(selected.receive(unchanged) && !selected.receive(pair))
@@ -40,8 +50,8 @@ import Foundation
     other.go(.localHelp)
     other.reviewingHelp = true
     let version = try SuiteVersion("1.0", "1")
-    let hub = Payload(product: .hub, version: "1.0", build: "1", archiveSHA256: "", binaries: [:])
-    let editor = Payload(product: .ovp, version: "1.0", build: "1", archiveSHA256: "", binaries: [:])
+    let hub = Payload(product: .hub, version: "1.0", build: "1", archiveSHA256: "", binaries: [:], authorizations: nil)
+    let editor = Payload(product: .ovp, version: "1.0", build: "1", archiveSHA256: "", binaries: [:], authorizations: nil)
     let installer = SuiteInstaller(
       url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".app"),
       package: Package(format: 1, channel: "development", hubProtocol: "1.0", hub: hub, editor: editor),

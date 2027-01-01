@@ -125,6 +125,24 @@ fn nonce() -> Result<String> {
         .map_err(|_| Error("AUTH_REQUIRED"))?;
     Ok(URL_SAFE_NO_PAD.encode(v))
 }
+// The hosted client document lists distinct loopback paths per issuer. Only the
+// ephemeral port varies (RFC 8252 §7.3). All other clients use nonce paths.
+pub(crate) const HOSTED_CLIENT_ID: &str =
+    "https://themarco.github.io/NeuralCreativeSuite/neural-hub.json";
+pub(crate) fn hosted_path(issuer: &Url) -> Option<&'static str> {
+    Some(match issuer.as_str() {
+        "https://api.us.elevenlabs.io/" => "/callback/audio.elevenlabs",
+        "https://studio-api-prod.suno.com/api/v2/external/oauth" => "/callback/audio.suno",
+        "https://authkit.fal.ai/" => "/callback/chroma.fal",
+        "https://auth.magnific.com/realms/mcp" => "/callback/chroma.magnific",
+        "https://auth.hedra.com/" => "/callback/chroma.hedra",
+        "https://higgsfield.ai/_clerk" => "/callback/chroma.higgsfield",
+        "https://huggingface.co/" => "/callback/chroma.huggingface",
+        "https://flux.bfl.ai/" => "/callback/chroma.bfl",
+        _ => return None,
+    })
+}
+
 pub struct Registration {
     pub issuer: Url,
     pub resource: Url,
@@ -136,6 +154,7 @@ pub struct Registration {
 }
 pub struct Attempt {
     registration: Registration,
+    resource_id: String,
     deadline: Instant,
     redirect: Url,
     state: String,
@@ -158,7 +177,23 @@ impl Attempt {
             .map_err(|_| Error("AUTH_REQUIRED"))
     }
     pub(crate) fn with_callback(reg: Registration, redirect: Url) -> Result<(Self, Url)> {
+        let resource_id = reg.resource.to_string();
+        Self::with_resource(reg, redirect, resource_id)
+    }
+    pub(crate) fn with_resource(
+        reg: Registration,
+        redirect: Url,
+        resource_id: String,
+    ) -> Result<(Self, Url)> {
         let bad = Error("AUTH_REQUIRED");
+        // URL parsing inserts a slash on a bare origin. OAuth resource identifiers
+        // are compared as strings, so retain the spelling from verified metadata.
+        if resource_id != reg.resource.as_str()
+            && !(reg.resource.path() == "/"
+                && reg.resource.as_str().strip_suffix('/') == Some(resource_id.as_str()))
+        {
+            return Err(bad);
+        }
         for u in [&reg.issuer, &reg.authorize, &reg.token, &reg.resource] {
             if u.scheme() != "https"
                 || u.host_str().is_none()
@@ -173,6 +208,15 @@ impl Attempt {
         let eleven = reg.issuer.as_str() == "https://api.us.elevenlabs.io/"
             && reg.resource.as_str() == "https://api.elevenlabs.io/v1/mcp"
             && reg.authorize.as_str() == "https://elevenlabs.io/app/oauth/authorize";
+        let valid_path = if reg.client_id == HOSTED_CLIENT_ID {
+            hosted_path(&reg.issuer) == Some(redirect.path())
+        } else {
+            redirect.path().strip_prefix("/callback/").is_some_and(|s| {
+                s.len() == 43
+                    && s.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+            })
+        };
         if reg.client_id.is_empty()
             || reg.client_id.len() > 1024
             || (reg.authorize.origin() != reg.issuer.origin() && !eleven)
@@ -184,11 +228,7 @@ impl Attempt {
             || redirect.port().is_none_or(|p| p == 0)
             || redirect.fragment().is_some()
             || redirect.query().is_some()
-            || !redirect.path().strip_prefix("/callback/").is_some_and(|s| {
-                s.len() == 43
-                    && s.bytes()
-                        .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
-            })
+            || !valid_path
             || reg
                 .scopes
                 .iter()
@@ -204,7 +244,7 @@ impl Attempt {
             .append_pair("response_type", "code")
             .append_pair("client_id", &reg.client_id)
             .append_pair("state", &state)
-            .append_pair("resource", reg.resource.as_str())
+            .append_pair("resource", &resource_id)
             .append_pair("redirect_uri", redirect.as_str())
             .append_pair("code_challenge", &challenge)
             .append_pair("code_challenge_method", "S256");
@@ -217,6 +257,7 @@ impl Attempt {
         Ok((
             Self {
                 registration: reg,
+                resource_id,
                 deadline: Instant::now() + Duration::from_secs(180),
                 redirect,
                 state,
@@ -224,6 +265,13 @@ impl Attempt {
             },
             url,
         ))
+    }
+    // An unrelated request to a predictable hosted path must not end the attempt.
+    pub(crate) fn matches_state(&self, target: &str) -> bool {
+        target.split_once('?').is_some_and(|(_, q)| {
+            url::form_urlencoded::parse(q.as_bytes())
+                .any(|(key, val)| key == "state" && val == self.state)
+        })
     }
     pub fn accept(self, host: &str, path: &str) -> Result<Exchange> {
         let bad = Error("AUTH_REQUIRED");
@@ -258,7 +306,7 @@ impl Attempt {
             .append_pair("code", code)
             .append_pair("redirect_uri", self.redirect.as_str())
             .append_pair("client_id", &reg.client_id)
-            .append_pair("resource", reg.resource.as_str())
+            .append_pair("resource", &self.resource_id)
             .append_pair("code_verifier", &self.verifier)
             .finish();
         Ok(Exchange {

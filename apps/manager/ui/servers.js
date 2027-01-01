@@ -14,6 +14,12 @@ const serverDirectory = (() => {
     INVALID_LABEL:"Choose a short name without special formatting.",
     INVALID_PARAMS:"Check the address, name and sign-in method.",
     OAUTH_METADATA:"This service did not provide compatible sign-in details.",
+    SCOPE_REQUIRED:"The service refused access. Check that this account can use the service in the selected workspace.",
+    OAUTH_SCOPE_MISMATCH:"The service returned different permissions than Hub requested. Hub didn’t save the connection. Try signing in again or choose another sign-in method.",
+    CLIENT_ID_REQUIRED:"Hub couldn’t start browser sign-in with this service. Try again later or choose another available sign-in method.",
+    SIGN_IN_DENIED:"Sign-in was canceled or the response couldn’t be verified. Try again.",
+    SIGN_IN_TIMEOUT:"Sign-in expired. Try again to get a new sign-in request.",
+    CALLBACK_UNAVAILABLE:"Hub couldn’t receive the sign-in reply. Check local network permissions.",
     BROWSER_UNAVAILABLE:"Couldn’t open the sign-in page. Check your default browser and try again.",
     LOCAL_APPROVAL:"Check and approve the local address or program first.",
     UNTRUSTED_PROGRAM:"Choose a standalone executable on this computer. Scripts, shortcuts and command interpreters are unsupported.",
@@ -183,7 +189,7 @@ const serverDirectory = (() => {
     const secret = input("serverSecret","password");
     const secretField = field("Credential",secret);
     const manual = input("serverManual","checkbox");
-    const clientChoice = field("Use an existing OAuth client ID",manual);
+    const clientChoice = field("Advanced · Use my own registered client ID",manual);
     clientChoice.className = "server-confirm";
     const path = input("serverProgram","text","Paste a full file path or drop the program here");
     const args = el("textarea");
@@ -229,6 +235,7 @@ const serverDirectory = (() => {
       here.review = null;
       review.replaceChildren();
       if (local() && !program) mode.value = "none";
+      if (mode.value !== "oauth") manual.checked = false;
       sync();
     }
     function sync() {
@@ -238,7 +245,7 @@ const serverDirectory = (() => {
       secretField.hidden = !needsKey;
       secretField.firstChild.textContent = labels[mode.value] || "Credential";
       clientChoice.hidden = mode.value !== "oauth";
-      endpoint.textContent = mode.value === "key" && profile.keyAddress ? profile.keyAddress : profile.address;
+      endpoint.textContent = profile.address;
       review.hidden = !here.review;
       consent.hidden = program ? !here.review : !restricted;
       inspect.disabled = here.busy || !path.value.trim();
@@ -327,7 +334,7 @@ const serverDirectory = (() => {
           return;
         }
         if (value.phase === "registration") {
-          status.textContent = "Register a public OAuth client with the provider. Copy the redirect URL exactly, then enter the client ID below.";
+          status.textContent = "Use the exact callback below for your public native client with PKCE. For a normal sign-in, cancel and leave the advanced client ID option off.";
           const redirect = el("code","server-address",value.registration.redirect_uris[0]);
           const client = input("serverClient");
           const register = button("Continue",async () => {
@@ -343,7 +350,7 @@ const serverDirectory = (() => {
               void poll();
             } catch (e) { fail(e); }
           },"primary");
-          content.append(redirect,field("Public client ID",client),note("Keep the client secret out of this field."));
+          content.append(redirect,field(value.cimd ? "Public client ID or hosted client metadata URL" : "Public client ID",client),note("Never enter a password, API key or client secret here."));
           footer.append(register);
           client.focus();
           return;

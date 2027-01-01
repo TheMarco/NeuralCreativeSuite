@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 
+from manual_sections import build as manual_sections, variant
+
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("editor", type=Path)
@@ -43,16 +45,6 @@ if app == "audacity":
     native = version[1]
 elif app == "vektor":
     native = plistlib.loads((swift / "Info.plist").read_bytes())["CFBundleShortVersionString"]
-
-
-def variant(obj, platform):
-    if isinstance(obj, list):
-        return [value for part in obj if (value := variant(part, platform)) is not None]
-    if isinstance(obj, dict):
-        if set(obj) == {"mac", "portable"}:
-            return variant(obj[platform], platform)
-        return {k: variant(v, platform) for k, v in obj.items()}
-    return obj
 
 
 def document(name, platform):
@@ -115,18 +107,25 @@ for platform, version in (("mac", native), ("portable", portable)):
     for values in controls.values():
         if not isinstance(values, list) or len(set(values)) != len(values):
             parser.error("Invalid or duplicate editor control")
+    lessons["references"] = manual_sections(app, editor, platform)
+    questions = document("questions", platform)
+    manual_checks = document("manual-questions", platform)
+    sections = {section["id"] for section in lessons["references"]}
+    if not manual_checks or not set(manual_checks) <= sections or set(questions) & set(manual_checks):
+        parser.error(f"Invalid {platform} manual question coverage")
+    questions.update(manual_checks)
     revision = hashlib.sha256(encode([controls, lessons]).encode()).hexdigest()[:20]
     registry = encode({**context, **controls})
     book = encode({**context, "schema": 1, "revision": revision, **lessons})
     with tempfile.TemporaryDirectory(prefix="neural-guide-") as work:
         for name, data in (("host", registry), ("book", book),
-                           ("questions", encode(document("questions", platform)))):
+                           ("questions", encode(questions))):
             (Path(work) / f"{name}.json").write_bytes(data.encode())
         subprocess.run(["cargo", "run", "--locked", "--quiet", "-p", "neural-help",
                         "--example", "check_book", "--", work], cwd=root, check=True)
     if args.test_fixtures:
         fixtures.append({"registry": registry, "book": book,
-                         "questions": document("questions", platform)})
+                         "questions": questions})
     if platform == "mac":
         outputs[swift / "GuideBook.swift"] = swift_file(registry, book).encode()
     else:

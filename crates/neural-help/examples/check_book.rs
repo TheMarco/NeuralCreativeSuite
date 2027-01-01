@@ -60,7 +60,16 @@ fn main() -> Result<(), String> {
     for (expected, prompts) in &probes {
         for prompt in prompts {
             let reply = query(json!({"text":prompt}))?;
-            let actual = reply["answer"]["source"]["id"].as_str().unwrap_or("-");
+            let actual = reply["answer"]["source"]["id"]
+                .as_str()
+                .or_else(|| reply["reference"]["source"]["id"].as_str())
+                .unwrap_or("-");
+            if let Some(reference) = reply.get("reference") {
+                let focus = reference["focus"].as_u64().ok_or("Missing focus")? as usize;
+                if reference["passages"][focus].as_str().is_none() || !reply["answer"].is_null() {
+                    return Err(format!("Bad excerpt for {actual}"));
+                }
+            }
             if actual != expected {
                 issues.push(format!("{prompt:?}: expected {expected}, got {actual}"));
             }

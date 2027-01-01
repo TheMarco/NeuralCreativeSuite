@@ -91,13 +91,16 @@
     $('.also').hidden = busy;
   }
   function search() {
-    const query = normalize(input.value);
+    const inputText = normalize(input.value).replace(/[?!.]+$/, '').trim();
+    const question = /^(?:(?:how|where) (?:can|do|should) i |how to |can i )(?:do |make |use )?/;
+    const query = inputText.replace(question, '').split(' ').filter(w=>!['a','an','the'].includes(w)).join(' ') || inputText;
     matches.replaceChildren();
     displayList();
     status.textContent = '';
     if (!query) return;
     const words = query.split(/\s+/);
-    const score = e => Number(e.heading === query) * 8 + Number(e.heading.includes(query)) * 4 +
+    const score = e => Number(question.test(inputText) && e.id.startsWith('mac-ask-') && words.every(w=>e.heading.includes(w))) * 8 +
+      Number(e.heading === query) * 8 + Number(e.heading.includes(query)) * 4 +
       Number(words.every(w=>e.heading.includes(w))) * 2 + Number(e.text.includes(query));
     const results = entries.filter(e=>words.every(w=>e.text.includes(w))).sort((a,b)=>score(b)-score(a));
     status.textContent = results.length ? results.length + (results.length === 1 ? ' topic' : ' topics') :

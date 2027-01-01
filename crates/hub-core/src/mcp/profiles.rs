@@ -9,7 +9,6 @@ pub(super) struct Profile {
     pub id: &'static str,
     pub name: &'static str,
     pub address: &'static str,
-    pub key_address: Option<&'static str>,
     pub modes: &'static [&'static str],
     pub category: &'static str,
     pub guide: &'static str,
@@ -27,7 +26,6 @@ impl Profile {
             id: "",
             name: "",
             address: "",
-            key_address: None,
             modes: &["oauth", "token"],
             category: "",
             guide: "",
@@ -115,7 +113,6 @@ impl Profile {
             }
             "chroma.bfl" => {
                 oauth("https://flux.bfl.ai", "");
-                p.header = Some(("x-key", ""));
                 ("chroma.bfl", "FLUX image models", "https://docs.bfl.ai/")
             }
             "chroma.comfyui-local" => {
@@ -151,7 +148,7 @@ impl Profile {
                 p.address = "https://api.suno.com/mcp";
                 oauth(
                     "https://studio-api-prod.suno.com/api/v2/external/oauth",
-                    "api:v0",
+                    "profile:read",
                 );
                 ("audio.suno", "Music and sound", "https://suno.com/mcp")
             }
@@ -193,9 +190,8 @@ impl Profile {
             p.name = r["name"].as_str().ok_or(Error("CONFIGURATION_ERROR"))?;
             p.address = r["url"].as_str().ok_or(Error("CONFIGURATION_ERROR"))?;
             if id == "chroma.bfl" {
-                // The imported x-key definition is still bound to its exact path.
-                // The public BFL OAuth resource is the host root, never a key fallback.
-                p.key_address = Some(p.address);
+                // The legacy /mcp API-key service has closed. Never forward
+                // its X-Key credentials to the new OAuth resource.
                 p.address = "https://mcp.bfl.ai/";
             }
             if let Some((name, prefix)) = p.header {

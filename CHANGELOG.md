@@ -1,5 +1,11 @@
 # Neural Hub changes
 
+## Unreleased · Hub 0.2.0 build 12
+
+- Browser sign-in uses Hub’s public client information or automatic registration. The developer form opens only if you choose to supply your own client ID.
+- Scenario’s standard sign-in defaults are recognized. Suno requests read-only profile access for tool discovery. A permissions mismatch and a provider refusing access now have distinct messages.
+- Hub preserves the service’s exact resource address during sign-in. Black Forest Labs uses the current FLUX endpoint and no longer offers the retired API-key address.
+
 ## 0.2.0 · Neural Creative Suite
 
 ### Shared help
