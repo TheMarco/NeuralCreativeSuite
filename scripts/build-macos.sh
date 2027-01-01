@@ -1,10 +1,15 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+root="$(cd "$(dirname "$0")/.." && pwd)"
+suite="${NEURAL_HUB_MAC_DIR:-$root/dist/Neural Creative Suite}"
+[[ "$suite" == /* ]] || suite="$root/$suite"
+contents="$suite/Neural Hub.app/Contents"
+# Validate in the caller's directory before touching a previously signed bundle.
+NEURAL_SUITE_GUIDES="$(python3 "$root/scripts/suite_guides.py" --preflight "$contents/Resources")"
+export NEURAL_SUITE_GUIDES
+cd "$root"
 scripts/sdk.sh
 cargo build --locked -p neural-hubd -p xtask
-suite="${NEURAL_HUB_MAC_DIR:-$PWD/dist/Neural Creative Suite}"
-contents="$suite/Neural Hub.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 for bin in neural-hubd xtask; do
   cp "target/debug/$bin" "$contents/MacOS/$bin.new"
@@ -43,21 +48,7 @@ cat > "$contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 cp catalog/LICENSE-lucide docs/NeuralHubHelp.html "$contents/Resources/"
-if [[ -n "${NEURAL_SUITE_GUIDES:-}" ]]; then
-  # The whole collection lives in Hub. Editor installers already include this bundle.
-  for file in index.html assets/manual.css assets/manual.js guides/hub/index.html \
-    guides/{video,image,vector,audio}/manual/index.html; do
-    if [[ ! -f "$NEURAL_SUITE_GUIDES/$file" ]]; then
-      echo "Missing suite guide resource: $file" >&2
-      exit 1
-    fi
-  done
-  if [[ -n "$(find "$NEURAL_SUITE_GUIDES" -type l -print -quit)" ]]; then
-    echo "Use a standalone guide export without symbolic links." >&2
-    exit 1
-  fi
-  ditto --norsrc --noqtn "$NEURAL_SUITE_GUIDES" "$contents/Resources/SuiteGuides"
-fi
+python3 scripts/suite_guides.py --stage "$contents/Resources"
 codesign --force --sign - "$contents/.."
 codesign --verify --deep --strict "$contents/.."
 cp scripts/Register.command "$suite/Register.command"

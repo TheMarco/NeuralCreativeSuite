@@ -58,7 +58,7 @@ struct CheckInstaller {
     try require(standalonePlan.count == 1 && standalonePlan[0].action == .add, "Standalone plan")
     try require(
       !fm.fileExists(atPath: standalone.locations.profile.path),
-      "Previewing setup changed the profile")
+      "Checking the installation plan changed the profile")
     let first = try standalone.install()
     try require(try standalone.plan().allSatisfy { $0.action == .keep }, "Hub should be reused")
     try require(
@@ -163,6 +163,24 @@ struct CheckInstaller {
     var roles = Set(["broker", "manager", "help-runtime"])
     var originalHubID: UInt64?
     for product in available.dropFirst() {
+      // The first editor in the shared sequence already installs into an empty
+      // profile. Repeat that exercise for each of the other entry points.
+      if originalHubID != nil {
+        let empty = location("First " + product.rawValue)
+        let fresh = try Installation(resources: resources(product), locations: empty)
+        let newPlan = try fresh.plan()
+        try require(
+          newPlan.map(\.product) == [.hub, product] && newPlan.allSatisfy { $0.action == .add },
+          "\(product.name) must include Hub on first install")
+        _ = try fresh.install()
+        let registered = try Enrollment.load(empty.enrollment)
+        let expected = Set(Product.hub.binaries.keys).union(product.binaries.keys)
+        try require(
+          Set(registered.builds.map(\.role)) == expected
+            && (try fresh.plan()).allSatisfy { $0.action == .keep },
+          "\(product.name) first installation didn't register both apps")
+        print("\(product.name) installed first with its own copy of Hub in an empty profile")
+      }
       let setup = try Installation(resources: resources(product), locations: shared)
       try require(
         setup.package.hub.archiveSHA256 == standalone.package.hub.archiveSHA256,

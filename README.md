@@ -47,7 +47,7 @@ Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rus
 
 In this shared help build, open **Help → Ask…** in your editor or use its Ask button. Try “How do I crop?” in NeuralChroma, “How do I group shapes?” in NeuralVektor, “How do I make a selection quieter?” in Audacity Studio or “How do I do color grading?” in OVP Studio. Choose **Show me** for steps beside the controls. Steps stay available offline. You decide what to change.
 
-For an optional reading highlight, open **Neural Hub → Local AI**. Review the [separate model terms](licenses/help/README.md) and install Liquid AI LFM3-1.7B once. Enable **Use local AI** in each editor you choose. The model selects from the current answer and can be wrong. [Setup and removal](docs/Using%20Neural%20Hub.md) · [Shared help architecture and tests](docs/Shared%20Help.md)
+For an optional reading highlight, open **Neural Hub → Local AI**. Review the [separate model terms](licenses/help/README.md) and install Liquid AI LFM3-1.7B once. Enable **Use local AI** in each editor you choose. The model selects from the current answer and can be wrong. [Setup and removal](docs/Using%20Neural%20Hub.md) · [Shared help architecture and tests](docs/Shared%20Help.md) · [Combined verification checklist](docs/HANDOFF.md#how-to-verify-the-combined-build)
 
 ## Standing on the shoulders of giants
 
@@ -85,7 +85,7 @@ For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/targe
 
 Each integrated editor installer includes the same Hub payload. The first editor installs Hub if needed. Later installers verify and reuse it. Canceling setup or failing verification prevents a new editor from being installed. The installers require no network, sign-in or administrator access.
 
-Use this command after building the Mac manager above. Leave out `--editor` for just the standalone Hub installer, add `--editor "/path/to/NeuralVektor.app"` for one linked editor, or use `--editors "/path/to/Editors"` for all four.
+For a complete four-editor kit, [build all five manuals](docs/HANDOFF.md#rebuild-the-mac-suite) first and set `NEURAL_SUITE_GUIDES` before building the manager. A standalone Hub build can use its bundled quick start alone. Use this command after building the Mac manager above. Leave out `--editor` for just the standalone Hub installer, add `--editor "/path/to/NeuralVektor.app"` for one linked editor, or use `--editors "/path/to/Editors"` for all four.
 
 ```sh
 python3 scripts/package-installers-macos.py --hub "$NEURAL_HUB_MAC_DIR/Neural Hub.app" \
@@ -93,7 +93,7 @@ python3 scripts/package-installers-macos.py --hub "$NEURAL_HUB_MAC_DIR/Neural Hu
 scripts/check-installers-macos.sh "$PWD/target/Installers"
 ```
 
-Only use a new output directory. The package builder creates local, ad hoc signed apps and a compatibility manifest. Add `--archives` to also create ZIPs with SHA-256 checksums. No workflow uploads installers. Windows and Linux builds do not yet include this installer.
+Only use a new output directory. The package builder creates local, ad hoc signed apps and a compatibility manifest. The kit includes the setup guides, any offline manuals supplied to the Hub build and a `Help Source` folder with the exact llama.cpp archive, helper source, build files and notices. Keep these with the installers. No model weights ship in the kit. Add `--archives` to also create ZIPs with SHA-256 checksums. No workflow uploads installers. Windows and Linux builds do not yet include this installer.
 
 ## Structure
 

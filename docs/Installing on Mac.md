@@ -19,15 +19,19 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 3. Later installers reuse the same compatible Hub. Select **Open** to start the editor. Find the installed apps in **Finder → Go → Home → Applications → Neural Creative Suite**.
 4. In **Neural Hub → Connections**, choose **Connect…** beside a provider, or **Add MCP Server** to set up a custom server. Installation works offline and requires no provider accounts.
 
+## What comes with the apps
+
+The installers include the editing engines and their required libraries. You don’t need Homebrew. OVP Studio includes its own FFmpeg and FFprobe. Audacity Studio imports mono and stereo AAC, M4A and Apple Lossless using macOS. It needs a separate compatible FFmpeg runtime for some exports, including M4A. Optional model files and third-party MCP servers have their own setup steps.
+
 ## Find help
 
-Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. The complete Mac kit includes the five manuals in Neural Hub. You can also open `Manuals/index.html` in the Mac kit before installing. Choose **All guides** at the top of a manual to switch apps, or press **/** to search. Links to GitHub and online services need a network connection.
+Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. The complete four-editor kit includes all five manuals in Neural Hub. If you see a `Manuals` folder, open `Manuals/index.html` before installing. A standalone build without this folder includes a Hub quick start. Some editor manuals may then open online. Choose **All guides** at the top of a manual to switch apps, or press **/** to search. Links to GitHub and online services need a network connection.
 
 ### Ask for a walkthrough
 
 Open **Help → Ask…** in an editor, describe the task, then choose **Show me**. Try “How do I do color grading?” in OVP Studio. The guide points out the controls while you make the changes. It works offline.
 
-For optional highlighting, open **Neural Hub → Local AI**. This kit includes the helper. The model is a separate 1.1 GB download or a verified copy of your old Studio model. Review its terms, then enable **Use local AI** in each editor you choose. See [model setup and removal](Using%20Neural%20Hub.md#find-the-right-step-with-local-ai).
+For optional highlighting, open **Neural Hub → Local AI**. This kit includes the helper. Keep the `Help Source` folder with the installers for the helper’s source and license notices. The model is a separate 1.1 GB download or a verified copy of your old Studio model. Review its terms, then enable **Use local AI** in each editor you choose. See [model setup and removal](Using%20Neural%20Hub.md#find-the-right-step-with-local-ai).
 
 ## Existing installations
 

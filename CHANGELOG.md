@@ -12,6 +12,8 @@ The four Mac editors now share the same **Manage Hub Connections…** command in
 - The five manuals share OVP Studio’s reading layout and search. The complete Mac kit includes one offline copy in Hub. The new NeuralChroma icon uses the aperture on its own.
 - An editor installer includes the SwiftUI Hub. If it is missing, setup installs both together or cancels both. A compatible existing copy can be reused. Later editor installations preserve previous registrations.
 - Setup checks signatures, package contents and available versions, coordinates with other installers and recovers interrupted replacements. A running broker accepts additional editor registrations.
+- Mac setup checks the bundled helpers and libraries when calculating the minimum macOS version. The audio and video packages include compatible Qt and FFmpeg dependencies.
+- The [credits](https://themarco.github.io/NeuralCreativeSuite/credits.html) include contributors, translators, AI model authors and library projects. Search for a name or filter by app.
 - **Connections** offers 14 providers and custom MCP servers. Select an editor to see which actions are available. Start in that editor to review the result in the right document.
 - [Mac installation](docs/Installing%20on%20Mac.md) and [first project](docs/Using%20Neural%20Hub.md) cover setup, the offline tools and handoff into OVP.
 

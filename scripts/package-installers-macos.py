@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build local, self-contained SwiftUI installers. Never signs for distribution or uploads."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import help_runtime
+import suite_guides
 import json
 import os
 from pathlib import Path
@@ -20,6 +22,13 @@ PRODUCTS = {
     "vektor": ("NeuralVektor", "com.aianddesign.neuralvektor", "NeuralVektor"),
     "audacity": ("Audacity Studio", "org.audacityteam.audacity-studio", "AudacityStudio"),
     "ovp": ("OVP Studio", "org.ovp.studio.macos", "OVPStudio"),
+}
+HELPERS = {
+    "hub": ("MacOS/neural-hubd", "MacOS/neural-help-model"),
+    "chroma": ("MacOS/gimp-next-worker",),
+    "vektor": ("Resources/node", "Resources/nv-core.node", "Resources/nv-trace", "Resources/nv-vectorize"),
+    "audacity": ("Helpers/StudioStemWorker", "Helpers/StudioAudioWorker.app/Contents/MacOS/StudioAudioWorker"),
+    "ovp": ("MacOS/ovp", "MacOS/ovp-check", "MacOS/ovp-mcp", "MacOS/ffmpeg", "MacOS/ffprobe"),
 }
 
 
@@ -47,6 +56,82 @@ def min_version(versions):
     return max(versions, key=lambda v: tuple(map(int, v.split("."))))
 
 
+def native_files(contents):
+    for folder, dirs, names in os.walk(contents):
+        root = Path(folder)
+        # Vektor calls only this entry point in the optional, independently
+        # signed Inkscape app. Follow its load commands below. Other upstream
+        # programs and Python extensions are outside Vektor's converter.
+        if root == contents / "Resources/runtime/Inkscape.app":
+            dirs.clear()
+            yield root / "Contents/MacOS/inkscape"
+            continue
+        for name in names:
+            path = root / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            if (path.suffix not in {".node", ".dylib", ".so"} and "Versions" not in path.parts
+                    and not os.access(path, os.X_OK)):
+                continue
+            with path.open("rb") as stream:
+                if stream.read(4) in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
+                    yield path
+
+
+def native_minimum(role, contents, declared):
+    """Check the installed architecture, including helpers loaded after launch."""
+    contents = contents.resolve()
+    files = set(native_files(contents))
+    for relative in ("MacOS/" + PRODUCTS[role][2], *HELPERS[role]):
+        helper = contents / relative
+        if helper not in files or (helper.suffix != ".node" and not os.access(helper, os.X_OK)):
+            raise SystemExit(f"Missing or invalid {role} component: {relative}")
+
+    def inspect(path):
+        output = subprocess.check_output(
+            ["/usr/bin/otool", "-arch", platform.machine(), "-hv", "-l", path], text=True)
+        target = re.search(r"\bminos\s+([\d.]+)|\bcmd LC_VERSION_MIN_MACOSX\s+"
+                           r"cmdsize \d+\s+version ([\d.]+)", output)
+        if not target:
+            raise SystemExit(f"Cannot determine the {platform.machine()} deployment target of {path}")
+        loads = re.findall(r"\bcmd LC_(?:LOAD|LOAD_UPWARD|REEXPORT)_DYLIB\s+"
+                           r"cmdsize \d+\s+name (.*?) \(offset \d+\)", output)
+        bundle = next(parent for parent in path.parents if parent.name == "Contents")
+        executable = path.parent if re.search(r"^MH_\S+ .*\bEXECUTE\b", output, re.M) else bundle / "MacOS"
+        bases = {
+            "@executable_path": (executable,),
+            "@loader_path": (path.parent,),
+            "@rpath": (bundle / "Frameworks", path.parent, bundle / "Resources/lib",
+                       bundle / "Resources/lib/inkscape"),
+        }
+        # A missing indirect dependency can otherwise go unnoticed on a build
+        # machine which has the same library installed separately.
+        required = set()
+        for dep in loads:
+            if dep.startswith(("/System/", "/usr/lib/")):
+                continue
+            prefix, _, relative = dep.partition("/")
+            candidates = ((base / relative).resolve() for base in bases.get(prefix, ()))
+            library = next((p for p in candidates if contents in p.parents and p.is_file()), None)
+            if not library:
+                raise SystemExit(f"Unbundled library required by {path.name}: {dep}")
+            required.add(library)
+        return target[1] or target[2], required
+
+    versions = [declared]
+    pending = files.copy()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        while pending:
+            more = set()
+            for version, required in pool.map(inspect, sorted(pending)):
+                versions.append(version)
+                more.update(required)
+            pending = more - files
+            files.update(pending)
+    print(f"Checked {len(files)} native files in {contents.parent.name}", flush=True)
+    return min_version(versions)
+
+
 def payload(role, app, work):
     name, bundle_id, executable = PRODUCTS[role]
     if app.name != name + ".app" or app.is_symlink():
@@ -60,35 +145,35 @@ def payload(role, app, work):
     binary = contents / "MacOS" / executable
     # Apple lipo treats every argument after -verify_arch as an architecture.
     run("/usr/bin/lipo", binary, "-verify_arch", platform.machine())
+    help_runtime.reject_weights(contents)
     if role == "hub":
         help_runtime.verify(contents / "MacOS", contents / "Resources")
-        help_runtime.reject_weights(contents)
         if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 7:
             raise SystemExit("Rebuild the Mac Hub with scripts/build-macos.sh first.")
         hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd"),
                   "help-runtime": digest(contents / "MacOS" / "neural-help-model")}
     else:
         symbols = subprocess.check_output(["/usr/bin/nm", "-g", binary], text=True)
-        if not any(line.endswith(" _hub_compose") and " U " not in line for line in symbols.splitlines()):
-            raise SystemExit(f"Missing linked Hub SDK in {name}")
+        # A pre-help editor also has hub_compose. Never pair it with the
+        # new service under the guise of a complete shared help kit.
+        exports = {line.split()[-1] for line in symbols.splitlines() if line.strip() and " U " not in line}
+        required = {"_hub_compose", "_hub_help"}
+        if role != "ovp":  # Studio links the common ranker through ovp_engine.
+            required.add("_hub_help_manual")
+        if not required <= exports:
+            raise SystemExit(f"Missing shared help SDK in {name}: {sorted(required - exports)}")
         hashes = {role: digest(binary)}
     icon = Path(info["CFBundleIconFile"]).name
     if not icon.endswith(".icns"):
         icon += ".icns"
     shutil.copyfile(contents / "Resources" / icon, work / (role + ".icns"))
+    minimum = native_minimum(role, contents, info.get("LSMinimumSystemVersion", "14.0"))
     zipped = work / (role + ".zip")
     archive(app, zipped)
-    versions = [info.get("LSMinimumSystemVersion", "14.0")]
-    if role == "ovp":
-        for helper in ["ffmpeg", "ffprobe"]:
-            tool = contents / "MacOS" / helper
-            if tool.is_file():
-                output = subprocess.check_output(["xcrun", "vtool", "-show-build", tool], text=True)
-                versions.extend(re.findall(r"\bminos\s+([0-9.]+)", output))
     return {
         "product": role, "version": str(info["CFBundleShortVersionString"]),
         "build": str(info["CFBundleVersion"]), "archiveSHA256": digest(zipped), "binaries": hashes,
-    }, min_version(versions)
+    }, minimum
 
 
 def build_installer(work, output, hub, editor, minimum):
@@ -120,6 +205,28 @@ def build_installer(work, output, hub, editor, minimum):
     return app
 
 
+def include_help_files(hub, installers):
+    """Keep the kit readable and the local helper rebuildable while offline."""
+    shutil.copyfile(ROOT / "docs/Using Neural Hub.md", installers / "Using Neural Hub.md")
+    guides = hub / "Contents/Resources/SuiteGuides"
+    if guides.exists():
+        suite_guides.validate(guides)
+        shutil.copytree(guides, installers / "Manuals")
+
+    # Never download during packaging. The helper build keeps the exact input.
+    archive = ROOT / "target/help-runtime-source" / help_runtime.SOURCE_NAME
+    if not archive.is_file() or digest(archive) != help_runtime.RUNTIME["sha256"]:
+        raise SystemExit("Rebuild the local helper to restore the pinned llama.cpp source archive.")
+    files = installers / "Help Source"
+    for path in ("licenses/help", "tools/help-runtime"):
+        (files / path).mkdir(parents=True)
+    for name in help_runtime.FILES:
+        shutil.copyfile(ROOT / "licenses/help" / name, files / "licenses/help" / name)
+    for name in ("CMakeLists.txt", "main.cpp"):
+        shutil.copyfile(ROOT / "tools/help-runtime" / name, files / "tools/help-runtime" / name)
+    shutil.copyfile(archive, files / archive.name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hub", type=Path, required=True, help="Path to a built development Neural Hub.app")
@@ -136,6 +243,7 @@ def main():
         parser.error("Choose a new output folder to keep existing installers intact.")
     inputs = {"hub": args.hub.absolute()}
     if args.editors:
+        suite_guides.validate(args.hub / "Contents/Resources/SuiteGuides")
         inputs.update({r: args.editors.absolute() / (p[0] + ".app")
                        for r, p in PRODUCTS.items() if r != "hub"})
     elif args.editor:
@@ -177,6 +285,7 @@ def main():
         if checksums:
             (installers / "SHA256SUMS").write_text("\n".join(checksums) + "\n")
         shutil.copyfile(ROOT / "docs/Installing on Mac.md", installers / "Read Me.md")
+        include_help_files(args.hub, installers)
         os.rename(installers, output)
     print(output)
 
