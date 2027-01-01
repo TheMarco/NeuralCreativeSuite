@@ -1,0 +1,92 @@
+{
+  "hub": {
+    "repository": "TheMarco/NeuralCreativeSuite",
+    "commit": "2eddd13fe9deb782f571c701d2169379c5a3b137",
+    "sdk": "2eddd13fe9deb782f571c701d2169379c5a3b137",
+    "run": 53177253625,
+    "version": "0.2.0",
+    "build": 1,
+    "artifacts": {
+      "windows": {
+        "id": 18417222305,
+        "digest": "sha256:3eec997c3d40b2b802e4f3d7fbbc5df3bbfa1349c15469b4c6a6fdad200739a8"
+      },
+      "linux": {
+        "id": 18417250696,
+        "digest": "sha256:02fb53ad2c92235e231616b8bbcd0c58e3e7cd7f72607e8084a705af94756ff0"
+      }
+    }
+  },
+  "ovp": {
+    "repository": "TheMarco/OVP-Studio",
+    "commit": "b4d1ec289dfcf3bb4beda62a70314d8ce5046ba3",
+    "sdk": "2eddd13fe9deb782f571c701d2169379c5a3b137",
+    "run": 53180489695,
+    "version": "0.10.0",
+    "build": 1,
+    "artifacts": {
+      "windows": {
+        "id": 18420735847,
+        "digest": "sha256:d252aa6f376acd396ecf925109ca6005edb9e10b7a153d1c129cba4b15e5110f"
+      },
+      "linux": {
+        "id": 18418767275,
+        "digest": "sha256:d3b73842b2c94f55b94b79f05ec652e0615a343865e687b90366a73853e64526"
+      }
+    }
+  },
+  "vektor": {
+    "repository": "TheMarco/Neural-Vektor",
+    "commit": "a075cc78161154a372c288b8ff88a8d5be144b34",
+    "sdk": "2eddd13fe9deb782f571c701d2169379c5a3b137",
+    "run": 53178602036,
+    "version": "1.2.0",
+    "build": 1,
+    "artifacts": {
+      "windows": {
+        "id": 18417887330,
+        "digest": "sha256:11e3910a0fc7c2c2d3dcaf106a2eeccf9de0a7c07a4dec172b3c3128cf63ef97"
+      },
+      "linux": {
+        "id": 18417871320,
+        "digest": "sha256:ee6918d14444b8b74f72363a633ebaab6bcec681e7a1113df3d55f9f8ed748bc"
+      }
+    }
+  },
+  "chroma": {
+    "repository": "TheMarco/NeuralChroma",
+    "commit": "664d168e7957b8c894f4dc7e0fc4e05be965c9ae",
+    "sdk": "2eddd13fe9deb782f571c701d2169379c5a3b137",
+    "run": 53182715420,
+    "version": "1.8.0",
+    "build": 1,
+    "artifacts": {
+      "windows": {
+        "id": 18419414496,
+        "digest": "sha256:8a80ce3a46ac702b26e311dd42291edb1d1c8b8b5bca211cb7b213212d0d6bc5"
+      },
+      "linux": {
+        "id": 18417859788,
+        "digest": "sha256:a79dba78ff2fe23a2a3b6db5f6d76e1e10535c731d8323258c2349f1fb4516b3"
+      }
+    }
+  },
+  "audacity": {
+    "repository": "TheMarco/Audacity-Studio",
+    "commit": "8ab61bfdb4f5657e4aae4b13734d16c6315567fa",
+    "sdk": "bb100fed15ce0835d1e746c427dedf28b43d2929",
+    "run": 53179975792,
+    "version": "0.6.0",
+    "build": 1,
+    "artifacts": {
+      "windows": {
+        "id": 18418263771,
+        "digest": "sha256:7f26f84a1d846c27c71f2f5e0ccb7b447c88daa27d85bab09dfa9de21e59c119"
+      },
+      "linux": {
+        "id": 18418242699,
+        "digest": "sha256:646f01b28b0897d5e35d88d6d282332df06bf8bd6692b0a76395e724e225fecf"
+      }
+    }
+  }
+}
