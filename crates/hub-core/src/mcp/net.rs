@@ -29,6 +29,13 @@ pub(super) fn address(text: &str, local: bool) -> Result<Url> {
         .split('/')
         .next()
         .unwrap_or("");
+    // URL normalizes an explicit default port away. Keep the exact host
+    // comparison so alternate spellings of IP addresses remain invalid.
+    let original = match url.scheme() {
+        "https" => original.strip_suffix(":443").unwrap_or(original),
+        "http" => original.strip_suffix(":80").unwrap_or(original),
+        _ => original,
+    };
     if !original.eq_ignore_ascii_case(url.authority())
         || url.port() == Some(0)
         || !url.username().is_empty()

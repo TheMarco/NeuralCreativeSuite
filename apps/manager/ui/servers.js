@@ -1,0 +1,426 @@
+"use strict";
+
+// Only the authenticated broker has a provider transport. Treat every returned
+// name as plain text. Keep keys out of snapshots, error messages and storage.
+const serverDirectory = (() => {
+  const get = id => document.getElementById(id);
+  const modal = get("serverDialog"), content = get("serverContent"), footer = get("serverActions");
+  const labels = {
+    none:"No sign-in", oauth:"Sign in with browser", key:"API key", token:"MCP token", stdio:"Local program"
+  };
+  const errors = {
+    OFFLINE:"Hub is offline. Go online to check a server.",
+    AUTH_REQUIRED:"The server requires sign-in. Check the selected method and credentials.",
+    INVALID_LABEL:"Choose a short name without special formatting.",
+    INVALID_PARAMS:"Check the address, name and sign-in method.",
+    OAUTH_METADATA:"This service did not provide compatible sign-in details.",
+    BROWSER_UNAVAILABLE:"Couldn’t open the sign-in page. Check your default browser and try again.",
+    LOCAL_APPROVAL:"Check and approve the local address or program first.",
+    UNTRUSTED_PROGRAM:"Choose a standalone executable on this computer. Scripts, shortcuts and command interpreters are unsupported.",
+    UNSAFE_ARGUMENT:"Use one simple argument per line. Leave out credentials, commands and paths to scripts.",
+    PROGRAM_FAILED:"The program stopped or could not start. Check that it can run on its own with these arguments.",
+    PROGRAM_CHANGED:"The program changed after inspection. Review the new file before running it.",
+    UNSAFE_ADDRESS:"Use a public HTTPS address or a local loopback address. Leave out credentials, query strings and fragments.",
+    NOT_MCP:"The service didn’t provide a compatible MCP tool list. Check the endpoint.",
+    UNREACHABLE:"Couldn’t reach that server. Check the address and make sure the server is running.",
+    PROVIDER_TIMEOUT:"The server took too long. Check the service and try again.",
+    RATE_LIMITED:"The service is busy. Try again later.",
+    CONNECTION_EXPIRED:"The session ended. Add the connection again.",
+    CONNECTION_BUSY:"Another connection is still being checked. Wait a moment and retry.",
+    QUOTA_EXCEEDED:"The connection or tool directory exceeds Hub’s limits.",
+    HUB_UNAVAILABLE:"Hub lost its connection. Close this dialog, refresh and try again."
+  };
+  let screen, last, accounts = [], profiles = [];
+  const byId = id => profiles.find(p => p.id === id);
+  const button = (name, click, style = "secondary") => {
+    const b = el("button","btn " + style,name);
+    b.type = "button";
+    b.onclick = click;
+    return b;
+  };
+  const field = (name, input) => {
+    const label = el("label","field",name);
+    label.append(input);
+    return label;
+  };
+  function input(id, type = "text", placeholder = "") {
+    const n = el("input");
+    n.id = id;
+    n.type = type;
+    n.autocomplete = "off";
+    n.spellcheck = false;
+    n.placeholder = placeholder;
+    return n;
+  }
+  function note(text) {
+    return el("p","microcopy",text);
+  }
+  function issue(code) {
+    const box = get("serverError");
+    box.hidden = !code;
+    box.textContent = code ? errors[String(code)] || "Hub couldn’t verify this server. Check the setup and try again." : "";
+  }
+  function clearSecret() {
+    for (const n of content.querySelectorAll('input[type="password"]')) n.value = "";
+  }
+  function discard() {
+    if (screen?.attempt) cancel(screen.attempt);
+    clearTimeout(screen?.timer);
+    screen = null;
+    get("serverClose").disabled = false;
+    clearSecret();
+    content.replaceChildren();
+    footer.replaceChildren();
+    issue("");
+  }
+  function cancel(id) {
+    // A completed or expired attempt is already gone.
+    void invoke("servers.cancel",{attempt:id}).catch(() => {});
+  }
+  function close() {
+    if (screen?.finishing) return;
+    discard();
+    modal.close();
+  }
+  function page(title) {
+    discard();
+    screen = {};
+    get("serverTitle").textContent = title;
+    if (!modal.open) modal.showModal();
+    get("serverTitle").focus();
+    modal.scrollTop = 0;
+    return screen;
+  }
+
+  function render() {
+    profiles = snap.profiles || [];
+    accounts = [...(snap.servers || [])].sort((a,b) => b.verified - a.verified);
+    const key = JSON.stringify([profiles,accounts,snap.offline]);
+    if (key === last) return;
+    last = key;
+    const root = get("serverDirectory");
+    root.replaceChildren();
+    get("addServer").disabled = !profiles.length;
+    if (snap.offline) root.append(note("Offline mode pauses server checks. You can still review saved tool lists."));
+    if (!accounts.length && !snap.offline) root.append(note("No servers connected yet. Start with a provider or your own URL."));
+    for (const a of accounts) {
+      const row = el("div","server-row");
+      const info = el("div");
+      info.append(el("strong",null,a.label),note(summary(a)));
+      const status = a.expired ? "Sign in again" : a.error ? "Check failed" : count(a);
+      const action = button("Review",() => details(a));
+      action.setAttribute("aria-label","Review " + a.label);
+      row.append(info,el("span","microcopy",status),action);
+      root.append(row);
+    }
+  }
+  function summary(a) {
+    const profile = byId(a.provider);
+    const parts = [profile?.name, a.host, labels[a.mode]].filter(n => n && n !== a.label);
+    return [...new Set(parts)].join(" · ") || (a.local ? "On this computer" : "This session");
+  }
+  function count(a) {
+    return a.count === 1 ? "1 tool" : a.count + " tools";
+  }
+
+  function picker() {
+    const here = page("Add MCP server");
+    if (snap.offline) {
+      content.append(el("p",null,"Hub starts offline. Going online lets Hub contact services when you request a check. It also enables approved online tools. You can switch back in Settings."));
+      const online = button("Go online",async () => {
+        online.disabled = true;
+        try {
+          await invoke("settings.set",{offline:false});
+          await refresh();
+          if (screen === here && !snap.offline) picker();
+          else if (screen === here) issue("HUB_UNAVAILABLE");
+        } catch (e) { if (screen === here) issue(e); }
+        finally { online.disabled = false; }
+      },"primary");
+      footer.append(online);
+      return;
+    }
+    const query = input("serverSearch","search","Search providers or add your own");
+    const choices = el("div","server-options");
+    function search() {
+      choices.replaceChildren();
+      const groups = new Map();
+      const candidates = [...profiles].sort((a,b) => a.name.localeCompare(b.name));
+      for (const p of candidates) {
+        const title = p.id.startsWith("custom.") ? "Your own server" : "Providers";
+        const hint = p.id === "custom.http" ? "HTTPS or localhost" : p.id === "custom.stdio" ?
+          "Standalone executable" : p.modes.map(mode => labels[mode]).join(" · ");
+        if (![title, p.name, p.category, hint, p.address].join(" ").toLowerCase().includes(query.value.trim().toLowerCase())) continue;
+        if (!groups.has(title)) groups.set(title,[]);
+        const b = button(p.name,() => setup(p));
+        b.dataset.provider = p.id;
+        b.append(el("span","microcopy",hint));
+        groups.get(title).push(b);
+      }
+      for (const [name,items] of [...groups].sort(([a],[b]) => a === "Your own server" ? -1 : b === "Your own server" ? 1 : a.localeCompare(b))) {
+        choices.append(el("h3",null,name),...items);
+      }
+      if (!groups.size) choices.append(note("No match. Clear the search to add a custom URL or local program."));
+    }
+    query.oninput = search;
+    content.append(field("Find a server",query),choices);
+    search();
+    query.focus();
+  }
+
+  function setup(profile) {
+    const here = page(profile.name);
+    const program = profile.modes.includes("stdio");
+    const editable = ["custom.http","chroma.comfyui-local"].includes(profile.id);
+    const name = input("serverName");
+    name.value = profile.name;
+    name.maxLength = 60;
+    const mode = el("select"), endpoint = el("p","server-address");
+    mode.id = "serverMode";
+    for (const id of profile.modes) mode.append(new Option(labels[id],id));
+    const address = input("serverAddress","url","Paste the full server address");
+    address.value = profile.address || "";
+    const secret = input("serverSecret","password");
+    const secretField = field("Credential",secret);
+    const manual = input("serverManual","checkbox");
+    const clientChoice = field("Use an existing OAuth client ID",manual);
+    clientChoice.className = "server-confirm";
+    const path = input("serverProgram","text","Paste a full file path or drop the program here");
+    const args = el("textarea");
+    args.id = "serverArgs";
+    args.rows = 2;
+    args.placeholder = "One argument per line, if needed";
+    args.spellcheck = false;
+    const review = el("div","server-review");
+    const approval = input("serverApproval","checkbox");
+    const consent = field(program ? "I trust this file to run with my user permissions." : "I trust this server on my computer.",approval);
+    consent.className = "server-confirm";
+    const inspect = button("Inspect program",inspectProgram);
+    const connect = button("Connect",start,"primary");
+    const back = button("Back",picker);
+    content.append(field("Connection name",name));
+    if (program) {
+      content.append(note("Use a standalone executable. Hub runs a temporary copy once to list its tools. It has your file and network access. Never put passwords or keys in arguments."),
+        field("Program",path),field("Arguments",args),inspect,review);
+      here.drop = file => {
+        if (here.busy) return;
+        path.value = file;
+        changed();
+      };
+    } else {
+      if (editable) content.append(field("Server URL",address),note("Use HTTPS for a public server or a loopback URL for an app running on this computer."));
+      else content.append(endpoint);
+      if (profile.modes.length > 1) content.append(field("Sign-in method",mode));
+      content.append(secretField,clientChoice);
+    }
+    content.append(consent,note("Hub checks the tool list. The check doesn’t run a tool or send your project. Only supported actions appear in editors."));
+    footer.append(back,connect);
+
+    function local() {
+      if (program || profile.id === "chroma.comfyui-local") return true;
+      if (!editable) return false;
+      try { return ["localhost","[::1]","127.0.0.1"].includes(new URL(address.value.trim()).hostname); }
+      catch { return false; }
+    }
+    function changed() {
+      issue("");
+      secret.value = "";
+      approval.checked = false;
+      here.review = null;
+      review.replaceChildren();
+      if (local() && !program) mode.value = "none";
+      sync();
+    }
+    function sync() {
+      const restricted = local();
+      mode.disabled = restricted || !!here.busy;
+      const needsKey = ["token","key"].includes(mode.value);
+      secretField.hidden = !needsKey;
+      secretField.firstChild.textContent = labels[mode.value] || "Credential";
+      clientChoice.hidden = mode.value !== "oauth";
+      endpoint.textContent = mode.value === "key" && profile.keyAddress ? profile.keyAddress : profile.address;
+      review.hidden = !here.review;
+      consent.hidden = program ? !here.review : !restricted;
+      inspect.disabled = here.busy || !path.value.trim();
+      connect.textContent = program ? "Run once and check" : mode.value === "oauth" ? "Sign in with browser" : "Connect";
+      connect.disabled = here.busy || !name.value.trim() || (editable && !address.value.trim()) ||
+        (program && !here.review) || (restricted && !approval.checked) || (needsKey && !secret.value.trim());
+    }
+    function lock(on) {
+      here.busy = on;
+      for (const n of [path,args,name,address,secret,manual,approval,back]) n.disabled = on;
+      sync();
+    }
+    async function inspectProgram() {
+      changed();
+      lock(true);
+      inspect.textContent = "Inspecting…";
+      try {
+        const value = await invoke("servers.inspect",{
+          path:path.value.trim().replace(/^"([^"]+)"$/, "$1"),args:args.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+        });
+        if (screen !== here) return;
+        here.review = value;
+        review.append(el("strong",null,"Review before running"),el("code",null,value.path),
+          note(value.args.length ? "Arguments · " + value.args.join("  ") : "No arguments"),
+          note("SHA-256"),el("code",null,value.digest));
+      } catch (e) { if (screen === here) issue(e); }
+      finally {
+        inspect.textContent = "Inspect program";
+        lock(false);
+        if (here.review && screen === here) footer.scrollIntoView({block:"nearest"});
+      }
+    }
+    function start() {
+      if (connect.disabled) return;
+      const params = {provider:profile.id, label:name.value.trim(), local:local(), mode:mode.value,
+        manual:mode.value === "oauth" && manual.checked};
+      if (editable) params.address = address.value.trim();
+      if (program) Object.assign(params,here.review);
+      if (!secretField.hidden) params.secret = secret.value.trim();
+      secret.value = "";
+      begin("servers.start",params,profile);
+    }
+    path.oninput = args.oninput = address.oninput = mode.onchange = changed;
+    approval.onchange = secret.oninput = name.oninput = sync;
+    sync();
+  }
+
+  async function begin(method, params, profile) {
+    const here = page("Checking " + profile.name);
+    const status = el("p",null,"Asking the server for its tool list…");
+    status.setAttribute("role","status");
+    content.append(status);
+    footer.append(button("Cancel",close));
+
+    function fail(e) {
+      if (screen !== here) return;
+      if (here.attempt) cancel(here.attempt);
+      here.attempt = null;
+      here.finishing = false;
+      get("serverClose").disabled = false;
+      clearSecret();
+      content.replaceChildren();
+      issue(e);
+      footer.replaceChildren(button("Back",method === "servers.start" ? () => setup(profile) : close));
+      void refresh();
+    }
+
+    async function poll() {
+      if (screen !== here) return;
+      try {
+        const value = await invoke("servers.poll",{attempt:here.attempt});
+        if (screen !== here) return;
+        if (value.phase === "ready") {
+          // While Cancel was available no credential could be installed.
+          // Claim the completed task only if this exact dialog is still live.
+          here.finishing = true;
+          get("serverClose").disabled = true;
+          footer.replaceChildren();
+          status.textContent = "Finishing the check…";
+          const result = await invoke("servers.progress",{attempt:here.attempt});
+          if (result.phase !== "connected") throw "CONNECTION_EXPIRED";
+          here.attempt = null;
+          announce(result.account.label + " connected");
+          void refresh();
+          void details(result.account);
+          return;
+        }
+        if (value.phase === "registration") {
+          status.textContent = "Register a public OAuth client with the provider. Copy the redirect URL exactly, then enter the client ID below.";
+          const redirect = el("code","server-address",value.registration.redirect_uris[0]);
+          const client = input("serverClient");
+          const register = button("Continue",async () => {
+            if (!client.value.trim() || register.disabled) return;
+            register.disabled = true;
+            issue("");
+            try {
+              await invoke("servers.register",{attempt:here.attempt,client:client.value.trim()});
+              if (screen !== here) return;
+              status.textContent = "Waiting for browser sign-in…";
+              content.replaceChildren(status);
+              register.remove();
+              void poll();
+            } catch (e) { fail(e); }
+          },"primary");
+          content.append(redirect,field("Public client ID",client),note("Keep the client secret out of this field."));
+          footer.append(register);
+          client.focus();
+          return;
+        }
+        if (value.phase === "browser") status.textContent = "Complete sign-in in your browser. You can return here when you’re done.";
+        here.timer = setTimeout(poll,500);
+      } catch (e) { fail(e); }
+    }
+
+    try {
+      const {attempt} = await invoke(method,params).finally(() => { delete params.secret; });
+      if (screen !== here) { cancel(attempt); return; }
+      here.attempt = attempt;
+      await poll();
+    } catch (e) { fail(e); }
+  }
+
+  async function details(account) {
+    const here = page(account.label);
+    const profile = byId(account.provider);
+    const info = summary(account);
+    const meta = el("p","muted",info);
+    content.append(meta);
+    const remove = button("Disconnect",() => {
+      const confirm = page("Disconnect " + account.label + "?");
+      content.append(el("p",null,account.provider === "google.design"
+        ? "This also turns off Google Design actions and cancels pending results for all editors."
+        : "This removes the tool list and sign-in from this Hub session. You can add the server again."));
+      const ok = button("Disconnect",async () => {
+        ok.disabled = true;
+        try {
+          await invoke("servers.disconnect",{account:account.id});
+          if (screen === confirm) close();
+          else void refresh();
+        } catch (e) {
+          if (screen === confirm) { issue(e); ok.disabled = false; }
+        }
+      },"danger");
+      footer.append(button("Keep connected",() => details(account)),ok);
+    },"danger");
+    footer.append(remove);
+    if (profile && !account.local && !account.expired && !snap.offline) {
+      footer.append(button("Check again",() => begin("servers.recheck",{account:account.id},profile)));
+    }
+    if (account.local) content.append(note("To check a local server again, disconnect it and approve a fresh check."));
+    if (account.expired) content.append(note("Your sign-in expired. Disconnect and add this service again to sign in."));
+    if (account.error) content.append(note("The latest check failed. This list is from the last successful check."));
+    try {
+      const reply = await invoke("servers.tools",{account:account.id});
+      if (screen !== here) return;
+      const a = reply.account;
+      const names = reply.tools;
+      const search = input("serverToolSearch","search","Filter tool names");
+      const tools = el("ul","server-tools");
+      function filter() {
+        const keys = names.filter(name => name.toLowerCase().includes(search.value.trim().toLowerCase()));
+        tools.replaceChildren(...keys.map(name => el("li",null,name)));
+        if (!keys.length) tools.append(el("li","muted",names.length ? "No matching tools." : "No tools listed."));
+      }
+      content.append(el("h3",null,count(a) + " · Checked " + new Date(a.verified).toLocaleString()),
+        note("These are the names the server supplied. You can use compatible actions in your editor."));
+      if (names.length > 6) content.append(field("Search tools",search));
+      search.oninput = filter;
+      filter();
+      content.append(tools);
+    } catch (e) { if (screen === here) issue(e); }
+  }
+
+  function bind() {
+    get("addServer").onclick = picker;
+    get("serverClose").onclick = close;
+    modal.oncancel = e => { e.preventDefault(); close(); };
+    modal.onclose = () => { if (!modal.open) { discard(); void refresh(); } };
+    window.__TAURI__?.event?.listen("tauri://drag-drop", event => {
+      const paths = event.payload?.paths;
+      if (modal.open && paths?.length === 1) screen?.drop?.(paths[0]);
+    }).catch(() => {});
+  }
+  return { bind, render };
+})();

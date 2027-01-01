@@ -46,20 +46,23 @@ fn serve() {
 }
 
 type Db = Arc<Mutex<Hub>>;
-async fn connect(s: &mut DirectorySession, db: &Db, config: &Value) -> Result<Value> {
+async fn prepare(s: &mut DirectorySession, db: &Db, config: &Value) -> Result<Value> {
     let start = s
         .request(db.clone(), "servers.start", config.clone())
         .await?;
     for _ in 0..500 {
-        let current = s
-            .request(db.clone(), "servers.progress", start.clone())
-            .await?;
-        if current["phase"] == "connected" {
-            return Ok(current);
+        let current = s.request(db.clone(), "servers.poll", start.clone()).await?;
+        if current["phase"] == "ready" {
+            return Ok(start);
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     panic!("Local program did not complete")
+}
+
+async fn connect(s: &mut DirectorySession, db: &Db, config: &Value) -> Result<Value> {
+    let start = prepare(s, db, config).await?;
+    s.request(db.clone(), "servers.progress", start).await
 }
 
 async fn test() {
@@ -82,6 +85,17 @@ async fn test() {
     config["mode"] = json!("stdio");
     config["local"] = json!(true);
     config["label"] = json!("Sample");
+    let late = prepare(&mut s, &db, &config).await.unwrap();
+    let mut state = json!({"offline": false});
+    s.snapshot(&mut state).unwrap();
+    assert_eq!(state["servers"], json!([]));
+    s.request(db.clone(), "servers.cancel", late.clone())
+        .await
+        .unwrap();
+    assert_eq!(
+        s.request(db.clone(), "servers.progress", late).await,
+        Err(Error("CONNECTION_EXPIRED"))
+    );
     let connected = connect(&mut s, &db, &config).await.unwrap();
     let params = json!({"account":connected["account"]["id"]});
     let result = s

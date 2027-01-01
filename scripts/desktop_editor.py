@@ -11,6 +11,7 @@ import shutil
 import subprocess as sp
 import sys
 import tempfile
+import tomllib
 
 sys.dont_write_bytecode = True
 import desktop_kit as kit
@@ -37,6 +38,14 @@ def run(work, role, checkout):
         kit.invoke(["cargo", "build", "--release", "--locked", "-p", "hub-client"],
                    env=dict(env, HUB_RELEASE_KEY=public, HUB_DESKTOP_TESTING="1"))
         shutil.copy2(target / "release/libhub_client.a", sdk)
+    else:
+        # The C bridge is a Rust static library. Linking another Rust stdlib
+        # build into the host can duplicate rust_eh_personality.
+        pin = tomllib.loads((kit.ROOT / "rust-toolchain.toml").read_text())
+        env["RUSTUP_TOOLCHAIN"] = pin["toolchain"]["channel"]
+        compiler = sp.check_output(["rustc", "-vV"], cwd=ui / "src-tauri", env=env)
+        if compiler != (sdk / "rustc.txt").read_bytes():
+            raise ValueError("Build the editor and SDK with the same Rust compiler and target.")
     name = kit.BINS[role]
     sp.run(["cargo", "build", "--locked", "--release", "--features",
             "tauri/custom-protocol", "--bin", name], cwd=ui / "src-tauri", env=env, check=True)

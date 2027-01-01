@@ -13,6 +13,14 @@ Hub starts offline. In **Connections**, choose which editors may request an oper
 
 **Local AI** is optional. Read the terms and download size first. You can read the manuals offline without a model. After installing it, enable local help in each editor where you want a relevant passage highlighted. No model weights are part of the kit.
 
+## Connect a service or your own MCP server
+
+1. Open **Connections → Add MCP server**. Choose **Go online** when you’re ready. This setting applies to the test profile, including checks on this computer. Pick a provider or choose **Custom URL** or **Local program**.
+2. For a URL, use the MCP endpoint supplied by the service. Public servers require HTTPS. Use **MCP token** only with a trusted public server. Local servers use a loopback address with no credentials. For a named provider, choose a supported sign-in method. Browser sign-in opens your normal browser.
+3. For a local program, paste the full path or drag a standalone executable into the window. Enter simple arguments one per line. Leave out passwords and keys. Click **Inspect program**, check the path, arguments and file fingerprint, then confirm only if you trust the program. Hub launches a temporary copy with your user permissions. It can access files and the network. Scripts, package managers, network drives on Windows and programs that need neighbouring files are unsuitable.
+4. **Review** shows the tools the server reported. Discovery does not run tools or send a project. The editor access list controls compatible actions separately. A custom tool does not automatically become an editor command. If an editor supports connecting directly to a service, it may require its own sign-in.
+5. Disconnect an account to end its Hub session. Local checks require fresh approval each time. Closing the Hub process clears session-only credentials. **Settings → Work offline** pauses server checks.
+
 ## Maintainers
 
 Use Python 3.11+, the pinned Rust toolchain, OpenSSL 3, CMake and Ninja. On Windows use the x64 Visual Studio development environment. On Linux install the Tauri development packages in the desktop workflow. Run these commands in a fresh, private build directory outside the repository.

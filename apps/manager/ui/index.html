@@ -175,7 +175,15 @@
 
     <section id="view-connections" aria-label="Connections" hidden>
       <div class="panel">
-        <h2>Connections</h2>
+        <div class="row-inline server-heading">
+          <h2>MCP servers</h2>
+          <button type="button" class="btn primary" id="addServer">Add MCP server…</button>
+        </div>
+        <p class="muted">Connect a service or check your own server’s tools. Sign-ins last until you disconnect or quit Hub. Each editor supports its own set of actions.</p>
+        <div id="serverDirectory"></div>
+      </div>
+      <div class="panel">
+        <h2>Editor access</h2>
         <p class="muted">Choose which editors can use each operation. Disabling an editor also stops delivery of its pending results.</p>
         <div id="connList" class="stack"></div>
       </div>
@@ -221,6 +229,16 @@
   <div class="row"><button class="btn secondary" id="modelDismiss" autofocus>Cancel</button>
   <button class="btn primary" id="modelConfirm" disabled>Download</button></div>
 </dialog>
+<dialog id="serverDialog" aria-labelledby="serverTitle">
+  <header class="row-inline server-heading">
+    <h2 id="serverTitle" tabindex="-1"></h2>
+    <button class="btn secondary" type="button" id="serverClose">Close</button>
+  </header>
+  <div id="serverContent"></div>
+  <p class="model-error" id="serverError" role="alert" hidden></p>
+  <footer class="row" id="serverActions"></footer>
+</dialog>
+<script src="servers.js" defer></script>
 <script src="local.js" defer></script>
 <script src="app.js" defer></script>
 <dialog id="disclosure"><form method="dialog">

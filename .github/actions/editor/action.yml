@@ -20,8 +20,11 @@ runs:
       run: |
         set -euo pipefail
         deps=(libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libssl-dev ninja-build)
+        if [[ "$EDITOR_ID" == audacity || "$EDITOR_ID" == ovp ]]; then
+          deps+=(libasound2-dev)
+        fi
         if [[ "$EDITOR_ID" == ovp ]]; then
-          deps+=(ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopencolorio-dev libasound2-dev)
+          deps+=(ffmpeg libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev libopencolorio-dev)
         fi
         sudo apt-get update
         sudo apt-get install -y "${deps[@]}"

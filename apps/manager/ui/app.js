@@ -4,7 +4,7 @@ const APPS = ["chroma", "vektor", "audacity", "ovp"];
 const ROUTES = {
   apps: {title:"Apps", sub:"Open an editor or set up a shared tool."},
   discover: { title: "Discover", sub: "Browse the capability catalog and preview results." },
-  connections: { title: "Connections", sub: "Review granted editors and toggle per-app access." },
+  connections: { title: "Connections", sub: "Check servers and choose which tools each editor can use." },
   activity: { title: "Activity", sub: "Track jobs and cancel queued work." },
   local: {title:"Local AI for help", sub:"Highlight the most relevant passage in each editor’s own manual."},
   settings: { title: "Settings", sub: "Offline mode, diagnostics and storage." }
@@ -112,6 +112,9 @@ async function refresh() {
     if (APPS.includes(next.manageHelp)) deferredNavigation = { route:"local" };
     if (APPS.includes(next.manageAccess)) deferredNavigation = { route:"connections", editor:next.manageAccess };
     snap = {
+      servers: Array.isArray(next.servers) ? next.servers : [],
+      profiles: Array.isArray(next.profiles) ? next.profiles : [],
+      googleDisabled: !!next.googleDisabled,
       offline: !!next.offline,
       catalog: Array.isArray(next.catalog) ? next.catalog : [],
       connections: Array.isArray(next.connections) ? next.connections : [],
@@ -120,7 +123,7 @@ async function refresh() {
     };
     // Snapshot navigation is one-shot. Keep it until a modal closes. Only
     // resume composer requests that still exist in the latest snapshot.
-    if (!document.getElementById("modelDialog").open && !document.getElementById("disclosure").open) {
+    if (!document.querySelector("dialog[open]")) {
       const pending = open.find(r => unseenRequests.has(r.id));
       if (deferredNavigation) {
         if (deferredNavigation.editor) ui.editor = deferredNavigation.editor;
@@ -177,12 +180,13 @@ function renderAll() {
   pill.textContent = snap.offline ? "Offline" : "Online";
   pill.classList.toggle("off", !!snap.offline);
   const t = document.getElementById("offlineToggle");
-  t.textContent = snap.offline ? "Turn offline off" : "Turn offline on";
+  t.textContent = snap.offline ? "Go online" : "Work offline";
   t.setAttribute("aria-pressed", snap.offline ? "true" : "false");
   if (ui.route === "apps") renderApps();
   renderComposer();
   renderCatalog();
   renderConnections();
+  serverDirectory.render();
   renderActivity();
   if (ui.route === "local" && shellAvailable()) localModel.refresh();
 }
@@ -261,7 +265,7 @@ function renderComposer() {
   const selector = document.getElementById("opSel");
   for(const option of selector.options) {
     const op = option.value;
-    option.disabled = Boolean(request && (!request.kinds.includes(KINDS[op]) || !snap.connections.some(c => c.operation === op && c.apps.includes(request.app)))) || (REMOTE.has(op) && snap.offline);
+    option.disabled = Boolean(request && (!request.kinds.includes(KINDS[op]) || !snap.connections.some(c => c.operation === op && c.apps.includes(request.app)))) || (REMOTE.has(op) && (snap.offline || snap.googleDisabled));
     option.hidden = Boolean(request && !request.kinds.includes(KINDS[op]));
   }
   if (!Array.from(selector.options).some(o=>o.value===ui.operation&&!o.disabled)) {
@@ -445,7 +449,8 @@ function renderCatalog() {
     if (c.description) card.appendChild(el("p", null, c.description));
     card.appendChild(el("p", "muted", "Category: " + (c.category || "—") + " · Apps: " + (c.apps || []).join(", ")));
     if (c.offline) card.appendChild(el("p", "muted", "Works offline."));
-    if (!c.offline && snap.offline && c.status==="available") card.appendChild(el("p","muted","Turn off offline mode in Settings to use this service."));
+    if (c.id === "google.design" && snap.googleDisabled) card.appendChild(el("p","muted","Reconnect Google Design in Connections to use these tools."));
+    else if (!c.offline && snap.offline && c.status==="available") card.appendChild(el("p","muted","Choose Go online in Settings to use this service."));
     if (Array.isArray(c.operations) && c.operations.length) {
       const ul = el("ul", "ops");
       for (const op of c.operations) {
@@ -472,6 +477,12 @@ function renderConnections() {
   snap.connections.forEach((conn) => {
     const card = el("div", "row-card");
     card.appendChild(el("strong", null, (conn.name || conn.id) + " · " + (conn.state || "unknown")));
+    if (snap.googleDisabled && REMOTE.has(conn.operation)) {
+      card.replaceChildren(el("strong",null,conn.name + " · Disconnected"),
+        el("p","microcopy","Choose Add MCP server and select Google Design to reconnect this service."));
+      wrap.appendChild(card);
+      return;
+    }
     const grants = el("div", "grants");
     (conn.eligible || APPS).forEach((app) => {
       const label = el("label", "grant");
@@ -626,6 +637,7 @@ function bind() {
 
 document.addEventListener("DOMContentLoaded", () => {
   bind();
+  serverDirectory.bind();
   // A second launch should route immediately, even when this window is
   // already focused. The regular polling loop remains a fallback.
   window.__TAURI__?.event?.listen("hub-wake", refresh).catch(() => {});

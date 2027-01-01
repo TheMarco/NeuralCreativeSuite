@@ -95,7 +95,9 @@ fn private_hosts_and_changed_legacy_targets_are_rejected() {
     ] {
         assert!(net::address(a, false).is_err(), "{a}")
     }
+    assert!(net::address("https://example.org:443/mcp", false).is_ok());
     for a in [
+        "http://127.1:80",
         "http://127.1",
         "http://0x7f000001",
         "http://0.0.0.0",
@@ -106,6 +108,7 @@ fn private_hosts_and_changed_legacy_targets_are_rejected() {
         assert!(net::address(a, true).is_err(), "{a}")
     }
     for a in [
+        "http://localhost:80/mcp",
         "http://localhost:8188",
         "http://127.0.0.1:8188/mcp",
         "http://[::1]:9123/",

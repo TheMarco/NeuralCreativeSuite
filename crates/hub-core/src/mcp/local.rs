@@ -73,15 +73,15 @@ mod native {
     use rmcp::transport::async_rw::JsonRpcMessageCodec;
     use serde_json::value::RawValue;
     use sha2::{Digest, Sha256};
-    use std::{
-        fs,
-        io::Read,
-        path::{Path, PathBuf},
-    };
     #[cfg(unix)]
     use std::{
+        fs,
         os::unix::fs::{OpenOptionsExt, PermissionsExt},
         process::Stdio,
+    };
+    use std::{
+        io::Read,
+        path::{Path, PathBuf},
     };
     #[cfg(unix)]
     use tokio::process::{Child, Command};

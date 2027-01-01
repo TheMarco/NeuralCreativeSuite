@@ -168,3 +168,40 @@ select { min-width: 0; width: 100%; }
 #appsNote { margin-top:0; }
 .logo { object-fit:contain; }
 .sidebar { overflow-y:auto; }
+
+/* Server setup is independent of the per-editor operation grants. */
+#serverDialog { width:min(600px,92vw); max-width:92vw; max-height:90vh; overflow:auto; }
+#serverDialog [hidden] { display:none; }
+#serverDialog, #serverDirectory { overflow-wrap:anywhere; }
+#serverDialog .field { gap:5px; margin:0; }
+#serverDialog input:not([type=checkbox]), #serverDialog select, #serverDialog textarea {
+  width:100%; min-width:0; font-size:15px; font-weight:400;
+}
+#serverDialog textarea { border:1px solid var(--line); border-radius:8px; padding:10px; resize:vertical; }
+#serverDialog textarea:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+#serverDialog h3 { font-size:14px; margin:6px 0 0; }
+#serverTitle { font-size:20px; letter-spacing:-.02em; line-height:1.3; outline:none; }
+#serverContent { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; margin:18px 0; }
+#serverContent p { margin:0; }
+#serverActions { justify-content:flex-end; }
+#serverActions:empty, #serverDirectory:empty { display:none; }
+.server-heading h2 { margin:0; }
+.server-heading .btn { flex:none; }
+.server-row { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:15px; border-top:1px solid var(--line); margin-top:14px; padding-top:14px; }
+.server-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:9px; }
+.server-options h3 { grid-column:1/-1; }
+.server-options .btn { text-align:left; font-weight:650; border-color:var(--line); }
+.server-options .btn[data-provider^="custom."] { background:#eff8f7; border-color:#a8cfcf; }
+.server-options .btn:hover { border-color:var(--teal); }
+.server-options span { display:block; font-weight:400; font-size:12.5px; }
+.server-tools { margin:0; padding:0; max-height:34vh; overflow:auto; list-style:none; font:14px/1.65 ui-monospace,monospace; }
+.server-tools li { border-top:1px solid var(--line); padding:6px 0; }
+.server-review, .server-address { display:grid; gap:6px; background:var(--bg); color:var(--ink); padding:12px; border-radius:9px; font-size:14px; }
+.server-address, .server-review code { user-select:all; }
+.server-confirm { display:flex; flex-direction:row-reverse; justify-content:flex-end; align-items:center; gap:8px; }
+.server-confirm input { min-width:16px; width:16px; height:16px; flex:none; accent-color:var(--teal); }
+@media (max-width:760px) {
+  .server-row { grid-template-columns:minmax(0,1fr) auto; }
+  .server-row > span { grid-row:2; }
+  .server-row > button { grid-column:2; grid-row:1 / span 2; }
+}

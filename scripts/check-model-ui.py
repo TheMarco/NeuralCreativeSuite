@@ -107,10 +107,12 @@ window.addEventListener("load", async ()=>{
     check(ui.route==="connections" && ui.editor==="audacity","lost access navigation "+JSON.stringify([ui.route,ui.editor,ui.requestId,deferredNavigation,byId("modelDialog").open]));
     await refresh();
     check(ui.requestId==="one" && ui.route==="discover","lost incoming editor request");
-    document.title="PASS manager model controls";
+    await checkServers(check,wait,byId);
+    document.title="PASS manager model and server controls";
   }catch(e){document.title=String(e);}
 });
 """
+tests += (root/"scripts/test-server-controls.js").read_text()
 with tempfile.TemporaryDirectory(prefix="hub-model-") as folder:
     ui=Path(folder)/"ui"
     shutil.copytree(root/"apps/manager/ui",ui)
@@ -123,5 +125,5 @@ with tempfile.TemporaryDirectory(prefix="hub-model-") as folder:
     result=re.search(r"<title>(.*?)</title>",proc.stdout,re.S)
     title=unescape(result[1]) if result else "No result"
     print(title)
-    if title!="PASS manager model controls":
+    if title!="PASS manager model and server controls":
         raise SystemExit(1)

@@ -2409,6 +2409,7 @@ name = "neural-manager"
 version = "0.2.0"
 dependencies = [
  "dirs",
+ "gio",
  "hex",
  "hub-client",
  "serde",
@@ -2420,6 +2421,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

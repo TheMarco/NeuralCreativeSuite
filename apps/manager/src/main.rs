@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #[cfg(any(target_os = "linux", windows))]
 mod desktop;
+mod sign_in;
 
 use hub_client::Client;
 use serde_json::Value;
@@ -38,6 +39,15 @@ async fn hub(
     if !matches!(
         method.as_str(),
         "state.snapshot"
+            | "servers.inspect"
+            | "servers.start"
+            | "servers.poll"
+            | "servers.progress"
+            | "servers.register"
+            | "servers.cancel"
+            | "servers.tools"
+            | "servers.recheck"
+            | "servers.disconnect"
             | "jobs.get"
             | "handoffs.create"
             | "composer.submit"
@@ -62,6 +72,10 @@ async fn hub(
     let v = guard.as_mut().unwrap().request(&method, params).await;
     if v.as_ref().is_err_and(|e| e == "HUB_UNAVAILABLE") {
         *guard = None
+    }
+    drop(guard);
+    if matches!(method.as_str(), "servers.poll" | "servers.progress") {
+        return v.and_then(sign_in::progress);
     }
     v
 }

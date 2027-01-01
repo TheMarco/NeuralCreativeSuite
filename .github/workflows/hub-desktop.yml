@@ -8,7 +8,10 @@ on:
       - 'crates/**'
       - 'bindings/**'
       - 'scripts/desktop*.py'
+      - 'scripts/desktop_windows.ps1'
       - 'scripts/help_runtime.py'
+      - 'scripts/check-model-ui.py'
+      - 'scripts/test-server-controls.js'
       - 'tools/help-runtime/**'
       - 'Cargo.*'
       - '.github/workflows/hub-desktop.yml'
@@ -42,5 +45,12 @@ jobs:
           arch: x64
       - run: rustup show active-toolchain
       - run: python scripts/audit.py
+      - name: Exercise manager controls with offline test data
+        if: runner.os == 'Linux'
+        run: python scripts/check-model-ui.py "$(command -v google-chrome)"
       - run: python scripts/desktop_kit.py build "${{ runner.temp }}/Hub Test"
       - run: python scripts/desktop_kit.py check "${{ runner.temp }}/Hub Test"
+      - name: Check setup and manager windows in WebView2
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\desktop_windows.ps1 -Work "$env:RUNNER_TEMP\Hub Test"

@@ -96,6 +96,8 @@ def build(work, sdk_only=False):
                 ROOT / "docs/NeuralHubHelp.html", built / LIB):
         shutil.copy2(src, sdk)
     (sdk / "test-public-key.txt").write_text(public(key) + "\n")
+    compiler = sp.check_output(["rustc", "-vV"], cwd=ROOT)
+    (sdk / "rustc.txt").write_bytes(compiler)
     print(f"NEURAL_HUB_SDK={sdk}", flush=True)
     if sdk_only:
         return

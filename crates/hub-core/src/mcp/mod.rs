@@ -313,7 +313,7 @@ impl DirectorySession {
             .filter(|t| t.id == attempt)
             .ok_or(MISSING)
     }
-    async fn progress(&mut self, db: Db, p: &Value) -> Result<Value> {
+    async fn progress(&mut self, db: Db, p: &Value, poll_only: bool) -> Result<Value> {
         let pending = self.current(p)?;
         if !pending.task.as_ref().is_some_and(JoinHandle::is_finished) {
             let mut phase = pending.phase.lock().unwrap();
@@ -326,6 +326,12 @@ impl DirectorySession {
                     json!({"phase":"browser","authorize":url.take().map(String::from)})
                 }
             });
+        }
+        // A desktop poll can race a Cancel click. Leave the completed task
+        // (including its provisional credential) owned by the pending attempt
+        // until the manager confirms the dialog is still active.
+        if poll_only {
+            return Ok(json!({"phase":"ready"}));
         }
         let mut pending = self.pending.take().ok_or(MISSING)?;
         let result = pending
@@ -372,7 +378,9 @@ impl DirectorySession {
                 };
                 self.start(c, account, Policy(db))
             }
-            "servers.progress" => self.progress(db, &p).await,
+            "servers.poll" | "servers.progress" => {
+                self.progress(db, &p, method == "servers.poll").await
+            }
             "servers.register" => {
                 let pending = self.current(&p)?;
                 let mut phase = pending.phase.lock().unwrap();
