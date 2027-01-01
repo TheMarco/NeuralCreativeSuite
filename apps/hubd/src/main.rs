@@ -311,6 +311,7 @@ async fn main() -> io::Result<()> {
     });
     let slots = Arc::new(Semaphore::new(64));
     let mut idle = std::time::Instant::now();
+    let mut idle_tick = tokio::time::interval(Duration::from_secs(1));
     let mut cleanup = tokio::time::interval(Duration::from_secs(60));
     loop {
         #[cfg(unix)]
@@ -326,8 +327,14 @@ async fn main() -> io::Result<()> {
         tokio::select! {
         _=tokio::signal::ctrl_c()=>break,
         _=cleanup.tick()=>{server.help.expire();let _=server.db.lock().unwrap().prune();},
-        _=tokio::time::sleep(Duration::from_secs(5))=>{
-        if slots.available_permits()!=64||server.help.busy()||server.db.lock().unwrap().busy(){idle=std::time::Instant::now()}else if idle.elapsed().as_secs()>=300{break}
+        _=idle_tick.tick()=>{
+            if slots.available_permits()!=64 || server.help.busy() || server.db.lock().unwrap().busy() {
+                idle=std::time::Instant::now()
+            } else {
+                #[cfg(any(target_os="linux",windows))]
+                if platform::desktop::update_requested(&root) {break;}
+                if idle.elapsed().as_secs()>=300 {break;}
+            }
         }
         incoming=accept=>{
         let stream=incoming?;let Ok(slot)=slots.clone().try_acquire_owned()else{continue};

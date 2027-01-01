@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess as sp
 import sys
@@ -47,17 +48,32 @@ def public(key):
 
 def sign(output, role, version, key):
     payload = output / "payload"
+    if not re.fullmatch(r"[A-Za-z0-9.+-]{1,64}", version):
+        raise ValueError(f"Unsupported package version {version!r}")
     files = {}
+    seen = set()
     for p in sorted(payload.rglob("*")):
         relative = p.relative_to(payload).as_posix()
         if p.is_symlink() or p.suffix.lower() in {".pem", ".pfx", ".gguf", ".key"}:
             raise ValueError(f"Refusing to package {relative}")
         if p.is_file():
+            for part in relative.split("/"):
+                if (not re.fullmatch(r"[A-Za-z0-9 ._@+()-]{1,220}", part)
+                        or part.endswith((" ", "."))
+                        or re.fullmatch(r"AUX|NUL|CON|PRN|COM[1-9]|LPT[1-9]", part.split(".")[0], re.I)):
+                    raise ValueError(f"Unsupported package path {relative!r}")
+            if len(relative) > 512 or relative.lower() in seen:
+                raise ValueError(f"Long or duplicate package path {relative!r}")
+            seen.add(relative.lower())
             files[relative] = digest(p)
+    if not 1 <= len(files) <= 16_384:
+        raise ValueError(f"Unexpected file count for {role}: {len(files)}")
     data = dict(format="neural-desktop-v1", package=role, os="windows" if WIN else "linux", arch=ARCH,
                 channel="testing", version=version, files=files)
     manifest = output / "manifest.json"
     manifest.write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode())
+    if manifest.stat().st_size > 8 << 20:
+        raise ValueError(f"Oversized manifest for {role}")
     invoke(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", manifest,
             "-out", output / "manifest.sig"])
 
@@ -119,12 +135,12 @@ def add_editor(work, role, version, src):
         out.rename(package)
 
 
-def installed_root():
+def installed_root(work):
     if WIN:
         root = Path(os.environ["LOCALAPPDATA"])
     else:
         root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-    return root / "NeuralHub-testing"
+    return root / ("NeuralHub-testing-" + sha256(public(work/"desktop.pem").encode()).hexdigest()[:16])
 
 
 def binary(root, role="hub"):
@@ -140,7 +156,7 @@ def binary(root, role="hub"):
 
 def check(work):
     installer = work / "Installer" / SETUP
-    root = installed_root()
+    root = installed_root(work)
     engine = installer.parent / "Packages/hub/payload" / ("neural-hubd" + SUFFIX)
     help_runtime.verify(engine.parent, engine.parent)
     for _ in range(2):
@@ -160,6 +176,22 @@ def check(work):
     print("Verified setup, reinstall and bad-signature rejection.", flush=True)
     invoke([app, "--test-connection"], timeout=45)
     print("The installed manager authenticated the broker and read Local AI status.", flush=True)
+    # Swap a new signed Hub identity into the same test profile while the
+    # original daemon still owns the endpoint. No running editor is disrupted.
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        newkit = Path(temp) / "update"
+        shutil.copytree(installer.parent, newkit)
+        package = newkit / "Packages/hub"
+        (package / "payload/build.txt").write_text("Integration check")
+        sign(package, "hub", "0.2.0+test", work / "desktop.pem")
+        invoke([newkit / SETUP, "--test-install"], timeout=120)
+        replacement = binary(root)
+        if app == replacement:
+            raise ValueError("Hub update did not activate")
+        invoke([replacement, "--test-connection"], timeout=45)
+    invoke([installer, "--test-install"], timeout=120)
+    invoke([app, "--test-connection"], timeout=45)
+    print("Verified live broker replacement and return to the original kit.", flush=True)
     print(f"Manager: {app}")
 
 
@@ -181,6 +213,6 @@ if __name__ == "__main__":
             parser.error("add requires --editor, --payload and --version")
         add_editor(directory, args.editor, args.version, args.payload.resolve())
     elif args.operation == "locate":
-        print(binary(installed_root(), args.editor or "hub"))
+        print(binary(installed_root(directory), args.editor or "hub"))
     else:
         check(directory)

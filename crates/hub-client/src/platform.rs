@@ -56,16 +56,23 @@ pub fn testing_kit() -> bool {
     cfg!(any(windows, target_os = "linux")) && option_env!("HUB_DESKTOP_TESTING") == Some("1")
 }
 
+/// Independent test signing keys must not share receipts, models or credentials.
+pub fn testing_id() -> String {
+    let bytes = option_env!("HUB_RELEASE_KEY")
+        .unwrap_or_default()
+        .as_bytes();
+    hex::encode(&Sha256::digest(bytes)[..8])
+}
+
 pub fn root() -> io::Result<PathBuf> {
-    let mut p = dirs::data_local_dir()
-        .ok_or_else(denied)?
-        .join(if cfg!(debug_assertions) {
-            "NeuralHub-development"
-        } else if testing_kit() {
-            "NeuralHub-testing"
-        } else {
-            "NeuralHub"
-        });
+    let mut p = dirs::data_local_dir().ok_or_else(denied)?;
+    if cfg!(debug_assertions) {
+        p.push("NeuralHub-development");
+    } else if testing_kit() {
+        p.push(format!("NeuralHub-testing-{}", testing_id()));
+    } else {
+        p.push("NeuralHub");
+    }
     if cfg!(debug_assertions) {
         if let Some(v) = std::env::var_os("NEURAL_HUB_DEV_ROOT") {
             p = PathBuf::from(v);

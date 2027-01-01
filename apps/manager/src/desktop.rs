@@ -107,14 +107,16 @@ fn shortcut(manager: &Path) -> io::Result<()> {
     }
 }
 fn install() -> io::Result<Value> {
-    let registry = desktop::install(&kit()?)?;
+    let (registry, repaired) = desktop::install(&kit()?)?;
     let manager = registry
         .builds
         .iter()
         .find(|b| b.role == "manager")
         .ok_or_else(platform::denied)?;
     registry.identify(&manager.path)?;
-    Ok(json!({"shortcut":shortcut(&manager.path).is_ok(),"manager":manager.path}))
+    Ok(
+        json!({"shortcut":shortcut(&manager.path).is_ok(),"manager":manager.path,"repaired":repaired}),
+    )
 }
 
 #[tauri::command]
@@ -126,7 +128,9 @@ async fn setup(window: tauri::WebviewWindow, action: String) -> Result<Value, St
             Ok(json!({"packages":packages,"testing":platform::testing_kit()}))
         }
         "install"=>tauri::async_runtime::spawn_blocking(install).await.map_err(|_|INVALID)?
-            .map_err(|_|"Setup failed. Check the files, disk space and write permissions. Close any other installer before trying again.".into()),
+            .map_err(|e|if e.kind()==io::ErrorKind::WouldBlock {
+                "Quit Neural Hub and your suite editors, let running jobs finish and close any other installer. Then try again.".into()
+            } else {"Setup failed. Check the files, disk space and write permissions.".into()}),
         "open"=>{
             let registry=Registry::load(&platform::root().map_err(|_|INVALID)?).map_err(|_|INVALID)?;
             registry.launch("manager").map_err(|_|INVALID)?;
@@ -140,7 +144,8 @@ async fn setup(window: tauri::WebviewWindow, action: String) -> Result<Value, St
 
 pub fn configure(ctx: &mut tauri::Context<tauri::Wry>) -> bool {
     if platform::testing_kit() {
-        ctx.config_mut().identifier = "studio.neural.hub.testing".into();
+        ctx.config_mut().identifier =
+            format!("studio.neural.hub.testing.k{}", platform::testing_id());
         ctx.config_mut().app.windows[0].title = "Neural Hub (Test)".into();
     }
     if kit().is_err() {

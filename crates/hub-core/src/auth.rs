@@ -25,11 +25,13 @@ impl SystemVault {
         }
         Ok(Self {
             namespace: if hub_client::platform::testing_kit() {
-                "studio.neural.hub.testing.user"
+                format!(
+                    "studio.neural.hub.testing.{}",
+                    hub_client::platform::testing_id()
+                )
             } else {
-                "studio.neural.hub.stable.user"
-            }
-            .into(),
+                "studio.neural.hub.stable.user".into()
+            },
         })
     }
     fn entry(&self, slot: &str) -> Result<keyring::Entry> {

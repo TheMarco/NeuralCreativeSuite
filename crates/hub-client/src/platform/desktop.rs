@@ -233,8 +233,9 @@ fn verify_files(dir: &Path, m: &Manifest) -> io::Result<()> {
 
 fn stage(root: &Path, src: &Path, m: &Manifest, receipt: &Receipt) -> io::Result<()> {
     let to = location(root, &m.package, receipt);
-    if to.try_exists()? {
-        return verify_files(&to, m);
+    let occupied = to.try_exists()?;
+    if occupied && verify_files(&to, m).is_ok() {
+        return Ok(());
     }
     let tmp = Builder::new()
         .prefix("setup-")
@@ -260,25 +261,97 @@ fn stage(root: &Path, src: &Path, m: &Manifest, receipt: &Receipt) -> io::Result
             return Err(denied());
         }
     }
-    fs::rename(tmp.path(), to)?;
+    if !occupied {
+        return fs::rename(tmp.path(), to);
+    }
+    // Repair only after a complete replacement verifies. Keep damaged files
+    // apart from the new package, even when an unexpected user file is present.
+    let backup = root
+        .join("packages")
+        .join(format!("damaged-{}", uuid::Uuid::new_v4()));
+    fs::rename(&to, &backup)?;
+    if let Err(e) = fs::rename(tmp.path(), &to) {
+        fs::rename(backup, to)?;
+        return Err(e);
+    }
     Ok(())
 }
 
-fn activate(root: &Path, kit: &Path, key: &VerifyingKey) -> io::Result<Registry> {
-    let packages = incoming(kit, key)?;
-    private(&root.join("packages"))?;
-    let guard = fs::OpenOptions::new()
+fn exclusive(file: &Path) -> io::Result<fs::File> {
+    if file.is_symlink() {
+        return Err(denied());
+    }
+    let f = fs::OpenOptions::new()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .open(root.join("install.lock"))?;
-    guard.try_lock().map_err(io::Error::from)?;
-    let mut index = if root.join(INDEX).try_exists()? {
-        read_index(root)?
-    } else {
-        Index::new()
-    };
+        .open(file)?;
+    f.try_lock().map_err(io::Error::from)?;
+    Ok(f)
+}
+
+/// Only the installer holds this lock. A crash drops the lock automatically.
+pub fn update_requested(root: &Path) -> bool {
+    let file = root.join("update.lock");
+    file.is_file() && exclusive(&file).is_err_and(|e| e.kind() == io::ErrorKind::WouldBlock)
+}
+
+fn quiesce(root: &Path) -> io::Result<(fs::File, fs::File)> {
+    let pending = exclusive(&root.join("update.lock"))?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(6);
+    // Keep the owner lock until the atomic switch. A busy broker must never
+    // abandon a live editor, a download, or background work to make room.
+    loop {
+        match exclusive(&root.join("owner.lock")) {
+            Ok(owner) => return Ok((pending, owner)),
+            Err(e)
+                if e.kind() == io::ErrorKind::WouldBlock
+                    && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(80))
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn activate(root: &Path, kit: &Path, key: &VerifyingKey) -> io::Result<(Registry, bool)> {
+    let packages = incoming(kit, key)?;
+    private(&root.join("packages"))?;
+    let _guard = exclusive(&root.join("install.lock"))?;
+    let mut repair = None;
+    let mut index = Index::new();
+    let file = root.join(INDEX);
+    if file.try_exists()? {
+        let raw = read(&file)?;
+        let decoded = parse(&raw)
+            .ok()
+            .and_then(|value| value.as_object().cloned());
+        if let Some(rows) = &decoded {
+            for (id, row) in rows {
+                if let Ok(r) = serde_json::from_value::<Receipt>(row.clone()) {
+                    if manifest(&r, id, key).is_ok() {
+                        index.insert(id.clone(), r);
+                    }
+                }
+            }
+        }
+        if !index.contains_key("hub") || !decoded.is_some_and(|rows| rows.len() == index.len()) {
+            if !packages.iter().any(|(m, _)| m.package == "hub") {
+                return Err(denied());
+            }
+            repair = Some(raw);
+        }
+    }
+    let replace_core = repair.is_some()
+        || packages.iter().any(|(m, r)| {
+            m.package == "hub"
+                && index.get("hub").is_some_and(|installed| {
+                    installed.manifest != r.manifest
+                        || verify_files(&location(root, "hub", r), m).is_err()
+                })
+        });
     for (m, r) in &packages {
         index.insert(m.package.clone(), r.clone());
     }
@@ -287,17 +360,24 @@ fn activate(root: &Path, kit: &Path, key: &VerifyingKey) -> io::Result<Registry>
     if data.len() as u64 > LIMIT {
         return Err(denied());
     }
+    let _update = replace_core.then(|| quiesce(root)).transpose()?;
     for (m, r) in &packages {
         stage(root, &kit.join(&m.package).join("payload"), m, r)?;
     }
     let mut next = NamedTempFile::new_in(root)?;
     next.write_all(&data)?;
     next.as_file().sync_all()?;
+    if let Some(damaged) = &repair {
+        let mut backup =
+            fs::File::create_new(root.join(format!("damaged-{}.json", uuid::Uuid::new_v4())))?;
+        backup.write_all(damaged)?;
+        backup.sync_all()?;
+    }
     next.persist(root.join(INDEX)).map_err(|e| e.error)?;
-    Ok(reg)
+    Ok((reg, repair.is_some()))
 }
 
-pub fn install(kit: &Path) -> io::Result<Registry> {
+pub fn install(kit: &Path) -> io::Result<(Registry, bool)> {
     if cfg!(debug_assertions) {
         return Err(denied());
     }
@@ -373,9 +453,9 @@ mod tests {
             &SigningKey::from_bytes(&[23; 32]).verifying_key()
         )
         .is_err());
-        let first = activate(&root, &hub, &public).unwrap();
+        let (first, _) = activate(&root, &hub, &public).unwrap();
         assert_eq!(first.builds.len(), 3);
-        let second = activate(&root, &edit, &public).unwrap();
+        let (second, _) = activate(&root, &edit, &public).unwrap();
         assert_eq!(second.builds.len(), 4);
         let old = &second.builds[3];
         assert_eq!(second.identify(&old.path).unwrap().role, "ovp");
@@ -389,13 +469,46 @@ mod tests {
         assert!(activate(&root, &edit, &public).is_err());
         assert_eq!(installed(&root, &public).unwrap().builds, second.builds);
         sign(&edit, &key, "ovp", "1.1");
-        let next = activate(&root, &edit, &public).unwrap();
+        let (next, _) = activate(&root, &edit, &public).unwrap();
         assert_eq!(&next.builds[..3], &first.builds);
         assert!(next.identify(&old.path).is_err());
         assert_eq!(installed(&root, &public).unwrap().builds, next.builds);
         fs::write(&next.builds[3].path, b"modified installed binary").unwrap();
         assert!(next.identify(&next.builds[3].path).is_err());
-        assert!(activate(&root, &edit, &public).is_err());
+        let (repaired, _) = activate(&root, &edit, &public).unwrap();
+        assert_eq!(
+            repaired.identify(&next.builds[3].path).unwrap(),
+            next.builds[3]
+        );
+    }
+    #[test]
+    fn recovery_keeps_valid_editors_and_requires_a_verified_core() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let hub = root.join("hub kit");
+        let edit = root.join("editor kit");
+        let k = SigningKey::from_bytes(&[15; 32]);
+        let pk = k.verifying_key();
+        sign(&hub, &k, "hub", "1");
+        sign(&edit, &k, "ovp", "1");
+        activate(&root, &hub, &pk).unwrap();
+        activate(&root, &edit, &pk).unwrap();
+        let mut index = read_index(&root).unwrap();
+        index.get_mut("hub").unwrap().signature.clear();
+        fs::write(root.join(INDEX), serde_json::to_vec(&index).unwrap()).unwrap();
+        assert!(activate(&root, &edit, &pk).is_err());
+        let (repaired, warning) = activate(&root, &hub, &pk).unwrap();
+        assert!(warning);
+        assert_eq!(repaired.builds.len(), 4);
+        fs::write(root.join(INDEX), b"{truncated").unwrap();
+        let (recovered, warning) = activate(&root, &hub, &pk).unwrap();
+        assert!(warning);
+        assert_eq!(recovered.builds.len(), 3);
+        assert!(fs::read_dir(root).unwrap().flatten().any(|p| p
+            .file_name()
+            .to_string_lossy()
+            .starts_with("damaged-")
+            && fs::read(p.path()).unwrap() == b"{truncated"));
     }
     #[test]
     fn reject_aliases_and_relabelled_receipts() {

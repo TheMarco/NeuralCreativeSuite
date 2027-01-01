@@ -13,7 +13,7 @@ next.onclick = async () => {
     const result = await run("install");
     installed = true;
     get("heading").textContent = "Neural Hub is ready";
-    get("intro").textContent = "Installed for your account.";
+    get("intro").textContent = result.repaired ? "Rebuilt the package list. Run the matching installers for any missing editors." : "Installed for your account.";
     get("status").textContent = result.shortcut ? "" : "A menu shortcut could not be created. Open " + result.manager;
     get("setupNote").textContent = "Start in Apps to open an editor. You can add services in Connections and set up optional help in Local AI.";
     back.textContent = "Close";
