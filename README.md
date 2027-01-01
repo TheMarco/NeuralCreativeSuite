@@ -10,12 +10,14 @@ Each editor lives in its own repository. This keeps its project files, release h
 
 | Editor | What you can make | Manual | Mac source with Hub |
 | --- | --- | --- | --- |
-| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.1) |
-| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.1) |
-| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.1) |
-| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.1) |
+| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.2) |
+| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.2) |
+| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.2) |
+| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.2) |
 
-[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/Neural-Creative-Suite-0.2.1-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.1)
+[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/Neural-Creative-Suite-0.2.2-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.2)
+
+**Suite 0.2.2 includes Neural Hub 0.2.0 build 16.** If you use the 0.2.1 editors, update Hub alone. Save your work first. Quitting Hub ends active provider sessions.
 
 The Apple silicon installers are Developer ID signed and notarized by Apple. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires 15 or later, and NeuralVektor and OVP Studio require 27 or later. Each editor installer includes Hub. Windows and Linux downloads remain independent.
 

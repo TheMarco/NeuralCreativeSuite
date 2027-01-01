@@ -1,19 +1,31 @@
 # Neural Hub changes
 
-## Unreleased · Hub 0.2.0 build 15
+## Suite 0.2.2 · Neural Hub 0.2.0 build 16 for Mac
+
+Update Hub to get the new browser sign-in and update reminders. The four editors are unchanged from Suite 0.2.1. The complete kit and individual installers include the updated Hub. The offline manuals now point to this release’s downloads.
+
+### Connecting to providers
 
 - Scenario accepts a matching API key and secret in two masked fields. Browser sign-in remains the default. Higgsfield uses its MCP sign-in and no longer offers developer API keys.
 - Reconnect or review a local server again in the same entry. A failed or cancelled attempt keeps the last verified tool list.
 - Hub handles malformed sign-in replies, rejects expired grants, and distinguishes a permissions problem from a missing login.
 
-### Builds 12–14
+### Update reminders
 
 - On Mac, Hub checks for new builds of itself and installed editors at launch and every six hours. A banner takes you to Apps. Choose **Remind Me Tomorrow** for the builds you’ve seen or turn automatic checks off in Settings.
 - Offline Mode keeps the check in your selected installer folder. When online, Hub also checks the signed release list. You still approve each download and installation.
 
+### Browser sign-in
+
 - Browser sign-in uses Hub’s public client information or automatic registration. The developer form opens only if you choose to supply your own client ID.
 - Hub recognizes Scenario’s and Magnific’s identity defaults. Suno uses its API permission to list tools and can include visuals. Hub discards refresh tokens and rejects unrelated grants. A permissions mismatch and a provider refusing access now have distinct messages.
 - Hub preserves the service’s exact resource address during sign-in. Black Forest Labs uses the current FLUX endpoint and no longer offers the retired API-key address.
+
+Provider sessions end when you quit Hub or the provider expires access. You can reopen an editor while Hub stays running. Connecting to a provider retrieves its tool list. Editor actions still depend on each editor’s integration.
+
+## Suite 0.2.1 · Mac help update
+
+Ask in NeuralVektor, NeuralChroma and Audacity Studio can look up answers in the installed manuals. Neural Hub and OVP Studio stayed at the builds in 0.2.0.
 
 ## 0.2.0 · Neural Creative Suite
 

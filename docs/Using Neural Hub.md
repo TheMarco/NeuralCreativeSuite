@@ -1,5 +1,7 @@
 # Neural Hub for Mac
 
+Suite 0.2.2 includes Neural Hub 0.2.0 build 16. You can update just Hub if you have the 0.2.1 editors. Quitting Hub clears provider sessions. Save your work first.
+
 ## Manage your apps
 
 Open the ZIP, run **Install Neural Hub**, then select **Open Neural Hub**. In **Apps**, select **Install** beside an editor. Hub starts offline. Turn off Offline Mode when prompted to download the editor, or choose the complete kit’s **Installers** folder to stay offline. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor installer includes Hub.

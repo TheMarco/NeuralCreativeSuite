@@ -28,9 +28,9 @@ PACK = runpy.run_path(str(TOOLS / "package-installers-macos.py"))
 PRODUCTS = PACK["PRODUCTS"]
 PRODUCTS["hub"] = ("Neural Hub", "studio.neural.hub", "neural-manager")
 REPOS = dict(chroma="NeuralChroma", vektor="Neural-Vektor", audacity="Audacity-Studio", ovp="OVP-Studio")
-RELEASE = "0.2.1"
-# The help library is linked into each editor. Keep the existing, compatible
-# Hub and OVP builds, and make the three patched binaries visible as updates.
+RELEASE = "0.2.2"
+# Suite 0.2.2 carries forward the signed editor payloads from 0.2.1.
+# These build identifiers remain pinned when preparing the same runtimes.
 EDITOR_BUILDS = {"vektor": ("1.2.0", "13"), "chroma": ("1.8.0", "1.8.1"), "audacity": ("4.2.0", "16")}
 TEAM = "3ML6V62AF5"
 WORK = Path(os.environ.get("NEURAL_RELEASE_WORK", ROOT / f"target/public-mac-{RELEASE}")).resolve()
