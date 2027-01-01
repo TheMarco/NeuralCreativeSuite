@@ -32,6 +32,10 @@ To work on a manual in place, skip the preparation step and set `SUITE_VIDEO`, `
 
 The [Mac library credits](mac-libraries.json) record projects found in the packaged apps. When rebuilding the native runtimes, compare OVP Studio’s `NativeOrigins.json` and recipe homepages, NeuralChroma’s bundled dylibs and their package records, and Audacity Studio’s frameworks, worker libraries and Muse dependency recipes. Record only project names, public links and the apps that use them. The builder folds in NeuralVektor’s pinned Mac dependency list automatically.
 
+## Browser sign-in
+
+[neural-hub.json](neural-hub.json) is the public identity of the native Hub client. Its exact HTTPS address is the client ID. Providers retrieve it directly. Each provider has its own loopback path. The browser returns to a temporary port on the computer running Hub. No login response passes through this website. Keep the file public and stable, and keep keys, tokens and secrets out of it.
+
 ## Release links
 
 The Mac app reads [macos-updates.json](macos-updates.json) on a requested update check or download with networking enabled. The [Mac release process](../docs/Releasing%20on%20Mac.md) generates one signed record per installer. Copy the generated file without editing it. The broker verifies the signature and constructs the GitHub URL from the suite release tag, editor name and version. It also checks the signed size and SHA-256 before handing an archive to the installer. The site reads the same metadata for download links, sizes and checksums.

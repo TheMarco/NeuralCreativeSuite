@@ -58,6 +58,8 @@ mac_products = {"video":("ovp","OVP-Studio","27.0"),"audio":("audacity","Audacit
 suite_release = "https://github.com/TheMarco/NeuralCreativeSuite/releases/"
 suite_tag = "v0.2.1"
 if not embedded:
+    # Public OAuth client metadata for providers that support hosted registration.
+    copy(SOURCE/"neural-hub.json","neural-hub.json")
     assert set(mac_entries)=={"hub","ovp","audacity","chroma","vektor"}
     assert mac_entries["hub"]["version"] == "0.2.0"
     assert all(row["tag"] == suite_tag for row in mac_entries.values())
