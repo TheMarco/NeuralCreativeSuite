@@ -2,6 +2,8 @@
 
 # Neural Creative Suite
 
+**Windows and Linux testing** · The [desktop kit](docs/Desktop%20testing.md) builds a separate per-user installation for testing Hub, optional local AI and compatible editors. The public Hub download below is for Mac.
+
 [**Visit the website**](https://themarco.github.io/NeuralCreativeSuite/) · [Downloads](https://themarco.github.io/NeuralCreativeSuite/#downloads) · [Search all five manuals](https://themarco.github.io/NeuralCreativeSuite/#guides) · [People and projects](https://themarco.github.io/NeuralCreativeSuite/credits.html)
 
 Neural Creative Suite brings together four open-source editors for video, images, vector art and audio. This repository is home to **Neural Hub**, the desktop app they share, and **[the suite website](website/)**, which brings their downloads, manuals and credits together in one place.

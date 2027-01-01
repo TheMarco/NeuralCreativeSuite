@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Neural Hub Manager</title>
+<title>Neural Hub</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -11,21 +11,18 @@
 <div class="app">
   <aside class="sidebar" aria-label="Primary">
     <div class="brand">
-      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-        <polygon points="24,3 42,13.5 42,34.5 24,45 6,34.5 6,13.5" fill="none" stroke="#16697A" stroke-width="3" stroke-linejoin="round"/>
-        <circle cx="24" cy="24" r="5.5" fill="#16697A"/>
-        <circle cx="24" cy="10.5" r="3" fill="#E9B44C"/>
-        <circle cx="36" cy="31" r="3" fill="#E9B44C"/>
-        <circle cx="12" cy="31" r="3" fill="#E9B44C"/>
-        <path d="M24 15.5v3M28.5 26.5l4 3M19.5 26.5l-4 3" stroke="#16697A" stroke-width="2" stroke-linecap="round"/>
-      </svg>
+      <img class="logo" src="icons/hub.png" alt="">
       <div class="brand-text">
         <strong>Neural Hub</strong>
-        <span>Manager</span>
+        <span>Creative Suite</span>
       </div>
     </div>
     <nav aria-label="Destinations">
-      <button type="button" class="nav-btn" data-route="discover" aria-current="page">
+      <button type="button" class="nav-btn" data-route="apps" aria-current="page">
+        <svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" stroke-width="1.7" fill="none"><rect x="2" y="2" width="6" height="6" rx="1.5"/><rect x="12" y="2" width="6" height="6" rx="1.5"/><rect x="2" y="12" width="6" height="6" rx="1.5"/><rect x="12" y="12" width="6" height="6" rx="1.5"/></svg>
+        Apps
+      </button>
+      <button type="button" class="nav-btn" data-route="discover">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 12.5 17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         Discover
       </button>
@@ -54,8 +51,8 @@
   <main id="main" class="main" tabindex="-1">
     <header class="topbar">
       <div>
-        <h1 id="routeTitle">Discover</h1>
-        <p id="routeSub" class="route-sub">Browse the capability catalog and preview results.</p>
+        <h1 id="routeTitle">Apps</h1>
+        <p id="routeSub" class="route-sub">Open an editor or set up a shared tool.</p>
       </div>
       <div class="top-actions">
         <span id="offlinePill" class="pill">Online</span>
@@ -64,7 +61,20 @@
     </header>
     <p id="formError" class="form-error" role="alert" hidden></p>
 
-    <section id="view-discover" aria-label="Discover">
+    <section id="view-apps" aria-label="Apps">
+      <p id="appsNote" class="muted" role="status"></p>
+      <div class="app-grid" id="appList"></div>
+      <div class="panel">
+        <h2>Shared tools</h2>
+        <p class="muted">Choose which editors can use each connection. The optional help model lives on this computer and each editor asks before using it.</p>
+        <div class="row">
+          <button class="btn primary" id="manageTools">Manage connections</button>
+          <button class="btn secondary" id="manageHelp">Set up local AI</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-discover" aria-label="Discover" hidden>
       <div class="panel">
         <h2>Create an asset</h2>
         <div class="grid-2">

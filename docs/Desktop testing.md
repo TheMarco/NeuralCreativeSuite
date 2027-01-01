@@ -1,0 +1,34 @@
+# Neural Hub on Windows and Linux
+
+This is a test build for one user account. It keeps its Hub settings, connections, model and credentials in a separate test profile. It does not upgrade your public copy of Neural Hub. The editors still use their normal preferences, so use a test project for the walkthrough.
+
+## Install and open
+
+1. Extract the whole installer directory to your computer. Keep **Packages** next to **Install Neural Hub**. On Linux you need WebKitGTK 4.1 and a desktop session. On Windows you need WebView2.
+2. Run **Install Neural Hub** as your own user. On Linux the file must be executable. Check the package list and select **Install**. No administrator access is required.
+3. Select **Open Neural Hub** or open **Neural Hub (Test)** from your applications menu. In **Apps**, open a suite editor. Each editor must come from the matching test build.
+4. To add an editor, run the installer with its additional signed package. Quit the editors and Hub before replacing an existing build. The installer checks each file before activating the new set. Older files stay on disk.
+
+Hub starts offline. In **Connections**, choose which editors may request an operation. Use **Discover** to try a local palette. If an editor asks for an asset, check its name, review the result and send it back to that editor. The editor controls what lands in the document.
+
+**Local AI** is optional. Read the terms and download size first. You can read the manuals offline without a model. After installing it, enable local help in each editor where you want a relevant passage highlighted. No model weights are part of the kit.
+
+## Maintainers
+
+Use Python 3.11+, the pinned Rust toolchain, OpenSSL 3, CMake and Ninja. On Windows use the x64 Visual Studio development environment. On Linux install the Tauri development packages in the desktop workflow. Run these commands in a fresh, private build directory outside the repository.
+
+```sh
+python scripts/desktop_kit.py build ../desktop-test
+python scripts/desktop_kit.py check ../desktop-test
+python scripts/desktop_kit.py locate ../desktop-test
+```
+
+The first command builds the manager, broker, help runtime and native SDK. The check command runs the per-user setup on this machine. For editor testing, set `NEURAL_HUB_SDK` to the absolute path of `../desktop-test/SDK` when compiling the editor. Stage its complete runnable directory, including native dependencies and license notices. Before running the installer, add the directory to the kit with its actual version.
+
+```sh
+python scripts/desktop_kit.py add ../desktop-test --editor ovp --version 0.9.0 --payload ../ovp-payload
+```
+
+Only copy the **Installer** directory to another test machine of the same OS and architecture. Never include `desktop.pem`, the build directory, your Hub data or model weights. The kit uses its own ephemeral test key. Its signature checks bind package identity, version, target architecture, OS, test channel and file digests. This does not sign or notarize a public installer. No release or website deployment runs in the desktop test workflow.
+
+Hub data lives under `%LOCALAPPDATA%\NeuralHub-testing` or `$XDG_DATA_HOME/NeuralHub-testing` (normally `~/.local/share/NeuralHub-testing`). Before removing a test profile, disconnect services and remove optional models in Hub. Exit Hub and all test editors. Only remove the test directory and its **Neural Hub (Test)** shortcut. Keep any data you still need.

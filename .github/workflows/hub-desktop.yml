@@ -1,0 +1,46 @@
+name: Desktop kit
+on:
+  push:
+    branches: [codex/hub-desktop]
+    paths:
+      - 'apps/manager/**'
+      - 'apps/hubd/**'
+      - 'crates/**'
+      - 'bindings/**'
+      - 'scripts/desktop*.py'
+      - 'scripts/help_runtime.py'
+      - 'tools/help-runtime/**'
+      - 'Cargo.*'
+      - '.github/workflows/hub-desktop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hub-desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    name: Install and connect · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libssl-dev ninja-build xvfb dbus-x11
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - run: rustup show active-toolchain
+      - run: python scripts/audit.py
+      - run: python scripts/desktop_kit.py build "${{ runner.temp }}/Hub Test"
+      - run: python scripts/desktop_kit.py check "${{ runner.temp }}/Hub Test"

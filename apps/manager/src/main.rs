@@ -1,14 +1,12 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#[cfg(any(target_os = "linux", windows))]
+mod desktop;
+
 use hub_client::Client;
 use serde_json::Value;
 use tauri::Manager;
 use tokio::sync::Mutex;
-#[tauri::command]
-async fn hub(
-    window: tauri::WebviewWindow,
-    client: tauri::State<'_, Mutex<Option<Client>>>,
-    method: String,
-    params: Value,
-) -> Result<Value, String> {
+fn authorize(window: &tauri::WebviewWindow) -> Result<(), String> {
     let u = window.url().map_err(|_| "PEER_DENIED")?;
     if window.label() != "main"
         || !matches!(
@@ -17,6 +15,25 @@ async fn hub(
         )
     {
         return Err("PEER_DENIED".into());
+    }
+    Ok(())
+}
+#[tauri::command]
+async fn hub(
+    window: tauri::WebviewWindow,
+    client: tauri::State<'_, Mutex<Option<Client>>>,
+    method: String,
+    params: Value,
+) -> Result<Value, String> {
+    authorize(&window)?;
+    #[cfg(any(target_os = "linux", windows))]
+    match method.as_str() {
+        "apps.status" => return desktop::apps(None).await,
+        "apps.launch" => {
+            let editor = params["editor"].as_str().ok_or("PEER_DENIED")?.to_owned();
+            return desktop::apps(Some(editor)).await;
+        }
+        _ => {}
     }
     if !matches!(
         method.as_str(),
@@ -49,6 +66,16 @@ async fn hub(
     v
 }
 fn main() {
+    let context = tauri::generate_context!();
+    #[cfg(any(target_os = "linux", windows))]
+    let context = {
+        desktop::check_mode();
+        let mut ctx = context;
+        if desktop::configure(&mut ctx) {
+            return desktop::setup_window(ctx);
+        }
+        ctx
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(w) = app.get_webview_window("main") {
@@ -59,6 +86,6 @@ fn main() {
         }))
         .manage(Mutex::new(None::<Client>))
         .invoke_handler(tauri::generate_handler![hub])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Neural Hub window could not open")
 }

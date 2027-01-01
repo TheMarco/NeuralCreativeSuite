@@ -1,0 +1,428 @@
+//! Signed Windows and Linux packages. A receipt authenticates relative names and
+//! hashes, never an absolute path from the installer or the local registry.
+//! A single atomic index switch activates all packages after staged verification.
+use super::{denied, digest, private, testing_kit, Build, Registry};
+use crate::wire::parse;
+use ed25519_dalek::{Signature, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, HashSet},
+    env::consts::{ARCH, EXE_SUFFIX, OS},
+    fs, io,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+};
+use tempfile::{Builder, NamedTempFile};
+
+pub(super) const INDEX: &str = "desktop.json";
+pub const PACKAGES: [&str; 5] = ["hub", "audacity", "chroma", "ovp", "vektor"];
+const LIMIT: u64 = 8 << 20;
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+struct Receipt {
+    manifest: String,
+    signature: String,
+}
+type Index = BTreeMap<String, Receipt>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Manifest {
+    format: String,
+    os: String,
+    arch: String,
+    channel: String,
+    package: String,
+    version: String,
+    files: BTreeMap<String, String>,
+}
+
+#[derive(Serialize)]
+pub struct Package {
+    pub id: String,
+    pub version: String,
+}
+
+fn binaries(package: &str) -> io::Result<&'static [(&'static str, &'static str)]> {
+    Ok(match package {
+        "hub" => &[
+            ("manager", "neural-manager"),
+            ("broker", "neural-hubd"),
+            ("help-runtime", "neural-help-model"),
+        ],
+        "audacity" => &[("audacity", "audacity-studio-desktop")],
+        "chroma" => &[("chroma", "gimp-next-desktop")],
+        "ovp" => &[("ovp", "ovp-desktop")],
+        "vektor" => &[("vektor", "neuralvektor")],
+        _ => return Err(denied()),
+    })
+}
+
+fn disk_file(p: &Path) -> io::Result<()> {
+    if !p.symlink_metadata()?.is_file() || p.canonicalize()?.as_os_str() != p.as_os_str() {
+        return Err(denied());
+    }
+    Ok(())
+}
+
+fn read(p: &Path) -> io::Result<Vec<u8>> {
+    disk_file(p)?;
+    let mut bytes = Vec::new();
+    fs::File::open(p)?.take(LIMIT + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > LIMIT {
+        return Err(denied());
+    }
+    Ok(bytes)
+}
+
+fn safe_name(relative: &str) -> bool {
+    relative.len() <= 512
+        && relative.split('/').all(|part| {
+            !part.is_empty()
+                && part.len() <= 220
+                && !part.ends_with(['.', ' '])
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b" ._@+-()".contains(&b))
+                && !matches!(
+                    part.split('.')
+                        .next()
+                        .unwrap_or("")
+                        .to_ascii_uppercase()
+                        .as_str(),
+                    "AUX"
+                        | "NUL"
+                        | "PRN"
+                        | "CON"
+                        | "COM1"
+                        | "COM2"
+                        | "COM3"
+                        | "COM4"
+                        | "COM5"
+                        | "COM6"
+                        | "COM7"
+                        | "COM8"
+                        | "COM9"
+                        | "LPT1"
+                        | "LPT2"
+                        | "LPT3"
+                        | "LPT4"
+                        | "LPT5"
+                        | "LPT6"
+                        | "LPT7"
+                        | "LPT8"
+                        | "LPT9"
+                )
+        })
+}
+
+fn manifest(r: &Receipt, package: &str, key: &VerifyingKey) -> io::Result<Manifest> {
+    let sig = hex::decode(&r.signature).map_err(|_| denied())?;
+    let raw = r.manifest.as_bytes();
+    key.verify_strict(raw, &Signature::from_slice(&sig).map_err(|_| denied())?)
+        .map_err(|_| denied())?;
+    let m: Manifest = serde_json::from_value(parse(raw)?)?;
+    let mut paths = HashSet::new();
+    if m.format != "neural-desktop-v1"
+        || m.os != OS
+        || m.arch != ARCH
+        || m.package != package
+        || m.channel != if testing_kit() { "testing" } else { "stable" }
+        || m.version.is_empty()
+        || m.version.len() > 64
+        || !m
+            .version
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".+-".contains(&b))
+        || m.files.len() > 16_384
+        || !m.files.iter().all(|(name, hash)| {
+            safe_name(name)
+                && paths.insert(name.to_ascii_lowercase())
+                && hash.len() == 64
+                && hash.bytes().all(|b| b.is_ascii_hexdigit())
+        })
+        || !binaries(package)?
+            .iter()
+            .all(|(_, exe)| m.files.contains_key(&format!("{exe}{EXE_SUFFIX}")))
+    {
+        return Err(denied());
+    }
+    Ok(m)
+}
+
+fn location(root: &Path, package: &str, r: &Receipt) -> PathBuf {
+    let id = hex::encode(Sha256::digest(r.manifest.as_bytes()));
+    root.join("packages")
+        .join(format!("{package}-{}", &id[..24]))
+}
+
+fn from_index(root: &Path, rows: &Index, key: &VerifyingKey) -> io::Result<Registry> {
+    if !rows.contains_key("hub") || rows.len() > PACKAGES.len() {
+        return Err(denied());
+    }
+    let mut builds = Vec::new();
+    for (name, r) in rows {
+        let m = manifest(r, name, key)?;
+        let dir = location(root, name, r);
+        for (role, stem) in binaries(name)? {
+            let exe = format!("{stem}{EXE_SUFFIX}");
+            builds.push(Build {
+                role: role.to_string(),
+                path: dir.join(&exe),
+                sha256: m.files[&exe].clone(),
+                version: m.version.clone(),
+            });
+        }
+    }
+    Ok(Registry {
+        builds,
+        domain: if testing_kit() { "testing" } else { "stable" }.into(),
+    })
+}
+
+fn read_index(root: &Path) -> io::Result<Index> {
+    Ok(serde_json::from_value(parse(&read(&root.join(INDEX))?)?)?)
+}
+
+pub(super) fn installed(root: &Path, key: &VerifyingKey) -> io::Result<Registry> {
+    from_index(root, &read_index(root)?, key)
+}
+
+fn incoming(kit: &Path, key: &VerifyingKey) -> io::Result<Vec<(Manifest, Receipt)>> {
+    let mut result = Vec::new();
+    for id in PACKAGES {
+        let dir = kit.join(id);
+        if !dir.try_exists()? {
+            continue;
+        }
+        let receipt = Receipt {
+            manifest: String::from_utf8(read(&dir.join("manifest.json"))?).map_err(|_| denied())?,
+            signature: hex::encode(read(&dir.join("manifest.sig"))?),
+        };
+        result.push((manifest(&receipt, id, key)?, receipt))
+    }
+    if result.is_empty() {
+        return Err(denied());
+    }
+    Ok(result)
+}
+
+/// The native setup UI offers only packages bound to the key in this build.
+pub fn inspect(kit: &Path) -> io::Result<Vec<Package>> {
+    Ok(incoming(kit, &super::release_key()?)?
+        .into_iter()
+        .map(|(m, _)| Package {
+            id: m.package,
+            version: m.version,
+        })
+        .collect())
+}
+
+fn verify_files(dir: &Path, m: &Manifest) -> io::Result<()> {
+    for (name, expected) in &m.files {
+        let file = dir.join(name);
+        disk_file(&file)?;
+        if digest(&file)? != *expected {
+            return Err(denied());
+        }
+    }
+    Ok(())
+}
+
+fn stage(root: &Path, src: &Path, m: &Manifest, receipt: &Receipt) -> io::Result<()> {
+    let to = location(root, &m.package, receipt);
+    if to.try_exists()? {
+        return verify_files(&to, m);
+    }
+    let tmp = Builder::new()
+        .prefix("setup-")
+        .tempdir_in(root.join("packages"))?;
+    for (relative, sha) in &m.files {
+        let from = src.join(relative);
+        disk_file(&from)?;
+        let dest = tmp.path().join(relative);
+        fs::create_dir_all(dest.parent().ok_or_else(denied)?)?;
+        let mut reader = fs::File::open(from)?;
+        let mut writer = fs::File::create_new(&dest)?;
+        io::copy(&mut reader, &mut writer)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let exe = binaries(&m.package)?.iter().any(|(_, s)| *s == relative)
+                || reader.metadata()?.permissions().mode() & 0o111 != 0;
+            writer.set_permissions(fs::Permissions::from_mode(if exe { 0o700 } else { 0o600 }))?;
+        }
+        writer.sync_all()?;
+        drop(writer);
+        if digest(&dest)? != *sha {
+            return Err(denied());
+        }
+    }
+    fs::rename(tmp.path(), to)?;
+    Ok(())
+}
+
+fn activate(root: &Path, kit: &Path, key: &VerifyingKey) -> io::Result<Registry> {
+    let packages = incoming(kit, key)?;
+    private(&root.join("packages"))?;
+    let guard = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(root.join("install.lock"))?;
+    guard.try_lock().map_err(io::Error::from)?;
+    let mut index = if root.join(INDEX).try_exists()? {
+        read_index(root)?
+    } else {
+        Index::new()
+    };
+    for (m, r) in &packages {
+        index.insert(m.package.clone(), r.clone());
+    }
+    let reg = from_index(root, &index, key)?;
+    let data = serde_json::to_vec(&index)?;
+    if data.len() as u64 > LIMIT {
+        return Err(denied());
+    }
+    for (m, r) in &packages {
+        stage(root, &kit.join(&m.package).join("payload"), m, r)?;
+    }
+    let mut next = NamedTempFile::new_in(root)?;
+    next.write_all(&data)?;
+    next.as_file().sync_all()?;
+    next.persist(root.join(INDEX)).map_err(|e| e.error)?;
+    Ok(reg)
+}
+
+pub fn install(kit: &Path) -> io::Result<Registry> {
+    if cfg!(debug_assertions) {
+        return Err(denied());
+    }
+    activate(&super::root()?, kit, &super::release_key()?)
+}
+
+/// No executable name, arguments, or filesystem path come from the webview.
+pub fn launch_editor(editor: &str) -> io::Result<()> {
+    if !matches!(editor, "audacity" | "chroma" | "ovp" | "vektor") {
+        return Err(denied());
+    }
+    let root = super::root()?;
+    let reg = Registry::load(&root)?;
+    let path = &reg
+        .builds
+        .iter()
+        .find(|b| b.role == editor)
+        .ok_or(io::ErrorKind::NotFound)?
+        .path;
+    reg.identify(path)?;
+    if !cfg!(debug_assertions) && root.join(INDEX).try_exists()? {
+        let index = read_index(&root)?;
+        let r = index.get(editor).ok_or_else(denied)?;
+        let m = manifest(r, editor, &super::release_key()?)?;
+        if path.parent() != Some(location(&root, editor, r).as_path()) {
+            return Err(denied());
+        }
+        verify_files(path.parent().ok_or_else(denied)?, &m)?;
+    }
+    super::spawn(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+    use serde_json::json;
+    fn sign(kit: &Path, key: &SigningKey, name: &str, version: &str) {
+        let dir = kit.join(name);
+        let payload = dir.join("payload");
+        fs::create_dir_all(&payload).unwrap();
+        let mut files = BTreeMap::new();
+        for (_, bin) in binaries(name).unwrap() {
+            let filename = format!("{bin}{EXE_SUFFIX}");
+            let dest = payload.join(&filename);
+            fs::write(&dest, format!("{version}-{bin}")).unwrap();
+            files.insert(filename, digest(&dest).unwrap());
+        }
+        let manifest = serde_json::to_vec(&json!({
+            "os":OS,"arch":ARCH,"format":"neural-desktop-v1",
+            "channel": if testing_kit() {"testing"} else {"stable"},
+            "package":name,"version":version,"files":files
+        }))
+        .unwrap();
+        fs::write(dir.join("manifest.json"), &manifest).unwrap();
+        fs::write(dir.join("manifest.sig"), key.sign(&manifest).to_bytes()).unwrap();
+    }
+
+    #[test]
+    fn independent_updates_keep_other_signed_roles_and_reject_modified_packages() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().canonicalize().unwrap();
+        let key = SigningKey::from_bytes(&[22; 32]);
+        let public = key.verifying_key();
+        let hub = root.join("kit one");
+        let edit = root.join("kit two");
+        sign(&edit, &key, "ovp", "1.0");
+        assert!(activate(&root, &edit, &public).is_err());
+        sign(&hub, &key, "hub", "0.2.0");
+        assert!(activate(
+            &root,
+            &hub,
+            &SigningKey::from_bytes(&[23; 32]).verifying_key()
+        )
+        .is_err());
+        let first = activate(&root, &hub, &public).unwrap();
+        assert_eq!(first.builds.len(), 3);
+        let second = activate(&root, &edit, &public).unwrap();
+        assert_eq!(second.builds.len(), 4);
+        let old = &second.builds[3];
+        assert_eq!(second.identify(&old.path).unwrap().role, "ovp");
+        sign(&edit, &key, "ovp", "1.1");
+        fs::write(
+            edit.join("ovp/payload")
+                .join(format!("ovp-desktop{EXE_SUFFIX}")),
+            b"changed",
+        )
+        .unwrap();
+        assert!(activate(&root, &edit, &public).is_err());
+        assert_eq!(installed(&root, &public).unwrap().builds, second.builds);
+        sign(&edit, &key, "ovp", "1.1");
+        let next = activate(&root, &edit, &public).unwrap();
+        assert_eq!(&next.builds[..3], &first.builds);
+        assert!(next.identify(&old.path).is_err());
+        assert_eq!(installed(&root, &public).unwrap().builds, next.builds);
+        fs::write(&next.builds[3].path, b"modified installed binary").unwrap();
+        assert!(next.identify(&next.builds[3].path).is_err());
+        assert!(activate(&root, &edit, &public).is_err());
+    }
+    #[test]
+    fn reject_aliases_and_relabelled_receipts() {
+        for s in [
+            "",
+            "../other",
+            "bin/../file",
+            "c:/tmp",
+            "a\\b",
+            "a/b:",
+            "Con.txt",
+            "com1",
+            "file. ",
+            "a//b",
+            "/root",
+        ] {
+            assert!(!safe_name(s), "{s}");
+        }
+        assert!(safe_name("assets/Third Party/License (v2).md"));
+        let tmp = tempfile::tempdir().unwrap();
+        let kit = tmp.path().canonicalize().unwrap();
+        let k = SigningKey::from_bytes(&[8; 32]);
+        sign(&kit, &k, "hub", "1.2");
+        let (_, mut r) = incoming(&kit, &k.verifying_key()).unwrap().pop().unwrap();
+        assert!(manifest(&r, "vektor", &k.verifying_key()).is_err());
+        r.manifest = r.manifest.replace(ARCH, "other-arch");
+        r.signature = hex::encode(k.sign(r.manifest.as_bytes()).to_bytes());
+        assert!(manifest(&r, "hub", &k.verifying_key()).is_err());
+    }
+}

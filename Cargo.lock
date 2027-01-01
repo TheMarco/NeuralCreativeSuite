@@ -2407,6 +2407,7 @@ dependencies = [
 name = "neural-manager"
 version = "0.2.0"
 dependencies = [
+ "dirs",
  "hex",
  "hub-client",
  "serde",
@@ -2415,6 +2416,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-single-instance",
+ "tempfile",
  "tokio",
  "uuid",
 ]

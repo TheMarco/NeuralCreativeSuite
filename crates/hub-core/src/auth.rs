@@ -24,7 +24,12 @@ impl SystemVault {
             return Err(Error("PEER_DENIED"));
         }
         Ok(Self {
-            namespace: "studio.neural.hub.stable.user".into(),
+            namespace: if hub_client::platform::testing_kit() {
+                "studio.neural.hub.testing.user"
+            } else {
+                "studio.neural.hub.stable.user"
+            }
+            .into(),
         })
     }
     fn entry(&self, slot: &str) -> Result<keyring::Entry> {

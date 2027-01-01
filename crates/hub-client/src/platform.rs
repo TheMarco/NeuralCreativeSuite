@@ -51,11 +51,18 @@ pub fn private(path: &Path) -> io::Result<()> {
     }
     Ok(())
 }
+/// A separately compiled test kit must never read public installations or secrets.
+pub fn testing_kit() -> bool {
+    cfg!(any(windows, target_os = "linux")) && option_env!("HUB_DESKTOP_TESTING") == Some("1")
+}
+
 pub fn root() -> io::Result<PathBuf> {
     let mut p = dirs::data_local_dir()
         .ok_or_else(denied)?
         .join(if cfg!(debug_assertions) {
             "NeuralHub-development"
+        } else if testing_kit() {
+            "NeuralHub-testing"
         } else {
             "NeuralHub"
         });
@@ -91,17 +98,27 @@ pub fn endpoint(root: &Path) -> io::Result<PathBuf> {
         .into())
     }
 }
+#[cfg(any(target_os = "linux", windows, test))]
+pub mod desktop;
 #[cfg(any(target_os = "macos", test))]
 mod mac_release;
+
+pub fn release_key() -> io::Result<ed25519_dalek::VerifyingKey> {
+    let key =
+        hex::decode(option_env!("HUB_RELEASE_KEY").ok_or_else(denied)?).map_err(|_| denied())?;
+    ed25519_dalek::VerifyingKey::from_bytes(&key.try_into().map_err(|_| denied())?)
+        .map_err(|_| denied())
+}
+
 impl Registry {
     pub fn load(root: &Path) -> io::Result<Self> {
+        #[cfg(any(target_os = "linux", windows))]
+        if !cfg!(debug_assertions) && root.join(desktop::INDEX).try_exists()? {
+            return desktop::installed(root, &release_key()?);
+        }
         let bytes = fs::read(root.join("enrollment.json"))?;
         if !cfg!(debug_assertions) {
-            let key = hex::decode(option_env!("HUB_RELEASE_KEY").ok_or_else(denied)?)
-                .map_err(|_| denied())?;
-            let verifying =
-                ed25519_dalek::VerifyingKey::from_bytes(&key.try_into().map_err(|_| denied())?)
-                    .map_err(|_| denied())?;
+            let verifying = release_key()?;
             let signature = match fs::read(root.join("enrollment.sig")) {
                 Ok(bytes) => bytes,
                 #[cfg(target_os = "macos")]
@@ -151,23 +168,27 @@ impl Registry {
             .find(|b| b.role == role)
             .ok_or_else(denied)?;
         self.identify(&build.path)?;
-        use std::process::{Command, Stdio};
-        let mut cmd = Command::new(&build.path);
-        cmd.current_dir(build.path.parent().ok_or_else(invalid)?)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            cmd.process_group(0);
-        }
-        let mut child = cmd.spawn()?;
-        std::thread::spawn(move || {
-            let _ = child.wait();
-        });
-        Ok(())
+        spawn(&build.path)
     }
+}
+
+fn spawn(path: &Path) -> io::Result<()> {
+    use std::process::{Command, Stdio};
+    let mut cmd = Command::new(path);
+    cmd.current_dir(path.parent().ok_or_else(invalid)?)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
+    let mut child = cmd.spawn()?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
 #[cfg(unix)]
 pub type Stream = tokio::net::UnixStream;

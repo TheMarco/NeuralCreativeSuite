@@ -1,0 +1,186 @@
+"""Produce an isolated Windows/Linux Hub integration kit, never a public release.
+
+Keep the build directory private. Only Installer/ and SDK/ are distributable
+between test machines of the same OS and CPU. The test signing key never leaves
+the build machine. There is no production-key or publication mode here.
+"""
+import argparse
+from hashlib import file_digest, sha256
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+import tomllib
+
+sys.dont_write_bytecode = True
+import help_runtime
+
+ROOT = Path(__file__).resolve().parents[1]
+WIN = os.name == "nt"
+SUFFIX = ".exe" if WIN else ""
+LIB = "hub_client.lib" if WIN else "libhub_client.a"
+BINS = {"audacity": "audacity-studio-desktop", "chroma": "gimp-next-desktop",
+        "ovp": "ovp-desktop", "vektor": "neuralvektor"}
+SETUP = "Install Neural Hub" + SUFFIX
+ARCH = {"amd64": "x86_64", "arm64": "aarch64"}.get(platform.machine().lower(), platform.machine().lower())
+
+
+def invoke(args, **kw):
+    sp.run(args, cwd=ROOT, check=True, **kw)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
+
+
+def public(key):
+    data = sp.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
+    if len(data) != 44 or data[:12].hex() != "302a300506032b6570032100":
+        raise ValueError("An Ed25519 test key is required.")
+    return data[12:].hex()
+
+
+def sign(output, role, version, key):
+    payload = output / "payload"
+    files = {}
+    for p in sorted(payload.rglob("*")):
+        relative = p.relative_to(payload).as_posix()
+        if p.is_symlink() or p.suffix.lower() in {".pem", ".pfx", ".gguf", ".key"}:
+            raise ValueError(f"Refusing to package {relative}")
+        if p.is_file():
+            files[relative] = digest(p)
+    data = dict(format="neural-desktop-v1", package=role, os="windows" if WIN else "linux", arch=ARCH,
+                channel="testing", version=version, files=files)
+    manifest = output / "manifest.json"
+    manifest.write_bytes(json.dumps(data, sort_keys=True, separators=(",", ":")).encode())
+    invoke(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", manifest,
+            "-out", output / "manifest.sig"])
+
+
+def build(work, sdk_only=False):
+    work.mkdir(exist_ok=True, parents=True)
+    key = work / "desktop.pem"
+    if not key.exists():
+        invoke(["openssl", "genpkey", "-algorithm", "Ed25519", "-out", key])
+        key.chmod(0o600)
+    env = dict(os.environ, HUB_DESKTOP_TESTING="1", HUB_RELEASE_KEY=public(key))
+    packages = ["-p", "hub-client"]
+    if not sdk_only:
+        packages += ["-p", "neural-manager", "-p", "neural-hubd"]
+    invoke(["cargo", "build", "--release", "--locked", *packages], env=env)
+    built = Path(env.get("CARGO_TARGET_DIR", ROOT / "target")) / "release"
+    sdk = work / "SDK"
+    sdk.mkdir(exist_ok=True)
+    for src in (ROOT / "bindings/bridge.rs", *ROOT.glob("bindings/include/*"),
+                ROOT / "docs/NeuralHubHelp.html", built / LIB):
+        shutil.copy2(src, sdk)
+    (sdk / "test-public-key.txt").write_text(public(key) + "\n")
+    print(f"NEURAL_HUB_SDK={sdk}", flush=True)
+    if sdk_only:
+        return
+    dest = work / "Installer"
+    if dest.exists():
+        raise ValueError("Use a new build directory or move its Installer folder first.")
+    version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        kit = Path(tmp) / "Installer"
+        package = kit / "Packages/hub"
+        payload = package / "payload"
+        payload.mkdir(parents=True)
+        for name in ("neural-manager", "neural-hubd"):
+            shutil.copy2(built / (name + SUFFIX), payload)
+        shutil.copy2(payload / ("neural-manager" + SUFFIX), kit / SETUP)
+        shutil.copy2(ROOT / "apps/manager/icons/hub.png", payload / "NeuralHub.png")
+        shutil.copy2(ROOT / "catalog/LICENSE-lucide", payload / "LICENSE-lucide")
+        help_runtime.install(payload, payload)
+        sign(package, "hub", version, key)
+        shutil.copy2(ROOT / "docs/Desktop testing.md", kit / "Read me.md")
+        kit.replace(dest)
+    print(f"Installer is ready in {dest}", flush=True)
+
+
+def add_editor(work, role, version, src):
+    if not (src / (BINS[role] + SUFFIX)).is_file():
+        raise ValueError(f"Missing {role} executable in the package root")
+    if src == work or src in work.parents or work in src.parents and not src.is_relative_to(work / "staged"):
+        raise ValueError("Use a dedicated editor payload outside the kit, or in staged/<editor>.")
+    package = work / "Installer/Packages" / role
+    if not package.parent.is_dir():
+        raise ValueError("Build the Hub kit first.")
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        out = Path(tmp) / "editor"
+        shutil.copytree(src, out / "payload", symlinks=True)
+        sign(out, role, version, work / "desktop.pem")
+        out.rename(package)
+
+
+def installed_root():
+    if WIN:
+        root = Path(os.environ["LOCALAPPDATA"])
+    else:
+        root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    return root / "NeuralHub-testing"
+
+
+def binary(root, role="hub"):
+    data = json.loads((root / "desktop.json").read_bytes())[role]
+    manifest = data["manifest"].encode()
+    name = "neural-manager" if role == "hub" else BINS[role]
+    folder = root / "packages" / (role + "-" + sha256(manifest).hexdigest()[:24])
+    exe = folder / (name + SUFFIX)
+    if digest(exe) != json.loads(manifest)["files"][exe.name]:
+        raise ValueError(f"Hash mismatch for {role}")
+    return exe
+
+
+def check(work):
+    installer = work / "Installer" / SETUP
+    root = installed_root()
+    engine = installer.parent / "Packages/hub/payload" / ("neural-hubd" + SUFFIX)
+    help_runtime.verify(engine.parent, engine.parent)
+    for _ in range(2):
+        invoke([installer, "--test-install"], timeout=120)
+    before = (root / "desktop.json").read_bytes()
+    # Invalid signature must fail even when this kit was already installed.
+    signature = installer.parent / "Packages/hub/manifest.sig"
+    initial = signature.read_bytes()
+    try:
+        signature.write_bytes(bytes(64))
+        failed = sp.run([installer, "--test-install"], timeout=30)
+        if failed.returncode != 1 or (root / "desktop.json").read_bytes() != before:
+            raise ValueError("An invalid receipt changed the installation")
+    finally:
+        signature.write_bytes(initial)
+    app = binary(root)
+    print("Verified setup, reinstall and bad-signature rejection.", flush=True)
+    invoke([app, "--test-connection"], timeout=45)
+    print("The installed manager authenticated the broker and read Local AI status.", flush=True)
+    print(f"Manager: {app}")
+
+
+if __name__ == "__main__":
+    if sys.platform not in ("win32", "linux"):
+        sys.exit("Run on Windows or Linux.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("operation", choices=("build", "sdk", "add", "check", "locate"))
+    parser.add_argument("work", type=Path)
+    parser.add_argument("--editor", choices=BINS)
+    parser.add_argument("--payload", type=Path)
+    parser.add_argument("--version")
+    args = parser.parse_args()
+    directory = args.work.resolve()
+    if args.operation in ("build", "sdk"):
+        build(directory, args.operation == "sdk")
+    elif args.operation == "add":
+        if not (args.payload and args.version and args.editor):
+            parser.error("add requires --editor, --payload and --version")
+        add_editor(directory, args.editor, args.version, args.payload.resolve())
+    elif args.operation == "locate":
+        print(binary(installed_root(), args.editor or "hub"))
+    else:
+        check(directory)

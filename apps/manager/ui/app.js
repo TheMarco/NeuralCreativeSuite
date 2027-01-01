@@ -2,6 +2,7 @@
 
 const APPS = ["chroma", "vektor", "audacity", "ovp"];
 const ROUTES = {
+  apps: {title:"Apps", sub:"Open an editor or set up a shared tool."},
   discover: { title: "Discover", sub: "Browse the capability catalog and preview results." },
   connections: { title: "Connections", sub: "Review granted editors and toggle per-app access." },
   activity: { title: "Activity", sub: "Track jobs and cancel queued work." },
@@ -22,7 +23,7 @@ const APPLABEL = {chroma:"NeuralChroma", vektor:"NeuralVektor", audacity:"Audaci
 const SAMPLE_QUERIES = ["star", "heart", "camera", "sun", "search", "music", "home"];
 
 const ui = {
-  route: "discover",
+  route: "apps",
   search: "",
   category: "all",
   app: "all",
@@ -178,11 +179,60 @@ function renderAll() {
   const t = document.getElementById("offlineToggle");
   t.textContent = snap.offline ? "Turn offline off" : "Turn offline on";
   t.setAttribute("aria-pressed", snap.offline ? "true" : "false");
+  if (ui.route === "apps") renderApps();
   renderComposer();
   renderCatalog();
   renderConnections();
   renderActivity();
   if (ui.route === "local" && shellAvailable()) localModel.refresh();
+}
+
+const appDescriptions = {chroma:"Photos and images",vektor:"Vector illustration",audacity:"Audio and music",ovp:"Video editing"};
+let previousApps, checkingApps = false;
+async function renderApps() {
+  if (checkingApps || !shellAvailable()) return;
+  checkingApps = true;
+  const note = document.getElementById("appsNote");
+  try {
+    const {apps,testing} = await invoke("apps.status");
+    const snapshot = JSON.stringify([apps,testing]);
+    if (snapshot === previousApps) return;
+    const description = testing ? "Test build. Hub connections and settings are separate." : "";
+    note.textContent = description;
+    const cards = APPS.map(id => {
+      const build = apps.find(x => x.id === id);
+      const box = el("article","app-card"), text = el("div"), icon = el("img"), foot = el("footer");
+      icon.src = "icons/" + id + ".png";
+      icon.alt = "";
+      text.append(el("h2",null,APPLABEL[id]), el("p","muted",appDescriptions[id]));
+      if (build && build.present) {
+        const open = el("button","btn primary","Open");
+        open.setAttribute("aria-label","Open " + APPLABEL[id]);
+        open.addEventListener("click",async () => {
+          open.disabled = true;
+          note.textContent = "Opening " + APPLABEL[id] + "…";
+          try {
+            await invoke("apps.launch",{editor:id});
+            note.textContent = description;
+            announce("Launched " + APPLABEL[id]);
+          } catch {
+            note.textContent = APPLABEL[id]+" could not be verified or opened. Run its suite installer again.";
+          } finally { open.disabled = false; }
+        });
+        foot.append(el("small",null,"Version " + build.version),open);
+      } else {
+        foot.append(el("small",null,build ? "Missing files. Run the installer again." : "Install the suite edition to open here."));
+      }
+      box.append(icon,text,foot);
+      return box;
+    });
+    document.getElementById("appList").replaceChildren(...cards);
+    previousApps = snapshot;
+  } catch {
+    previousApps = null;
+    document.getElementById("appList").replaceChildren();
+    note.textContent = "Couldn’t read the installed apps. Run the suite installer to repair Neural Hub.";
+  } finally { checkingApps = false; }
 }
 
 function editorRequests() {
@@ -504,6 +554,8 @@ function renderSettingsOut() {
 }
 
 function bind() {
+  document.getElementById("manageTools").onclick = () => setRoute("connections");
+  document.getElementById("manageHelp").onclick = () => setRoute("local");
   document.querySelectorAll(".nav-btn").forEach((b) => {
     b.addEventListener("click", () => setRoute(b.dataset.route));
   });
