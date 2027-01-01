@@ -32,7 +32,10 @@ struct HubFailure: LocalizedError {
     case "INVALID_LABEL": return "Enter a short name for this connection, up to 60 characters."
     case "SCOPE_REQUIRED":
       return
-        "The provider’s permissions didn’t match this request. Check the account, workspace and allowed scopes."
+        "The service refused access. Check that this account can use the service in the selected workspace."
+    case "OAUTH_SCOPE_MISMATCH":
+      return
+        "The service returned different permissions than Hub requested. Hub didn’t save the connection. Try signing in again or choose another sign-in method."
     case "OAUTH_METADATA":
       return
         "Hub couldn’t verify this provider’s sign-in settings. Check the provider’s setup page or select another method."
@@ -45,7 +48,7 @@ struct HubFailure: LocalizedError {
       return "Hub couldn’t listen for the sign-in reply. Check local network permissions."
     case "CLIENT_ID_REQUIRED":
       return
-        "The provider requires a public OAuth client. Verify your client ID or client metadata URL."
+        "Hub couldn’t start browser sign-in with this service. Try again later or choose another available sign-in method."
     case "UNSAFE_ADDRESS":
       return
         "Enter a public HTTPS URL or a loopback address on this Mac. Remove any username, password, query or fragment."

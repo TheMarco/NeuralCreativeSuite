@@ -1,7 +1,7 @@
 //! Interactive OAuth for a reviewed MCP origin. No client secrets in the app,
 //! no embedded browser, no redirect following and no token in a progress reply.
 use super::*;
-use crate::auth::{Attempt, Exchange, Registration};
+use crate::auth::{hosted_path, Attempt, Exchange, Registration, HOSTED_CLIENT_ID};
 use net::{address, bounded, client, network_error, status, Credential};
 use std::collections::BTreeSet;
 use tokio::{
@@ -51,7 +51,7 @@ fn listed(value: &Value, needle: &str) -> bool {
 fn url(v: &Value) -> Result<Url> {
     address(v.as_str().ok_or(META)?, false).map_err(|_| META)
 }
-fn resource_and_issuer(p: &Profile, endpoint: &Url, doc: &Value) -> Result<(Url, Url)> {
+fn resource_and_issuer(p: &Profile, endpoint: &Url, doc: &Value) -> Result<(String, Url)> {
     let resource = url(&doc["resource"])?;
     let expected = address(p.issuer.ok_or(META)?, false)?;
     if resource != *endpoint
@@ -65,11 +65,11 @@ fn resource_and_issuer(p: &Profile, endpoint: &Url, doc: &Value) -> Result<(Url,
     {
         return Err(META);
     }
-    Ok((resource, expected))
+    Ok((doc["resource"].as_str().ok_or(META)?.to_owned(), expected))
 }
 
 struct Metadata {
-    resource: Url,
+    resource: String,
     issuer: Url,
     authorize: Url,
     token: Url,
@@ -78,7 +78,7 @@ struct Metadata {
     require_issuer: bool,
     scopes: BTreeSet<String>,
 }
-fn validate(p: &Profile, resource: Url, issuer: Url, doc: &Value) -> Result<Metadata> {
+fn validate(p: &Profile, resource: String, issuer: Url, doc: &Value) -> Result<Metadata> {
     let authorize = url(&doc["authorization_endpoint"])?;
     let token = url(&doc["token_endpoint"])?;
     let eleven = p.id == "audio.elevenlabs"
@@ -184,21 +184,22 @@ async fn automatic(policy: &Policy, endpoint: &Url, redirect: &Url) -> Result<St
 
 async fn registration(
     meta: &Metadata,
-    redirect: &Url,
+    redirect: &mut Url,
     policy: &Policy,
     progress: &mut Progress,
     manual: bool,
 ) -> Result<String> {
     if !manual {
-        if let Some(ep) = &meta.registration {
-            match automatic(policy, ep, redirect).await {
-                Err(CLIENT) => {}
-                other => return other,
+        // Never send a user who chose browser sign-in to a developer form.
+        if meta.cimd {
+            if let Some(path) = hosted_path(&meta.issuer) {
+                redirect.set_path(path);
+                return Ok(HOSTED_CLIENT_ID.to_owned());
             }
         }
+        return automatic(policy, meta.registration.as_ref().ok_or(CLIENT)?, redirect).await;
     }
-    // An issuer can require a pre-registration or an operator-hosted client
-    // metadata document. Offer the real callback URL, never impersonate a client.
+    // Advanced users can explicitly choose a pre-registered public client.
     progress.stage(Phase::Register {
         document: registration_document(redirect),
         cimd: meta.cimd,
@@ -258,7 +259,10 @@ async fn callback(listener: TcpListener, attempt: Attempt, redirect: &Url) -> Re
         let Ok((host, target)) = parse_request(&data) else {
             continue;
         };
-        if host != redirect.authority() || target.split('?').next() != Some(redirect.path()) {
+        if host != redirect.authority()
+            || target.split('?').next() != Some(redirect.path())
+            || !attempt.matches_state(target)
+        {
             continue;
         }
         let result = attempt.accept(host, target);
@@ -274,7 +278,44 @@ async fn callback(listener: TcpListener, attempt: Attempt, redirect: &Url) -> Re
     Err(DENIED)
 }
 
-async fn token(exchange: Exchange, policy: &Policy) -> Result<(Credential, i64)> {
+fn validate_scopes(profile: &Profile, exchange: &Exchange, response: &Value) -> Result<()> {
+    let mismatch = Error("OAUTH_SCOPE_MISMATCH");
+    // RFC 6749 allows omission when the grant matches the request.
+    let Some(grant) = response.get("scope") else {
+        return Ok(());
+    };
+    let grant = grant.as_str().ok_or(mismatch)?;
+    if exchange.check_scopes(grant).is_ok() {
+        return Ok(());
+    }
+    // Scenario registers native public clients with these identity defaults
+    // even when no scope was specified. Do not accept arbitrary extra grants.
+    if profile.id == "chroma.scenario"
+        && exchange.scopes.is_empty()
+        && grant
+            .split_ascii_whitespace()
+            .all(|s| matches!(s, "email" | "profile" | "offline_access"))
+    {
+        return Ok(());
+    }
+    // Some issuers attach a refresh grant to browser logins. Hub discards
+    // refresh tokens and still requires every requested access permission.
+    if matches!(profile.id, "audio.suno" | "chroma.higgsfield") {
+        let access = grant
+            .split_ascii_whitespace()
+            .filter(|s| *s != "offline_access")
+            .collect::<Vec<_>>()
+            .join(" ");
+        return exchange.check_scopes(&access).map_err(|_| mismatch);
+    }
+    Err(mismatch)
+}
+
+async fn token(
+    profile: &Profile,
+    exchange: Exchange,
+    policy: &Policy,
+) -> Result<(Credential, i64)> {
     policy.check()?;
     let req = client(&exchange.token, false)
         .await?
@@ -287,7 +328,14 @@ async fn token(exchange: Exchange, policy: &Policy) -> Result<(Credential, i64)>
     if res.status().is_client_error() {
         return Err(LOGIN);
     }
-    let mut object = json_response(res).await?;
+    parse_token(profile, &exchange, json_response(res).await?)
+}
+
+fn parse_token(
+    profile: &Profile,
+    exchange: &Exchange,
+    mut object: Value,
+) -> Result<(Credential, i64)> {
     if let Value::String(mut secret) = object["refresh_token"].take() {
         use zeroize::Zeroize;
         secret.zeroize()
@@ -302,9 +350,7 @@ async fn token(exchange: Exchange, policy: &Policy) -> Result<(Credential, i64)>
     {
         return Err(LOGIN);
     }
-    if let Some(scope) = object["scope"].as_str() {
-        exchange.check_scopes(scope)?
-    }
+    validate_scopes(profile, exchange, &object)?;
     let seconds = object["expires_in"]
         .as_i64()
         .unwrap_or(3600)
@@ -329,19 +375,19 @@ pub(super) async fn sign_in(
     let listener = TcpListener::bind(("127.0.0.1", 0))
         .await
         .map_err(|_| Error("CALLBACK_UNAVAILABLE"))?;
-    let redirect = Attempt::callback(listener.local_addr()?.port())?;
-    let client_id = registration(&meta, &redirect, policy, progress, manual).await?;
+    let mut redirect = Attempt::callback(listener.local_addr()?.port())?;
+    let client_id = registration(&meta, &mut redirect, policy, progress, manual).await?;
     policy.check()?;
     let reg = Registration {
         issuer: meta.issuer,
-        resource: meta.resource,
+        resource: address(&meta.resource, false)?,
         authorize: meta.authorize,
         token: meta.token,
         client_id,
         scopes: meta.scopes,
         require_issuer: meta.require_issuer,
     };
-    let (attempt, auth_url) = Attempt::with_callback(reg, redirect.clone())?;
+    let (attempt, auth_url) = Attempt::with_resource(reg, redirect.clone(), meta.resource)?;
     progress.stage(Phase::Browser(Some(auth_url)));
     let exchange = timeout(
         Duration::from_secs(180),
@@ -350,8 +396,11 @@ pub(super) async fn sign_in(
     .await
     .map_err(|_| EXPIRED)??;
     progress.stage(Phase::Checking);
-    token(exchange, policy).await
+    token(profile, exchange, policy).await
 }
+#[cfg(test)]
+mod sign_in_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -404,6 +453,19 @@ mod tests {
             .1
             .into_owned();
         let browser = async {
+            let mut socket = TcpStream::connect(redirect.authority()).await.unwrap();
+            socket
+                .write_all(
+                    format!(
+                        "GET {}?code=unrelated&state=other HTTP/1.1\r\nHost: {}\r\n\r\n",
+                        redirect.path(),
+                        redirect.authority()
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+            drop(socket);
             let mut socket = TcpStream::connect(redirect.authority()).await.unwrap();
             socket.write_all(format!("GET {}?code=fixture-code&state={state}&iss=https%3A%2F%2Fprovider.example HTTP/1.1\r\nHost: {}\r\n\r\n",redirect.path(),redirect.authority()).as_bytes()).await.unwrap();
             let mut bytes = String::new();

@@ -27,7 +27,8 @@ Configure a Model Context Protocol (MCP) server in one place and choose which co
 
 1. Open **Neural Hub → Connections** or choose **Manage Hub Connections…** from an editor’s app menu.
 2. Choose **Connect…** next to one of the 14 providers. For a custom server, choose **Add MCP Server** and enter its URL or select a local program.
-3. Select an editor in the sidebar to check its access. In the editor, choose **Create in Neural Hub…** to start a compatible task.
+3. For **Browser sign-in**, choose **Sign In with Browser** and approve access on the provider’s own site. Hub build 12 handles registration automatically. The advanced client ID option is for developers who registered their own app.
+4. Select an editor in the sidebar to check its access. In the editor, choose **Create in Neural Hub…** to start a compatible task.
 
 [Hub manual](https://themarco.github.io/NeuralCreativeSuite/guides/hub/) · [Install on Mac](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Release notes](CHANGELOG.md) · [Build and verification notes](docs/HANDOFF.md)
 

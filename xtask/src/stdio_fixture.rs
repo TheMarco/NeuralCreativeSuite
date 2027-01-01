@@ -46,16 +46,21 @@ pub async fn run(c: &mut Client) -> Value {
         .await
         .unwrap();
     let mut results = vec![];
-    for mode in ["fixture-stdio", "fixture-slow"] {
+    for (provider, mode) in [
+        ("custom.stdio", "fixture-stdio"),
+        ("custom.stdio", "fixture-slow"),
+        ("audio.tts-local", "fixture-stdio"),
+    ] {
         let fingerprint = c
             .request("servers.inspect", json!({"path":exe,"args":[mode]}))
             .await
             .unwrap();
-        let mut config = json!({"provider":"custom.stdio","mode":"stdio","local":true,"path":fingerprint["path"],"args":[mode],"digest":fingerprint["digest"]});
+        let mut config = json!({"provider":provider,"mode":"stdio","local":true,"path":fingerprint["path"],"args":[mode],"digest":fingerprint["digest"]});
         let attempt = c.request("servers.start", config.clone()).await.unwrap();
         let answer = complete(c, attempt).await.unwrap();
         let account = json!({"account":answer["account"]["id"]});
         let listing = c.request("servers.tools", account.clone()).await.unwrap();
+        assert_eq!(listing["account"]["provider"], provider);
         assert_eq!(listing["tools"], json!(["demo.lookup"]));
         assert!(!listing.to_string().contains("hidden-canary"));
         assert!(c.request("servers.recheck", account.clone()).await.is_err());

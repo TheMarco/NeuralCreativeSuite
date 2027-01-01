@@ -207,7 +207,7 @@ private struct ProviderForm: View {
         }
       } else {
         LabeledContent("Server") {
-          Text(flow.summaryAddress).font(.callout.monospaced()).lineLimit(2).textSelection(.enabled)
+          Text(profile.address).font(.callout.monospaced()).lineLimit(2).textSelection(.enabled)
         }
       }
       if profile.modes.count > 1 && !flow.local {
@@ -238,25 +238,16 @@ private struct ProviderForm: View {
               .callout
             ).foregroundStyle(StudioTheme.secondary)
           }
-          if profile.keyAddress != nil && flow.mode == "key" {
-            Text(
-              "The older key address returned 404 in the last public check. Use Browser sign-in for the current server."
-            ).foregroundStyle(StudioTheme.pending)
-          }
         }
       } else if flow.mode == "oauth" {
         VStack(alignment: .leading, spacing: 7) {
           Label("Continue in your browser", systemImage: "safari").font(.headline)
-          if profile.id == "audio.elevenlabs" || profile.id == "chroma.huggingface" {
-            Text(
-              "Browser sign-in requires a registered client ID or hosted client document. Hub will show the callback address before you continue."
-            )
-          } else {
-            Text(
-              "Hub will request a public client registration if needed, then open the provider’s sign-in page. Review the requested permissions there."
-            )
-            Toggle("Use my own registered client ID", isOn: $flow.manual).toggleStyle(.checkbox)
-          }
+          Text(
+            "Choose Sign In with Browser, sign in to \(profile.name) and review the permissions. Return here to see the tools available to your account."
+          )
+          Toggle("Advanced · Use my own registered client ID", isOn: $flow.manual)
+            .toggleStyle(.checkbox)
+            .help("For developers with a registered app. Leave this off for a normal sign-in.")
         }.font(.callout).foregroundStyle(StudioTheme.secondary).fixedSize(
           horizontal: false, vertical: true)
       } else if profile.google || profile.id == "chroma.huggingface" {
@@ -345,9 +336,9 @@ private struct ConnectingStatus: View {
 private struct ClientRegistration: View {
   @Bindable var flow: SetupFlow
   var body: some View {
-    Text("Register this sign-in").font(.headline)
+    Text("Use your own OAuth client").font(.headline)
     Text(
-      "This provider needs a public OAuth client for Hub. Register a native client with the provider using the exact callback below and authorization code with PKCE."
+      "Use the exact callback below for your public native client with PKCE. For a normal sign-in, click Cancel, then Sign In with Browser."
     ).fixedSize(horizontal: false, vertical: true)
     if let callback = flow.redirect {
       Text(callback).font(.callout.monospaced()).textSelection(.enabled).padding(10)
