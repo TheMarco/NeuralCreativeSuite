@@ -10,10 +10,13 @@ for bin in neural-hubd xtask; do
   cp "target/debug/$bin" "$contents/MacOS/$bin.new"
   mv "$contents/MacOS/$bin.new" "$contents/MacOS/$bin"
 done
+python3 scripts/help_runtime.py --install "$contents/MacOS" "$contents/Resources"
+codesign --force --sign - "$contents/MacOS/neural-help-model"
 mkdir -p target/Hub.iconset
 swift scripts/Icon.swift target/Hub.iconset apps/manager/icons/hub.png
 iconutil -c icns target/Hub.iconset -o "$contents/Resources/Hub.icns"
-swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx14.0" -I target/sdk -L target/sdk -lhub_client -framework Security apps/macos/*.swift -o "$contents/MacOS/neural-manager"
+swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx14.0" -I target/sdk -L target/sdk -lhub_client -framework Security apps/macos/*.swift -o "$contents/MacOS/neural-manager.new"
+mv "$contents/MacOS/neural-manager.new" "$contents/MacOS/neural-manager"
 mkdir -p "$contents/Resources/Lucide"
 node - "$contents/Resources/Lucide" <<'JS'
 const fs = require('node:fs')
@@ -31,7 +34,7 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Neural Hub</string>
 <key>CFBundleIdentifier</key><string>studio.neural.hub.development</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>NeuralHubProtocol</key><string>1.0</string>
 <key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundleIconFile</key><string>Hub</string>

@@ -1,3 +1,7 @@
 # Keep generated contracts byte-identical in Windows and Unix checkouts.
 * text=auto eol=lf
 *.png binary
+
+# Keep the exact byte sequence of Liquid's license, including its first line.
+licenses/help/LFM-Open-License-v1.0.txt -text whitespace=-blank-at-eol
+licenses/help/*-MIT.txt -text

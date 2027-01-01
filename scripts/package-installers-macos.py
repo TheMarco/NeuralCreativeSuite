@@ -2,6 +2,7 @@
 """Build local, self-contained SwiftUI installers. Never signs for distribution or uploads."""
 import argparse
 import hashlib
+import help_runtime
 import json
 import os
 from pathlib import Path
@@ -60,9 +61,12 @@ def payload(role, app, work):
     # Apple lipo treats every argument after -verify_arch as an architecture.
     run("/usr/bin/lipo", binary, "-verify_arch", platform.machine())
     if role == "hub":
-        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 2:
+        help_runtime.verify(contents / "MacOS", contents / "Resources")
+        help_runtime.reject_weights(contents)
+        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 5:
             raise SystemExit("Rebuild the Mac Hub with scripts/pilot-macos.sh first.")
-        hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd")}
+        hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd"),
+                  "help-runtime": digest(contents / "MacOS" / "neural-help-model")}
     else:
         symbols = subprocess.check_output(["/usr/bin/nm", "-g", binary], text=True)
         if not any(line.endswith(" _hub_compose") and " U " not in line for line in symbols.splitlines()):

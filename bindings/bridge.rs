@@ -47,3 +47,38 @@ pub async fn intake(id:String,receipt:Option<String>)->Result<(),String> {
         } else {Err("The offer expired, changed or is no longer authorized.".to_string())}
     }).await.map_err(|_|"Neural Hub is unavailable.".to_string())?
 }
+
+unsafe extern "C" {
+    fn hub_help(request: *const c_char) -> *mut c_char;
+    fn hub_help_manual(host: *const c_char, book: *const c_char, request: *const c_char) -> *mut c_char;
+}
+
+fn help_reply(raw:*mut c_char) -> Result<serde_json::Value,String> {
+    if raw.is_null() {return Err("Help is unavailable.".into())}
+    let parsed = unsafe {serde_json::from_slice(CStr::from_ptr(raw).to_bytes())};
+    unsafe {hub_string_free(raw)}
+    parsed.map_err(|_|"Unable to read help.".into())
+}
+
+/// Editor-only, bounded operation allowlist in hub-client. No raw manager calls.
+/// Use a separate native thread for the SDK's synchronous Tokio facade.
+#[allow(dead_code)]
+pub async fn help(request:serde_json::Value)->Result<serde_json::Value,String> {
+    let (send,receive)=tauri::async_runtime::channel(1);
+    std::thread::Builder::new().spawn(move||{
+        let reply=CString::new(request.to_string()).map_err(|_|"Invalid request.".to_owned())
+            .and_then(|q|help_reply(unsafe{hub_help(q.as_ptr())}));
+        let _=send.blocking_send(reply);
+    }).map_err(|_|"Help is busy.")?;
+    let mut receive=receive;
+    receive.recv().await.ok_or_else(||"Help is unavailable.".to_string())?
+}
+
+/// Both constants come from the native application, never from the webview.
+#[allow(dead_code)]
+pub fn manual(host:&'static str, book:&'static str, request:serde_json::Value)->Result<serde_json::Value,String>{
+    let host=CString::new(host).map_err(|_|"Invalid controls.")?;
+    let book=CString::new(book).map_err(|_|"Invalid manual.")?;
+    let query=CString::new(request.to_string()).map_err(|_|"Invalid request.")?;
+    help_reply(unsafe{hub_help_manual(host.as_ptr(),book.as_ptr(),query.as_ptr())})
+}

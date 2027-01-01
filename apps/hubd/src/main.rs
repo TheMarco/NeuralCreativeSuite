@@ -1,3 +1,5 @@
+mod help;
+mod model;
 use hub_client::{
     platform::{self, Registry},
     wire::{self, id, invalid, Request},
@@ -19,6 +21,7 @@ use tokio::{
 type Db = Arc<Mutex<Hub>>;
 struct Server {
     db: Db,
+    help: help::Service,
     root: PathBuf,
     registry: Registry,
     global: Semaphore,
@@ -30,7 +33,7 @@ impl Server {
     // Registry::load also enforces the release signature outside development.
     fn registrations(&self) -> io::Result<Registry> {
         let current = Registry::load(&self.root)?;
-        for role in ["broker", "manager"] {
+        for role in ["broker", "manager", "help-runtime"] {
             if !current.builds.iter().filter(|b| b.role == role).eq(self
                 .registry
                 .builds
@@ -83,6 +86,7 @@ impl Server {
         let this = self_arc;
         let app = peer.role.as_str();
         let session = id();
+        let help = self_arc.help.session(app, &session);
         let mut ids = HashSet::new();
         let mut hello = false;
         let mut directory = hub_core::mcp::DirectorySession::default();
@@ -125,9 +129,13 @@ impl Server {
                 } else {
                     hello = true;
                     Ok(
-                        json!({"session":session,"version":wire::VERSION,"features":["composer","stream","events"],"app":app}),
+                        json!({"session":session,"version":wire::VERSION,"features":["composer","stream","events","help.select.v1"],"app":app}),
                     )
                 }
+            } else if req.method.starts_with("help.")
+                || (app == "manager" && req.method == "settings.set")
+            {
+                help.request(req.method, req.params).await?
             } else if req.method == "editors.locate" && app == "manager" {
                 // Native UI only. The caller may select an enrolled editor role,
                 // never a path, launch option, project, command or custom scheme.
@@ -279,10 +287,13 @@ async fn main() -> io::Result<()> {
     };
     #[cfg(windows)]
     let mut listener = platform::pipe(&socket, true)?;
+    let db = Arc::new(Mutex::new(Hub::open(&root).map_err(|_| invalid())?));
+    let help = help::Service::new(db.clone(), model::Runtime::new(&root, &reg));
     let server = Arc::new(Server {
         root: root.clone(),
         registry: reg,
-        db: Arc::new(Mutex::new(Hub::open(&root).map_err(|_| invalid())?)),
+        db,
+        help,
         global: Semaphore::new(4),
         local: catalog::OPS
             .iter()
@@ -305,9 +316,9 @@ async fn main() -> io::Result<()> {
         };
         tokio::select! {
         _=tokio::signal::ctrl_c()=>break,
-        _=cleanup.tick()=>{let _=server.db.lock().unwrap().prune();},
+        _=cleanup.tick()=>{server.help.expire();let _=server.db.lock().unwrap().prune();},
         _=tokio::time::sleep(Duration::from_secs(5))=>{
-        if slots.available_permits()!=64||server.db.lock().unwrap().busy(){idle=std::time::Instant::now()}else if idle.elapsed().as_secs()>=300{break}
+        if slots.available_permits()!=64||server.help.busy()||server.db.lock().unwrap().busy(){idle=std::time::Instant::now()}else if idle.elapsed().as_secs()>=300{break}
         }
         incoming=accept=>{
         let stream=incoming?;let Ok(slot)=slots.clone().try_acquire_owned()else{continue};
@@ -317,6 +328,10 @@ async fn main() -> io::Result<()> {
         if let Ok(peer)=platform::peer(&stream,&registry){if peer.role=="manager"||catalog::APPS.contains(&peer.role.as_str()){let _=Server::session(&server,stream,peer).await;}}
         });
         }}
+    }
+    server.help.shutdown();
+    while server.help.busy() {
+        tokio::time::sleep(Duration::from_millis(25)).await;
     }
     server
         .db

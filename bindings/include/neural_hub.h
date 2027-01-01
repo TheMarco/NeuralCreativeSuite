@@ -21,3 +21,7 @@ char *hub_inventory(bool audio, const uint8_t *, size_t);
 // OVP only. A NULL receipt rechecks authorization, file digest and expiry.
 // Supply the committed transaction id after a successful media import.
 bool hub_intake(const char *offer, const char *receipt);
+// Local manual lookup never starts the broker. Free both results with hub_string_free.
+// Use hub_help on a worker queue. The restricted facade owns its model sessions.
+char *hub_help_manual(const char *registry_json, const char *book_json, const char *query_json);
+char *hub_help(const char *request_json);

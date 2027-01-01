@@ -41,7 +41,7 @@ enum Product: String, Codable, CaseIterable {
   }
 
   var binaries: [String: String] {
-    self == .hub ? ["manager": executable, "broker": "neural-hubd"] : [rawValue: executable]
+    self == .hub ? ["manager": executable, "broker": "neural-hubd", "help-runtime": "neural-help-model"] : [rawValue: executable]
   }
 }
 
@@ -220,7 +220,14 @@ struct AppIdentity {
     self.version = version
     self.build = build
     hubProtocol = info["NeuralHubProtocol"] as? String
-    entries = try product.binaries.sorted(by: { $0.key < $1.key }).map { role, name in
+    // Development builds through 0.2.0 (4) predate the local model helper.
+    // Check their enrolled pair so setup can update a known, signed old copy.
+    var binaries = product.binaries
+    if product == .hub && version == "0.2.0", let number = Int(build), number < 5,
+      !FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/MacOS/neural-help-model").path) {
+      binaries.removeValue(forKey: "help-runtime")
+    }
+    entries = try binaries.sorted(by: { $0.key < $1.key }).map { role, name in
       let path = "Contents/MacOS/" + name
       let file = url.appendingPathComponent(path)
       guard SetupFiles.canonical(file)?.path == file.path,
@@ -234,6 +241,7 @@ struct AppIdentity {
 
   func matches(_ payload: Payload) -> Bool {
     version == payload.version && build == payload.build
+      && entries.count == payload.binaries.count
       && entries.allSatisfy { payload.binaries[$0.role] == $0.sha256 }
   }
 

@@ -99,6 +99,10 @@ fn install(root: &Path, extra: Vec<Build>, interactive: bool) {
             "Use scripts/pilot-macos.sh on Mac to select SwiftUI"
         );
         builds.push(build("manager", &manager));
+        let runtime = bin("neural-help-model");
+        if runtime.is_file() {
+            builds.push(build("help-runtime", &runtime));
+        }
     }
     builds.extend(extra);
     for (index, entry) in builds.iter().enumerate() {
