@@ -13,6 +13,8 @@ root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("editor", type=Path)
 parser.add_argument("--write", action="store_true", help="only write after both books pass")
+parser.add_argument("--test-fixtures", type=Path, metavar="DIR",
+                    help="export verified books and probes to a new app file in DIR")
 args = parser.parse_args()
 editor = args.editor.resolve(strict=True)
 products = {
@@ -87,6 +89,7 @@ extension View {{
 """
 
 
+fixtures = []
 outputs = {tauri / "src/guide_commands.rs": (root / "bindings/web/guide_commands.rs").read_bytes()}
 for platform, version in (("mac", native), ("portable", portable)):
     context = {"app": app, "platform": platform, "locale": "en", "version": version}
@@ -116,6 +119,9 @@ for platform, version in (("mac", native), ("portable", portable)):
             (Path(work) / f"{name}.json").write_bytes(data.encode())
         subprocess.run(["cargo", "run", "--locked", "--quiet", "-p", "neural-help",
                         "--example", "check_book", "--", work], cwd=root, check=True)
+    if args.test_fixtures:
+        fixtures.append({"registry": registry, "book": book,
+                         "questions": document("questions", platform)})
     if platform == "mac":
         outputs[swift / "GuideBook.swift"] = swift_file(registry, book).encode()
     else:
@@ -134,3 +140,7 @@ for path, payload in outputs.items():
     if not path.is_file() or path.read_bytes() != payload:
         raise SystemExit(f"Outdated guide. Run with --write to update {path}")
 print(f"Verified Mac and portable guides for {app}.")
+
+if args.test_fixtures:
+    with (args.test_fixtures / f"{app}-books.json").open("x", encoding="utf-8") as file:
+        file.write(encode(fixtures))

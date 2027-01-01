@@ -50,7 +50,7 @@ The broker holds one slot per editor and serves them in arrival order. Every inf
 
 ### Build and test the optional helper
 
-Read [licenses and source requirements](../licenses/help/README.md) before packaging. Never bundle a GGUF. The development Mac pilot builds and signs the helper in Hub. For a standalone development broker, build `neural-hubd` first, then run `python3 scripts/help_runtime.py --install target/debug target/help-notices` before interactive enrollment. Install CMake, Ninja and a C++17 compiler. Set `HUB_LLAMA_ARCHIVE` for an offline build using the pinned source.
+Read [licenses and source requirements](../licenses/help/README.md) before packaging. Never bundle a GGUF. The development Mac kit builds and signs the helper in Hub. For a standalone development broker, build `neural-hubd` first, then run `python3 scripts/help_runtime.py --install target/debug target/help-notices` before interactive enrollment. Install CMake, Ninja and a C++17 compiler. Set `HUB_LLAMA_ARCHIVE` for an offline build using the pinned source.
 
 ```sh
 cargo test --locked -p neural-hubd
@@ -59,8 +59,15 @@ cargo test --locked -p neural-hubd
 cargo test --locked -p neural-hubd -- --ignored
 # On macOS, exercise the Swift and C interfaces, cancellation and revocation
 # with separate enrolled processes in a disposable profile.
-scripts/check-help-macos.sh
+# For the full question run, point to each editor checkout. Build OVP Studio's
+# debug libovp_engine.dylib first, or set HUB_TEST_ENGINE to its path.
+HUB_TEST_CHROMA="$C" HUB_TEST_VEKTOR="$V" HUB_TEST_AUDACITY="$A" \
+  HUB_TEST_STUDIO="$O" scripts/check-help-macos.sh
 ```
+
+The four paths are optional. Supply all four to exercise the actual question sets. Before starting the broker, the test checks the two platform books for each SDK editor through the native reader. It verifies that a miss gives the lesson list, that the first step stays first and that only the authored passages are eligible. The Studio engine separately checks the same manual replies with highlighting enabled and disabled.
+
+The test then uses separate enrolled client processes against a single local helper. Each client starts with highlighting off, opts in and checks a different expected passage. All configured question sets run together. Identical prompt and passage combinations within a book pair run once. These checks catch invalid choices, lost requests and cross-client interference. They do not judge whether every valid passage is the most helpful one. The manager revokes one editor and checks that the others keep their choices. All documents and questions are fixtures.
 
 ## Integrating a guide in an editor
 
