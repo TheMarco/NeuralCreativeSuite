@@ -1,14 +1,14 @@
 {
   "linux": {
-    "asset": 985419776,
+    "asset": 985466370,
     "name": "Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz",
-    "bytes": 338233518,
-    "sha256": "71f7e1f736ade10119f8de6267bc804da3490bb2e495e435189506f70eeefe21"
+    "bytes": 338235003,
+    "sha256": "b18d64885e8662667b5e3ab2f95c2fb8423e77fc4586ee046806f764ded2e8e8"
   },
   "windows": {
-    "asset": 985419794,
+    "asset": 985466377,
     "name": "Neural-Creative-Suite-0.2.2-Windows-x64.zip",
-    "bytes": 396190325,
-    "sha256": "37acd43917ff8dbf0d71b7ed3c83325d79a975e0e852b3c8df8686f2693a7ee3"
+    "bytes": 396190335,
+    "sha256": "6885e3389a3f2d7c2e33735add90c5f539aacaf52c1095287e41aa52c8e52641"
   }
 }
