@@ -1,0 +1,62 @@
+name: Public desktop inputs
+on:
+  push:
+    branches: [codex/publish-desktop]
+    paths:
+      - 'apps/manager/**'
+      - 'apps/hubd/**'
+      - 'crates/**'
+      - 'bindings/**'
+      - 'scripts/desktop_release.py'
+      - 'docs/Windows and Linux.md'
+      - 'scripts/desktop_windows.ps1'
+      - 'scripts/help_runtime.py'
+      - 'scripts/check-model-ui.py'
+      - 'scripts/test-server-controls.js'
+      - 'scripts/test-update-controls.js'
+      - 'tools/help-runtime/**'
+      - 'Cargo.*'
+      - '.github/workflows/desktop-inputs.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stable-desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    name: Build distribution files · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev libssl-dev ninja-build xvfb dbus-x11
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - run: rustup show active-toolchain
+      - run: python scripts/audit.py
+      - name: Exercise manager controls with offline test data
+        if: runner.os == 'Linux'
+        run: python scripts/check-model-ui.py "$(command -v google-chrome)"
+      - name: Compile native release with the pinned public key
+        run: python scripts/desktop_release.py hub "${{ runner.temp }}/Distribution"
+      - name: Retain unsigned payloads for the release Mac
+        uses: actions/upload-artifact@v4
+        with:
+          name: hub-${{ runner.os }}
+          path: ${{ runner.temp }}/Distribution/candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
