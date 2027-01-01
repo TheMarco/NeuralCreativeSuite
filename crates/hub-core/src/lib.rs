@@ -1,5 +1,6 @@
 pub mod catalog;
 mod circuit;
+mod help;
 mod rpc;
 mod store;
 use hub_client::wire::id;

@@ -19,6 +19,7 @@ fn unavailable(_: impl std::fmt::Debug) -> String {
 }
 pub struct Client {
     broken: bool,
+    help_v1: bool,
     stream: Stream,
     pub session: String,
     pub app: String,
@@ -80,6 +81,7 @@ impl Client {
         }
         let mut client = Self {
             broken: false,
+            help_v1: false,
             stream,
             endpoint,
             registry,
@@ -87,14 +89,20 @@ impl Client {
             app: app.into(),
             session: String::new(),
         };
-        let response=client.request("session.hello",json!({"build":client.build,"versions":[wire::VERSION],"features":["stream","composer","events"]})).await?;
+        let response=client.request("session.hello",json!({"build":client.build,"versions":[wire::VERSION],"features":["stream","composer","events","help.select.v1"]})).await?;
         if response["app"] != app || response["version"] != wire::VERSION {
             return Err("VERSION_MISMATCH".into());
         }
+        client.help_v1 = response["features"]
+            .as_array()
+            .is_some_and(|items| items.iter().any(|f| f == "help.select.v1"));
         client.session = response["session"].as_str().ok_or("PEER_DENIED")?.into();
         Ok(client)
     }
     pub async fn request(&mut self, method: &str, params: Value) -> Result<Value> {
+        if method.starts_with("help.") && !self.help_v1 {
+            return Err("VERSION_MISMATCH".into());
+        }
         if self.broken {
             return Err("HUB_UNAVAILABLE".into());
         }
@@ -256,4 +264,5 @@ impl Client {
     }
 }
 mod ffi;
+mod help;
 pub mod inventory;

@@ -2,3 +2,7 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+
+# Keep the exact byte sequence of Liquid's license, including its first line.
+licenses/help/LFM-Open-License-v1.0.txt -text whitespace=-blank-at-eol
+licenses/help/*-MIT.txt -text

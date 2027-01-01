@@ -66,8 +66,29 @@ struct CheckInstaller {
     }.value
     try require(try standalone.plan().allSatisfy { $0.action == .keep }, "Hub should be reused")
     try require(
-      try Enrollment.load(standalone.locations.enrollment).builds.count == 2, "Missing identities")
-    print("Standalone Hub installed with broker and manager registrations")
+      try Enrollment.load(standalone.locations.enrollment).builds.count == 3, "Missing identities")
+    print("Standalone Hub installed with broker, manager and help runtime registrations")
+
+    if let previous = ProcessInfo.processInfo.environment["NEURAL_HUB_PRE_HELP_APP"] {
+      let paths = location("Upgrade")
+      try paths.check(paths.profile, create: true)
+      try paths.check(paths.applications, create: true)
+      let old = paths.applications.appendingPathComponent(Product.hub.file)
+      try fm.copyItem(at: URL(fileURLWithPath: previous), to: old)
+      let identity = try AppIdentity(old, product: .hub, destination: old, sdk: "0.2.0")
+      try require(identity.entries.count == 2, "Supply a Hub from before shared help")
+      let installer = try Installation(resources: resources(.hub), locations: paths)
+      try mustFail("Unregistered legacy Hub should stay untouched") { _ = try installer.plan() }
+      var registry = Enrollment()
+      try registry.register(identity.entries)
+      try JSONEncoder().encode(registry).write(to: paths.enrollment, options: .atomic)
+      try require(try installer.plan().first?.action == .update, "Old Hub should upgrade")
+      _ = try installer.install()
+      let updated = try Enrollment.load(paths.enrollment)
+      try require(updated.builds.count == 3 && updated.builds.contains { $0.role == "help-runtime" },
+        "Upgrading Hub must register the helper")
+      print("Upgraded registered pre-help Hub build \(identity.build) with two identities")
+    }
 
     let home = standalone.locations
     if Product.hub.binaries["help-runtime"] == nil {
@@ -239,7 +260,7 @@ struct CheckInstaller {
     print("Rollback left a concurrent file untouched and removed the staged Hub")
 
     let shared = location("Shared")
-    var roles = Set(["broker", "manager"])
+    var roles = Set(["broker", "manager", "help-runtime"])
     var originalHubID: UInt64?
     for product in available.dropFirst() {
       // The first editor in the shared sequence already installs into an empty

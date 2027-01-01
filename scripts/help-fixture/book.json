@@ -1,0 +1,65 @@
+{
+  "app": "audio",
+  "version": "1.0",
+  "locale": "en",
+  "platform": "mac",
+  "schema": 1,
+  "revision": "r1",
+  "requirements": {
+    "range": {
+      "target": "wave",
+      "instruction": "Drag across the words in the waveform. The lighter area is the part you selected."
+    }
+  },
+  "topics": [
+    {
+      "id": "gain",
+      "title": "Make just these words quieter",
+      "phrases": [
+        "too loud",
+        "less volume",
+        "change the volume",
+        "loud words",
+        "gain"
+      ],
+      "summary": "Lower the loud words and keep the rest of the recording at its original level.",
+      "glossary": {
+        "gain": "Gain changes the level of your audio."
+      },
+      "steps": [
+        {
+          "label": "Select the loud words",
+          "target": "wave",
+          "instruction": "Drag from the beginning of the loud words to the end of them.",
+          "detail": "The highlighted part is your selection. Drag again to adjust it."
+        },
+        {
+          "label": "Turn down the selection",
+          "target": "volume",
+          "instruction": "Move Gain slightly left, then play the sentence.",
+          "detail": "Listen for an even voice. Use Undo if the words sound too quiet.",
+          "requires": [
+            "range"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "export",
+      "title": "Export a copy",
+      "phrases": [
+        "save file",
+        "export"
+      ],
+      "summary": "Make a separate file.",
+      "steps": [
+        {
+          "label": "Export",
+          "target": "save",
+          "instruction": "Choose Export.",
+          "detail": "Check the new file."
+        }
+      ]
+    }
+  ]
+}

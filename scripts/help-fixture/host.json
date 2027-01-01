@@ -1,0 +1,14 @@
+{
+  "app": "audio",
+  "version": "1.0",
+  "locale": "en",
+  "platform": "mac",
+  "targets": [
+    "wave",
+    "volume",
+    "save"
+  ],
+  "flags": [
+    "range"
+  ]
+}

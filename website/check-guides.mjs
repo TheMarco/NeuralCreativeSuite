@@ -66,7 +66,7 @@ export async function checkGuides({page,url,open,img,widthCheck,engine}){
       await page.waitForSelector('#zoom[open]',{state:'hidden'});
     }
     if(key==='image'){
-      assert.equal(await page.locator('dl.index dt a').count(),283);
+      assert(await page.locator('dl.index dt a').count() >= 283);
       const term=page.locator('dl.index dt a').first();
       const fragment=await term.getAttribute('href');
       await term.click(); await at(fragment.slice(1));

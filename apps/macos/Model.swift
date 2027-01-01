@@ -7,6 +7,7 @@ enum Page: String, CaseIterable, Identifiable {
   case activity = "Activity"
   case settings = "Settings"
   case apps = "Apps"
+  case localHelp = "Local AI"
   var id: String { rawValue }
   var symbol: String {
     switch self {
@@ -15,6 +16,7 @@ enum Page: String, CaseIterable, Identifiable {
     case .connections: "link"
     case .activity: "waveform.path.ecg"
     case .settings: "gearshape"
+    case .localHelp: "cpu"
     }
   }
 }
@@ -77,6 +79,7 @@ struct Request: Identifiable, Decodable {
 }
 struct Snapshot: Decodable {
   var manageAccess: Editor?
+  var manageHelp: Editor?
   var profiles: [Provider]?
   var servers: [ServerAccount]?
   var googleDisabled: Bool?
@@ -147,17 +150,19 @@ struct Submission: Identifiable {
   let apps = ManageApps { try await Broker().call("updates.check", as: PublishedApps.self) }
   var serverSheet: SetupRoute?
   var showHelp = false
-  private var otherReview: Bool { disclosure != nil || serverSheet != nil || showHelp }
+  var reviewingHelp = false
+  private var otherReview: Bool {
+    disclosure != nil || serverSheet != nil || showHelp || reviewingHelp
+  }
   var modalPresented: Bool { otherReview || apps.review != nil }
-
-  // Choosing a kit can finish after the user leaves Apps or opens another sheet.
-  // Present the confirmation on the window when it becomes available.
+  // A selected folder can finish loading after the user opens another page.
+  // Keep the request at the window level and wait for any current sheet.
   var installerReview: ManageApps.Review? {
     get { otherReview ? nil : apps.review }
     set { apps.review = newValue }
   }
-  @ObservationIgnored private var pendingAccess: Editor?
-  @ObservationIgnored private var unseenRequests = Set<String>()
+  private var pendingRoute: (Page,Editor?)?
+  private var unseenRequests = Set<String>()
   var serverSearch = ""
   var snapshot = Snapshot.empty
   var page: Page = .connections
@@ -181,6 +186,12 @@ struct Submission: Identifiable {
   private var refreshing = false
   init() {
     if apps.startWithApps { page = .apps }
+  }
+  func confirmInstall(_ review: ManageApps.Review) {
+    // Return to the progress, cancellation and error controls synchronously,
+    // even if verification fails before SwiftUI renders another frame.
+    go(.apps)
+    apps.confirm(review)
   }
   func checkForUpdates() {
     go(.apps)
@@ -248,41 +259,41 @@ struct Submission: Identifiable {
       self.error = error.localizedDescription
     }
   }
-
-  // An editor's Manage Connections request appears in just one snapshot. Hold it
-  // across install and permission prompts. Closed tool requests can be discarded.
+  // Return true only for a new request that needs the window brought forward.
   func receive(_ next: Snapshot) -> Bool {
+    var activate = false
     let oldIDs = Set(open.map(\.id))
     snapshot = next
     connected = true
     let ids = Set(open.map(\.id))
     unseenRequests.formIntersection(ids)
     unseenRequests.formUnion(ids.subtracting(oldIDs))
-    if let editor = next.manageAccess { pendingAccess = editor }
-    if let requestID {
-      unseenRequests.remove(requestID)
-      if request == nil && !submitting {
-        self.requestID = nil
-        composing = false
+    if next.manageHelp != nil { pendingRoute = (.localHelp, nil) }
+    if let editor = next.manageAccess { pendingRoute = (.connections, editor) }
+    if !modalPresented, !submitting, apps.installing == nil {
+      // Defer arrivals only while a sheet or operation blocks navigation. Once
+      // offered, every request stays available under Waiting for you. Never
+      // replay a second arrival over work the user starts on the next poll.
+      defer { unseenRequests.removeAll() }
+      if let (destination, editor) = pendingRoute {
+        pendingRoute = nil
+        accessEditor = editor
+        page = destination
+        activate = true
+      } else if request == nil, !composing || requestID != nil,
+        let new = open.first(where: { unseenRequests.contains($0.id) })
+      {
+        target(new)
+        activate = true
       }
     }
-    guard !modalPresented, !submitting, apps.installing == nil else { return false }
-
-    // The rest stay in Waiting for you. A subsequent refresh must not interrupt
-    // a draft or replay another request the user has already seen.
-    defer { unseenRequests.removeAll() }
-    if let editor = pendingAccess {
-      pendingAccess = nil
-      selectEditor(editor)
-      return true
+    if let requestID { unseenRequests.remove(requestID) }
+    if request == nil, requestID != nil, !submitting {
+      requestID = nil
+      composing = false
     }
-    guard requestID == nil, !composing,
-      let new = open.first(where: { unseenRequests.contains($0.id) })
-    else { return false }
-    target(new)
-    return true
+    return activate
   }
-
   func write(_ method: String, _ args: [String: Any]) async {
     do {
       let _: Ack = try await broker.call(method, args)

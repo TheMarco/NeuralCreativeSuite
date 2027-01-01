@@ -45,6 +45,7 @@ for filename in ("suite.png","styles.css","site.js","mark.png","favicon.png","hu
     copy(SOURCE/filename,"assets/"+filename)
 copy(SOURCE/"macos-updates.json","macos-updates.json")
 copy(SOURCE/"connections.png","guides/hub/connections.png")
+copy(ROOT/"licenses/help/LFM-Open-License-v1.0.txt","assets/LFM-Open-License-v1.0.txt")
 copy(SOURCE/"apps.png","guides/hub/apps.png")
 copy(sites["vector"]/"assets/fonts","assets/fonts")
 copy(sites["vector"]/"assets/Lucide-LICENSE.txt","assets/Lucide-LICENSE.txt")
@@ -119,6 +120,11 @@ for key,(name,repo,current,integrated,icon,hub) in PROJECTS.items():
     source=(site/'manual/index.html').read_text()
     page=route_links(key,reader.render(key,source,icons),repo)
     if key=='image':
+        # Check the rendered targets and terms against the editor's current index.
+        entries = json.loads(source.split('const DATA = ',1)[1].split(';\n',1)[0])['indexEntries']
+        expected = sorted((item['sectionId'],item['term']) for item in entries)
+        links = re.findall(r'<dt><a href="#([^"]+)">([^<]+)</a></dt>',page)
+        assert sorted((html.unescape(k),html.unescape(v)) for k,v in links)==expected
         copy(site/'manual/images',root+'manual/images')
         copy(site/'manual/MANUAL.md',root+'manual/MANUAL.md')
     if key=='audio':

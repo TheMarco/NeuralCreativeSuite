@@ -10,6 +10,19 @@ In the Mac kit, open **Install Neural Hub**, then select **Open Neural Hub**. In
 
 On Mac, click the editor’s name next to the Apple logo and choose **Manage Hub Connections…**. This works before opening a project. All four apps open the same provider list.
 
+## Find the right step with local AI
+
+Start in the editor’s **Ask** window. Type what you see, such as “The picture looks too green.” The editor searches its own manual, shows the instructions and can point you to a control. You can do all of this offline without installing anything.
+
+**Optional highlighting.** LiquidAI LFM3-1.7B reads your question and a few relevant manual passages locally. It picks a passage to emphasize. It can pick the wrong one, so the full instructions stay available. Help doesn’t edit your work. Keep personal information out of the question.
+
+1. Open **Neural Hub → Local AI**. Allow 1.1 GB on disk. If you already downloaded the model in OVP Studio, choose **Review & copy from Studio…**. This works offline. It leaves the old copy untouched and needs space for the additional file.
+2. For a fresh download, open **Settings** and turn off **Offline Mode**. Return to **Local AI** and choose **Review & download…**. The model comes from Liquid AI on Hugging Face. Review the separate model license, check your eligibility and confirm the installation. You can turn Offline Mode back on when it’s finished.
+3. Open help in each editor where you want highlighting and choose **Use local AI**. Only those editors send questions to Hub on your computer. Each request may take a few seconds and consume memory and battery. You can keep working with the manual while it runs.
+4. To switch off one editor, choose **Turn off** next to it in **Local AI**. To free space, choose **Remove model…**, check the affected editors and confirm. This leaves manuals, media, projects and any earlier Studio copy alone.
+
+If the model is unavailable, keep using the manual. For a missing helper, reinstall the matching Neural Hub app. For interrupted setup, remove the incomplete copy and try again.
+
 ## Connect a provider
 
 1. Open **Neural Hub** and click **Connections** in the sidebar. Search by provider name or scroll through the 14 providers. Click **Connect…** on the one you want.

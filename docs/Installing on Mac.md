@@ -35,11 +35,17 @@ The installers include the editing engines and their required libraries. You don
 
 ## Find help
 
-Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. The complete Mac kit includes the five manuals in Neural Hub. You can also open `Manuals/index.html` in the Mac kit before installing. Choose **All guides** at the top of a manual to switch apps, or press **/** to search. Links to GitHub and online services need a network connection.
+Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. The complete four-editor kit includes all five manuals in Neural Hub. If you see a `Manuals` folder, open `Manuals/index.html` before installing. A standalone build without this folder includes a Hub quick start. Some editor manuals may then open online. Choose **All guides** at the top of a manual to switch apps, or press **/** to search. Links to GitHub and online services need a network connection.
 
-You can read and search the manuals without downloading a model. If Hub has a **Local AI** page, the four editors in that kit can share one optional model. In an editor, choose **Help → Ask…** and then **Show me** to follow the steps.
+### Ask for a walkthrough
+
+Open **Help → Ask…** in an editor, describe the task, then choose **Show me**. Try “How do I do color grading?” in OVP Studio. The guide points out the controls while you make the changes. It works offline.
+
+For optional highlighting, open **Neural Hub → Local AI**. This kit includes the helper. Keep the `Help Source` folder with the installers for the helper’s source and license notices. The model is a separate 1.1 GB download or a verified copy of your old Studio model. Review its terms, then enable **Use local AI** in each editor you choose. See [model setup and removal](Using%20Neural%20Hub.md#find-the-right-step-with-local-ai).
 
 ## Existing installations
+
+If the older Hub can’t read these installers or has no **Local AI** page, quit the suite and open **Install Neural Hub** directly from this kit. Then use **Apps** in the updated Hub to install the matching editors. If an editor has the same version number but different files, check the folder and choose **Reinstall**.
 
 The installer registers this Mac account’s apps automatically. It leaves existing editor releases in place. The suite apps can share editor preferences with other copies. Hub uses its development profile. Previously registered copies of the same editor will give way to the newly installed copy.
 

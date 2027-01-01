@@ -105,6 +105,14 @@ const check=async(engine,browser)=>{
       assert(await page.locator("#topic-list li").count()>0,term);
     }
     if(engine==="chrome")await img("find");
+    await page.fill("#search-guides","LFM3");
+    const localHelp = page.locator('#topic-list a[href$="/hub/index.html#local-ai"]');
+    assert(await localHelp.isVisible());
+    await localHelp.click();
+    await page.waitForSelector("#local-ai");
+    assert.match(await page.innerText("#local-ai"), /Use local AI/);
+    assert.doesNotMatch(await page.innerText("#connect"), /1\.1 GB/);
+    await open(url);
     await page.fill("#search-guides","zzzzqzzqq");
     assert.equal(await page.locator("#topic-list li").count(),0);
     await page.fill("#search-guides","color card");
@@ -124,6 +132,12 @@ const check=async(engine,browser)=>{
     await page.fill("#find-credit","artcraft");
     assert(await page.isVisible("#artcraft"));
     assert(!(await page.isVisible("#models")));
+    await page.fill("#find-credit","LFM3");
+    for (const app of ["video","image","audio","vector","hub"]) {
+      await page.selectOption("#credit-app",app);
+      assert(await page.isVisible('#models a[href$="LFM-Open-License-v1.0.txt"]'));
+    }
+    await page.selectOption("#credit-app","");
     await page.fill("#find-credit","Alexandre Defossez");
     assert(await page.isVisible("#models .research p[data-app='audio']"));
     await page.fill("#find-credit","DPDFNet");

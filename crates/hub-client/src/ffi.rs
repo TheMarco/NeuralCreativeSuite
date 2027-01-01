@@ -44,7 +44,7 @@ pub struct Handle {
     tasks: Tasks,
     worker: thread::JoinHandle<()>,
 }
-fn runtime() -> tokio::runtime::Runtime {
+pub(crate) fn runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

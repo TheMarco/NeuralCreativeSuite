@@ -11,7 +11,7 @@ use std::{
 pub struct Hub {
     pub(crate) db: Connection,
     pub(crate) boot: String,
-    pub(crate) navigation: Option<(Instant, String)>,
+    pub(crate) navigation: Option<(Instant, String, &'static str)>,
     pub(crate) plans: HashMap<String, Plan>,
     tickets: HashMap<String, Ticket>,
     spool: PathBuf,
@@ -297,7 +297,7 @@ impl Hub {
             }),
         })
     }
-    pub(crate) fn online(&self) -> bool {
+    pub fn online(&self) -> bool {
         self.db
             .query_row(
                 "SELECT value=0 FROM settings WHERE key='offline'",

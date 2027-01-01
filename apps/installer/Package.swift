@@ -41,7 +41,7 @@ enum Product: String, Codable, CaseIterable {
   }
 
   var binaries: [String: String] {
-    self == .hub ? ["manager": executable, "broker": "neural-hubd"] : [rawValue: executable]
+    self == .hub ? ["manager": executable, "broker": "neural-hubd", "help-runtime": "neural-help-model"] : [rawValue: executable]
   }
 }
 
@@ -236,7 +236,14 @@ struct AppIdentity {
     self.version = version
     self.build = build
     hubProtocol = info["NeuralHubProtocol"] as? String
-    entries = try product.binaries.sorted(by: { $0.key < $1.key }).map { role, name in
+    // The app library and shared help builds both used build 7. Only the
+    // former lacks a helper. Verify its signed, registered manager and broker.
+    var binaries = product.binaries
+    if product == .hub && version == "0.2.0", let number = Int(build), number < 8,
+      !FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/MacOS/neural-help-model").path) {
+      binaries.removeValue(forKey: "help-runtime")
+    }
+    entries = try binaries.sorted(by: { $0.key < $1.key }).map { role, name in
       let path = "Contents/MacOS/" + name
       let file = url.appendingPathComponent(path)
       guard SetupFiles.canonical(file)?.path == file.path,

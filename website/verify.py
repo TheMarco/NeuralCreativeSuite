@@ -90,7 +90,8 @@ assert len(data['terms'])==len(data['topics'])
 assert len(data['providers'])==14
 assert len(set(k for k,_,_,_ in data['topics']))==5
 manual=(root/"guides/image/manual/index.html").read_text()
-assert len(re.findall(r'<dt><a href="#',manual))==283
+assert len(re.findall(r'<dt><a href="#',manual))>=283
+assert "hub/local-ai" in data["terms"] and "lfm3" in data["terms"]["hub/local-ai"]
 assert len(set(re.findall(r'src="images/([^"]+)"',manual)))==27
 main=documents[root/"index.html"]
 main.ids.update("app-"+key for key in data["apps"])

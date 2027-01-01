@@ -231,12 +231,10 @@ struct AppReview: View {
           horizontal: false, vertical: true)
       HStack {
         Spacer()
-        Button("Cancel") { model.apps.review = nil }.keyboardShortcut(.cancelAction)
+        Button("Cancel") { model.installerReview = nil }.keyboardShortcut(.cancelAction)
           .buttonStyle(StudioAction())
-        Button(isHub ? "Open Installer and Quit Hub" : review.action) {
-          model.go(.apps)
-          model.apps.confirm(review)
-        }.buttonStyle(StudioAction(primary: true)).keyboardShortcut(.defaultAction)
+        Button(isHub ? "Open Installer and Quit Hub" : review.action) { model.confirmInstall(review) }
+          .buttonStyle(StudioAction(primary: true)).keyboardShortcut(.defaultAction)
           .accessibilityIdentifier("apps.confirm")
       }
     }.padding(24).frame(width: 460)

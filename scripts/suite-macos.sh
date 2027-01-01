@@ -5,6 +5,8 @@ if [[ "$#" != 4 ]]; then
   echo "usage: $0 CHROMA_ROOT VEKTOR_ROOT AUDACITY_ROOT OVP_ROOT" >&2
   exit 2
 fi
+NEURAL_SUITE_GUIDES="$(python3 "$(dirname "$0")/suite_guides.py")"
+export NEURAL_SUITE_GUIDES
 chroma="$(cd "$1" && pwd)"
 vektor="$(cd "$2" && pwd)"
 audio="$(cd "$3" && pwd)"

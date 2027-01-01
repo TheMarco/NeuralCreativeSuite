@@ -17,7 +17,32 @@ Use a single set of installers built from the integrated revisions. The existing
 1. Start with **Install Neural Hub**. Install an editor from **Apps**. Confirm its version and open it. Switch to a newer kit, check for updates, cancel an update, then complete it and verify the project still opens. In a separate clean account, install any editor first. Cancel the required Hub install and verify neither app was installed. Try again and accept. Install the other three and verify all four open the same Hub.
 2. Connect a provider once, run an applicable operation from each supported editor, quit and relaunch, then disconnect it. Check the other editors reflect both changes. Verify existing projects and account settings survive an upgrade.
 3. Disconnect the network. Open each editor’s own manual and Hub Help from its Help menu. Search and switch guides. Confirm the editors still open and save a small project with no model installed.
-4. In the combined kit, open **Local AI** and install the optional model once in Hub. Confirm that all four editors reuse the same files, each gives help for the active editor and requests no second download. Test an interrupted download and retry. Remove the model from Hub and repeat the offline manual checks.
+4. Open Ask with no model in each editor. Install one optional model in Hub after reviewing its terms. Confirm that all four editors reuse the same files, each gives help for the active editor and requests no second download. Test an interrupted download and retry. Remove the model from Hub and repeat the offline manual checks.
+
+Run [the real-model client test](Shared%20Help.md#build-and-test-the-optional-helper) in a disposable profile with all four editor checkouts. It uses an existing file and makes no network requests. Live download interruption and an independent clean Mac still need hands-on checks. Current connections last for the Hub session, so account reuse across a Hub restart also remains open.
+
+### Apps and Local AI
+
+Build 9 brings the Apps panel and shared help together. If upgrading from an earlier kit, run the new standalone Hub installer first. An older manager may reject a package containing the new model helper. Install or reinstall the four editors from the same folder.
+
+After building the SDK, run [the manager routing check](../scripts/check-manager-routes-macos.sh). It replays snapshots with creation requests, an explicit help or access page, and a delayed installer review. An older request should stay under **Waiting for you** while a later one can still open Discover. The installer review belongs to the window. It can finish loading on any page and waits while the model license is open.
+
+### Repeating the shared help walkthrough
+
+Use a disposable Mac account with the four editors. Leave the network disconnected for these checks. Use **Open Demo** in OVP Studio, a new document in NeuralVektor, and an empty window in each of the other two editors. Open **Help → Ask…**, type the question, then choose **Show me**.
+
+| App | Question | What to check |
+| --- | --- | --- |
+| OVP Studio | How do I do color grading? | **White balance · Temp** explains which way to move the slider and when to leave it alone. |
+| NeuralChroma | How do I crop? | The guide points to the folder button to open a photo before asking you to choose Crop. |
+| NeuralVektor | How do I group shapes? | The guide explains how to select two shapes in Layers before using Group. |
+| Audacity Studio | How do I make a selection quieter? | **Get ready** directs you to **Import Audio** before the steps for selecting and adjusting a passage. |
+
+For the second pass, use a verified test installation of LFM3 in Hub. In each fresh editor, check that local AI starts off. Turn it on, repeat the question and wait for the reading highlight. Open **Neural Hub → Local AI**. All four editors should appear as enabled for one installation. Turn off Studio. The other three should stay on. Choose **Remove model…** and check that the warning names only those three editors. Cancel once and verify the model remains. In the disposable account, confirm removal and repeat the four questions. The guides must still work.
+
+**Local Mac builds 7 and 8.** The installed editors passed the walkthrough with outgoing internet connections blocked. The test profile held one model file with all four editors enabled and none after removal. A search of the Hub database and its journal found none of the four question strings. The separate build 7 [concurrent client test](Shared%20Help.md#build-and-test-the-optional-helper) returned an eligible passage for each of 320 requests. Four controlled questions also returned their expected passage. These checks establish that the answers stay within the guide. They do not measure how often a beginner would choose the same highlight.
+
+**Upgrading to build 8.** Two development builds of Hub 0.2.0 used the number 7. Only the shared help build had a registered model helper. Setup upgraded both variants and the earlier build 6 in temporary profiles. The upgrade from the three-role preview preserved all four editor registrations. To repeat the older two-role check, set `NEURAL_HUB_PRE_HELP_APP` to the path of a signed build 6 or 7 without the helper before running `scripts/check-installers-macos.sh`. The check copies that app into a temporary folder. It first verifies refusal without enrollment, then registers the copy and checks the upgrade.
 
 **Upgrade results.** In a temporary Mac profile, the build 7 manager recognized all five setup packages from build 9. Selecting any editor first brought up the Hub upgrade. Canceling preserved the two Hub entries and the four editor registrations. Running the new installer preserved the installer folder, kept those editors and registered the model helper. All four editors in this kit had new executables under their existing version numbers. Choosing **Reinstall** in Apps replaced them. On relaunch, the seven executable registrations matched and no updates were offered.
 
@@ -25,7 +50,7 @@ Use a single set of installers built from the integrated revisions. The existing
 
 ## Sources and build identity
 
-Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the Mac kit. Each editor uses the `codex/neural-hub` branch. The base revisions identify the pre-integration source. These versions have no release tags.
+Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the Mac kit. Each editor started from `codex/neural-hub` and uses `codex/shared-help` for this kit. The base revisions identify the pre-integration source. These versions have no release tags.
 
 | Product | Development bundle ID | Base revision |
 |---|---|---|
@@ -35,9 +60,9 @@ Hub, client and Swift module are development version 0.2.0. The wire version is 
 | [Audacity Studio 4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub) | `org.audacityteam.audacity-studio` | `ab18e7d905f4` |
 | [OVP Studio 0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub) | `org.ovp.studio.macos` | `790c826bb511` |
 
-Use the complete Chroma integration branch. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
+Use the complete Chroma integration branch. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The optional reading model now runs only in Hub. Editor-specific walkthroughs and offline search still run in the editor. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
 
-**Legacy call sites removed — none.** Keep Chroma's direct transports, OAuth, stdio and recipe resolution, Vektor provider sessions, and both Audacity clients until their separate compatibility tests pass. OVP received no provider client or new V5 command. Its project import remains the authority. Inbound editing agents keep their existing boundaries. Hub does not reroute a failed Hub request to an old client.
+**Provider compatibility.** Keep Chroma's direct transports, OAuth, stdio and recipe resolution, Vektor provider sessions, and both Audacity clients until their separate compatibility tests pass. OVP received no provider client or new V5 command. Its project import remains the authority. Inbound editing agents keep their existing boundaries. Hub does not reroute a failed Hub request to an old client.
 
 ## Rebuild the Mac suite
 
@@ -61,8 +86,9 @@ unset VEKTOR_MAC_APP
 export STUDIO_AUDIO_PYTHON="$A/swiftui/build-engine/studio-audio-env/bin/python"
 export NEURAL_HUB_DEV_ROOT="$(mktemp -d)"
 export NEURAL_HUB_MAC_DIR="$(mktemp -d)/Neural Creative Suite"
-# Optional portable website export, with index.html, assets/ and guides/ at its root.
-python3 website/prepare.py
+# Full kits require all five manuals. Use the shared help checkouts.
+export SUITE_VIDEO="$O" SUITE_IMAGE="$C" SUITE_AUDIO="$A" SUITE_VECTOR="$V"
+(cd "$O" && python3 website/build.py)
 python3 website/build.py
 python3 website/verify.py
 export NEURAL_SUITE_GUIDES="$PWD/target/site"

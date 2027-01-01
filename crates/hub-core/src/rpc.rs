@@ -20,7 +20,10 @@ impl Hub {
         self.navigation = match p.get("view") {
             None => None,
             Some(view) if view == "connections" => {
-                Some((std::time::Instant::now(), app.to_owned()))
+                Some((std::time::Instant::now(), app.to_owned(), "manageAccess"))
+            }
+            Some(view) if view == "help" && p.get("providerId").is_none() => {
+                Some((std::time::Instant::now(), app.to_owned(), "manageHelp"))
             }
             _ => return Err(Error("INVALID_PARAMS")),
         };
@@ -185,9 +188,9 @@ impl Hub {
             "state.snapshot" => {
                 let mut snapshot = self.snapshot(app)?;
                 if manager {
-                    if let Some((when, editor)) = self.navigation.take() {
+                    if let Some((when, editor, view)) = self.navigation.take() {
                         if when.elapsed().as_secs() < 15 {
-                            snapshot["manageAccess"] = json!(editor);
+                            snapshot[view] = json!(editor);
                         }
                     }
                 }

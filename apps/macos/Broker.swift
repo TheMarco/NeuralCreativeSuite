@@ -5,6 +5,10 @@ struct HubFailure: LocalizedError {
   let code: String
   var errorDescription: String? {
     switch code {
+    case "HELP_TERMS": return "The model license changed. Review the terms again."
+    case "HELP_RECONFIRM": return "Editor access changed. Check the list before removing the model."
+    case "HELP_BUSY": return "A model change is already in progress. Try again when it finishes."
+    case "HELP_UNAVAILABLE": return "The model source or helper is unavailable. Check the installation and try again."
     case "EDITOR_MISSING":
       return
         "Install this editor with its Neural Hub installer, then try again."

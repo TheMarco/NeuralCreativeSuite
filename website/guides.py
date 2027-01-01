@@ -129,8 +129,8 @@ def hub(source):
     intro = excerpt(body,r'<h1>.*?</h1>\s*<p>(.*?)</p>')
     original = re.split(r'<h2 id="([^"]+)"[^>]*>(.*?)</h2>',body,flags=re.S)
     chapters = {key: content for key,_,content in zip(original[1::3],original[2::3],original[3::3])}
-    assert list(chapters) == ['apps','connect','editors','send','repair']
-    steps = excerpt(chapters["connect"],r'(<ol>.*?</ol>)')
+    assert list(chapters) == ['apps','connect','local-ai','editors','send','repair']
+    steps = excerpt(chapters['connect'],r'(<ol>.*?</ol>)')
     details = chapters["editors"]
     for name,key,anchor in [('NeuralChroma','image','neural-hub'),('NeuralVektor','vector','neural-hub'),
                             ('Audacity Studio','audio','neural-hub'),('OVP Studio','video','neural-hub')]:
@@ -150,6 +150,7 @@ def hub(source):
 <h3 id="custom">Add your own MCP server</h3>
 <p>Choose <strong>Add MCP Server</strong> or press <kbd>⌘N</kbd>. Choose <strong>Custom URL</strong> for a remote HTTPS address or an approved local address. Choose <strong>Local program</strong> for a standalone MCP executable.</p>
 <p>Check the program path, arguments and fingerprint before you continue. Only run software you trust. Keep keys out of URLs, names and arguments. Local ComfyUI needs a running MCP bridge.</p></section>
+<section id="local-ai"><h2>Set up local AI for help (LFM3)</h2>{chapters['local-ai']}</section>
 <section id="editors"><h2>Create in an editor</h2>{details}
 <h3 id="access">Control what each editor can use</h3><p>In Hub, select an editor in the sidebar to review its access. You can turn off access without changing artwork, clips or tracks you already imported. Paid generation and uploads use the editor’s own provider settings.</p>
 <p>Use <strong>Discover</strong> to try a tool without changing a project. A font or symbol search returns matches. It doesn’t install anything.</p></section>

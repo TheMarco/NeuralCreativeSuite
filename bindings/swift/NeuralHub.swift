@@ -165,12 +165,18 @@ extension NeuralHub {
           }
         }
       }
-      CommandGroup(after: .help) {
-        if let manual {
+      // The system Help item claims Command-? even without an Apple help book.
+      // Replace it only when this SDK provides the editor's manual command.
+      if let manual {
+        CommandGroup(replacing: .help) {
           Button(manual.title) { manual.open() }
             .keyboardShortcut("?", modifiers: .command)
+          Button("Neural Hub Help") { HubManual.hub.open() }
         }
-        Button("Neural Hub Help") { HubManual.hub.open() }
+      } else {
+        CommandGroup(after: .help) {
+          Button("Neural Hub Help") { HubManual.hub.open() }
+        }
       }
     }
   }

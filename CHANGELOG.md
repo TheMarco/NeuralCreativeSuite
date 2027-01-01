@@ -1,5 +1,10 @@
 # Neural Hub changes
 
+## Shared help · local integration
+
+- Ask in all four editors searches the installed lessons, explains prerequisites and can point to the next control. Help works offline and leaves the edit to you.
+- **Neural Hub → Local AI** manages a single optional Liquid AI LFM3-1.7B installation. Review the model terms before download or import from OVP Studio, then enable reading highlights separately per editor. The installers include the local helper and notices. Model weights stay out of the kit.
+
 ## 0.2.0 · Neural Creative Suite
 
 The four Mac editors now share the same **Manage Hub Connections…** command in the application menu. Choose **Help → Neural Hub Help** for the offline guide. Hub 0.2.0 works with NeuralChroma 1.8.0, NeuralVektor 1.2.0, Audacity Studio 4.2.0 and OVP Studio 0.10.0.

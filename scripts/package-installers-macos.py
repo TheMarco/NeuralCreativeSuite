@@ -3,6 +3,8 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import help_runtime
+import suite_guides
 import json
 import os
 from pathlib import Path
@@ -22,7 +24,7 @@ PRODUCTS = {
     "ovp": ("OVP Studio", "org.ovp.studio.macos", "OVPStudio"),
 }
 HELPERS = {
-    "hub": ("MacOS/neural-hubd",),
+    "hub": ("MacOS/neural-hubd", "MacOS/neural-help-model"),
     "chroma": ("MacOS/gimp-next-worker",),
     "vektor": ("Resources/node", "Resources/nv-core.node", "Resources/nv-trace", "Resources/nv-vectorize"),
     "audacity": ("Helpers/StudioStemWorker", "Helpers/StudioAudioWorker.app/Contents/MacOS/StudioAudioWorker"),
@@ -143,14 +145,23 @@ def payload(role, app, work):
     binary = contents / "MacOS" / executable
     # Apple lipo treats every argument after -verify_arch as an architecture.
     run("/usr/bin/lipo", binary, "-verify_arch", platform.machine())
+    help_runtime.reject_weights(contents)
     if role == "hub":
-        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 2:
-            raise SystemExit("Rebuild Neural Hub for Mac with scripts/build-macos.sh first.")
-        hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd")}
+        help_runtime.verify(contents / "MacOS", contents / "Resources")
+        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 8:
+            raise SystemExit("Rebuild the Mac Hub with scripts/build-macos.sh first.")
+        hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd"),
+                  "help-runtime": digest(contents / "MacOS" / "neural-help-model")}
     else:
         symbols = subprocess.check_output(["/usr/bin/nm", "-g", binary], text=True)
-        if not any(line.endswith(" _hub_compose") and " U " not in line for line in symbols.splitlines()):
-            raise SystemExit(f"Missing linked Hub SDK in {name}")
+        # A pre-help editor also has hub_compose. Never pair it with the
+        # new service under the guise of a complete shared help kit.
+        exports = {line.split()[-1] for line in symbols.splitlines() if line.strip() and " U " not in line}
+        required = {"_hub_compose", "_hub_help"}
+        if role != "ovp":  # Studio links the common ranker through ovp_engine.
+            required.add("_hub_help_manual")
+        if not required <= exports:
+            raise SystemExit(f"Missing shared help SDK in {name}: {sorted(required - exports)}")
         hashes = {role: digest(binary)}
     icon = Path(info["CFBundleIconFile"]).name
     if not icon.endswith(".icns"):
@@ -194,6 +205,28 @@ def build_installer(work, output, hub, editor, minimum):
     return app
 
 
+def include_help_files(hub, installers):
+    """Keep the kit readable and the local helper rebuildable while offline."""
+    shutil.copyfile(ROOT / "docs/Using Neural Hub.md", installers / "Using Neural Hub.md")
+    guides = hub / "Contents/Resources/SuiteGuides"
+    if guides.exists():
+        suite_guides.validate(guides)
+        shutil.copytree(guides, installers / "Manuals")
+
+    # Never download during packaging. The helper build keeps the exact input.
+    archive = ROOT / "target/help-runtime-source" / help_runtime.SOURCE_NAME
+    if not archive.is_file() or digest(archive) != help_runtime.RUNTIME["sha256"]:
+        raise SystemExit("Rebuild the local helper to restore the pinned llama.cpp source archive.")
+    files = installers / "Help Source"
+    for path in ("licenses/help", "tools/help-runtime"):
+        (files / path).mkdir(parents=True)
+    for name in help_runtime.FILES:
+        shutil.copyfile(ROOT / "licenses/help" / name, files / "licenses/help" / name)
+    for name in ("CMakeLists.txt", "main.cpp"):
+        shutil.copyfile(ROOT / "tools/help-runtime" / name, files / "tools/help-runtime" / name)
+    shutil.copyfile(archive, files / archive.name)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hub", type=Path, required=True, help="Path to a built development Neural Hub.app")
@@ -210,6 +243,7 @@ def main():
         parser.error("Choose a new output folder to keep existing installers intact.")
     inputs = {"hub": args.hub.absolute()}
     if args.editors:
+        suite_guides.validate(args.hub / "Contents/Resources/SuiteGuides")
         inputs.update({r: args.editors.absolute() / (p[0] + ".app")
                        for r, p in PRODUCTS.items() if r != "hub"})
     elif args.editor:
@@ -251,6 +285,7 @@ def main():
         if checksums:
             (installers / "SHA256SUMS").write_text("\n".join(checksums) + "\n")
         shutil.copyfile(ROOT / "docs/Installing on Mac.md", installers / "Read Me.md")
+        include_help_files(args.hub, installers)
         os.rename(installers, output)
     print(output)
 

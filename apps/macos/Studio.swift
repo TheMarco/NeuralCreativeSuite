@@ -92,7 +92,7 @@ struct StudioSidebar: View {
             title: Page.apps.rawValue, symbol: Page.apps.symbol, selected: model.page == .apps
           ) { model.go(.apps) }
           .accessibilityIdentifier("go.apps")
-          ForEach([Page.connections, .discover, .activity, .settings]) { page in
+          ForEach([Page.connections, .discover, .activity, .localHelp, .settings]) { page in
             RailItem(
               title: page.rawValue, symbol: page.symbol,
               selected: model.page == page && !(page == .connections && model.accessEditor != nil),
