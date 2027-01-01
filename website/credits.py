@@ -223,6 +223,14 @@ def packages(path):
 def library_groups(roots):
     inventory = defaultdict(lambda: defaultdict(set))
     sources = []
+    mac = json.loads((HERE / "mac-libraries.json").read_text())
+    for record in mac.values():
+        keys = set(record["apps"])
+        if not keys or not keys <= LABELS.keys() or not record["url"].startswith("https://"):
+            raise ValueError("Review the Mac library credit for " + record["name"])
+        inventory["Mac libraries"][(record["name"], record["url"])].update(keys)
+    sources.append('<li><strong>Mac apps</strong> ' +
+                   link("Bundled library credits", ref("hub", "website/mac-libraries.json")) + "</li>")
     for key, files in LOCKS.items():
         links = []
         for path in files:
@@ -231,6 +239,8 @@ def library_groups(roots):
                 raise ValueError("Missing package data from " + path)
             links.append(link(path, ref(key, path)))
             for kind, name, url in rows:
+                if kind == "Mac libraries" and name in mac:
+                    name, url = mac[name]["name"], mac[name]["url"]
                 inventory[kind][(name, url)].add(key)
         sources.append(f'<li><strong>{LABELS[key]}</strong> ' + " · ".join(links) + "</li>")
     groups = []

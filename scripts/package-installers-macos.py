@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build local, self-contained SwiftUI installers. Never signs for distribution or uploads."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -19,6 +20,13 @@ PRODUCTS = {
     "vektor": ("NeuralVektor", "com.aianddesign.neuralvektor", "NeuralVektor"),
     "audacity": ("Audacity Studio", "org.audacityteam.audacity-studio", "AudacityStudio"),
     "ovp": ("OVP Studio", "org.ovp.studio.macos", "OVPStudio"),
+}
+HELPERS = {
+    "hub": ("MacOS/neural-hubd",),
+    "chroma": ("MacOS/gimp-next-worker",),
+    "vektor": ("Resources/node", "Resources/nv-core.node", "Resources/nv-trace", "Resources/nv-vectorize"),
+    "audacity": ("Helpers/StudioStemWorker", "Helpers/StudioAudioWorker.app/Contents/MacOS/StudioAudioWorker"),
+    "ovp": ("MacOS/ovp", "MacOS/ovp-check", "MacOS/ovp-mcp", "MacOS/ffmpeg", "MacOS/ffprobe"),
 }
 
 
@@ -44,6 +52,82 @@ def archive(app, dest):
 
 def min_version(versions):
     return max(versions, key=lambda v: tuple(map(int, v.split("."))))
+
+
+def native_files(contents):
+    for folder, dirs, names in os.walk(contents):
+        root = Path(folder)
+        # Vektor calls only this entry point in the optional, independently
+        # signed Inkscape app. Follow its load commands below. Other upstream
+        # programs and Python extensions are outside Vektor's converter.
+        if root == contents / "Resources/runtime/Inkscape.app":
+            dirs.clear()
+            yield root / "Contents/MacOS/inkscape"
+            continue
+        for name in names:
+            path = root / name
+            if path.is_symlink() or not path.is_file():
+                continue
+            if (path.suffix not in {".node", ".dylib", ".so"} and "Versions" not in path.parts
+                    and not os.access(path, os.X_OK)):
+                continue
+            with path.open("rb") as stream:
+                if stream.read(4) in (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
+                    yield path
+
+
+def native_minimum(role, contents, declared):
+    """Check the installed architecture, including helpers loaded after launch."""
+    contents = contents.resolve()
+    files = set(native_files(contents))
+    for relative in ("MacOS/" + PRODUCTS[role][2], *HELPERS[role]):
+        helper = contents / relative
+        if helper not in files or (helper.suffix != ".node" and not os.access(helper, os.X_OK)):
+            raise SystemExit(f"Missing or invalid {role} component: {relative}")
+
+    def inspect(path):
+        output = subprocess.check_output(
+            ["/usr/bin/otool", "-arch", platform.machine(), "-hv", "-l", path], text=True)
+        target = re.search(r"\bminos\s+([\d.]+)|\bcmd LC_VERSION_MIN_MACOSX\s+"
+                           r"cmdsize \d+\s+version ([\d.]+)", output)
+        if not target:
+            raise SystemExit(f"Cannot determine the {platform.machine()} deployment target of {path}")
+        loads = re.findall(r"\bcmd LC_(?:LOAD|LOAD_UPWARD|REEXPORT)_DYLIB\s+"
+                           r"cmdsize \d+\s+name (.*?) \(offset \d+\)", output)
+        bundle = next(parent for parent in path.parents if parent.name == "Contents")
+        executable = path.parent if re.search(r"^MH_\S+ .*\bEXECUTE\b", output, re.M) else bundle / "MacOS"
+        bases = {
+            "@executable_path": (executable,),
+            "@loader_path": (path.parent,),
+            "@rpath": (bundle / "Frameworks", path.parent, bundle / "Resources/lib",
+                       bundle / "Resources/lib/inkscape"),
+        }
+        # A missing indirect dependency can otherwise go unnoticed on a build
+        # machine which has the same library installed separately.
+        required = set()
+        for dep in loads:
+            if dep.startswith(("/System/", "/usr/lib/")):
+                continue
+            prefix, _, relative = dep.partition("/")
+            candidates = ((base / relative).resolve() for base in bases.get(prefix, ()))
+            library = next((p for p in candidates if contents in p.parents and p.is_file()), None)
+            if not library:
+                raise SystemExit(f"Unbundled library required by {path.name}: {dep}")
+            required.add(library)
+        return target[1] or target[2], required
+
+    versions = [declared]
+    pending = files.copy()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        while pending:
+            more = set()
+            for version, required in pool.map(inspect, sorted(pending)):
+                versions.append(version)
+                more.update(required)
+            pending = more - files
+            files.update(pending)
+    print(f"Checked {len(files)} native files in {contents.parent.name}", flush=True)
+    return min_version(versions)
 
 
 def payload(role, app, work):
@@ -72,19 +156,13 @@ def payload(role, app, work):
     if not icon.endswith(".icns"):
         icon += ".icns"
     shutil.copyfile(contents / "Resources" / icon, work / (role + ".icns"))
+    minimum = native_minimum(role, contents, info.get("LSMinimumSystemVersion", "14.0"))
     zipped = work / (role + ".zip")
     archive(app, zipped)
-    versions = [info.get("LSMinimumSystemVersion", "14.0")]
-    if role == "ovp":
-        for helper in ["ffmpeg", "ffprobe"]:
-            tool = contents / "MacOS" / helper
-            if tool.is_file():
-                output = subprocess.check_output(["xcrun", "vtool", "-show-build", tool], text=True)
-                versions.extend(re.findall(r"\bminos\s+([0-9.]+)", output))
     return {
         "product": role, "version": str(info["CFBundleShortVersionString"]),
         "build": str(info["CFBundleVersion"]), "archiveSHA256": digest(zipped), "binaries": hashes,
-    }, min_version(versions)
+    }, minimum
 
 
 def build_installer(work, output, hub, editor, minimum):

@@ -56,7 +56,8 @@ for page in root.rglob("*.html"):
     if page.name=="credits.html":
         for marker in ("ArtCraft Team","FilmCraft","craft-libs","Spencer Kimball","Dominic Mazzoni",
                        "Inkscape translators","DPDFNet 8","Depth Anything V2","NovaSR","Demucs",
-                       "Liquid AI","OpenVoiceOS","U²-Net","Lucide","Paweł Kuna","Synthetic Beef"):
+                       "Liquid AI","OpenVoiceOS","U²-Net","Lucide","Paweł Kuna","Synthetic Beef",
+                       "HarfBuzz","libxmlb","libsbsms","WavPack","TwoLAME","libass"):
             if marker not in visible:errors.append(("missing credit",marker))
         if re.search(r"[\w.+-]+@[\w.-]+\.\w+",visible):errors.append(("personal email in credit listing",))
     if 'guides' in page.parts:

@@ -31,7 +31,7 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Neural Hub</string>
 <key>CFBundleIdentifier</key><string>studio.neural.hub.development</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleVersion</key><string>6</string>
 <key>NeuralHubProtocol</key><string>1.0</string>
 <key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundleIconFile</key><string>Hub</string>

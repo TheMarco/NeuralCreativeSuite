@@ -132,7 +132,13 @@ const check=async(engine,browser)=>{
     assert.match(await page.textContent("#credit-status"), /No credits/);
     await page.fill("#find-credit","depth anything");
     assert.equal(await page.locator(".model-grid li:visible").count(),1);
+    await page.fill("#find-credit","HarfBuzz");
+    const shaping = page.locator('#libraries li:visible').filter({hasText:"HarfBuzz"});
+    assert.match(await shaping.first().textContent(),/NeuralChroma.*OVP Studio/);
     await page.selectOption("#credit-app","audio");
+    assert.equal(await shaping.count(),0);
+    await page.fill("#find-credit","WavPack");
+    assert(await page.locator('#libraries li:visible a[href="https://github.com/dbry/WavPack"]').isVisible());
     await page.fill("#find-credit","Mazzoni");
     assert(await page.locator("#people details[open] b").filter({hasText:"Dominic Mazzoni"}).first().isVisible());
     await page.fill("#find-credit","missing-credit-zzzzz");

@@ -10,6 +10,17 @@ The [suite website](https://themarco.github.io/NeuralCreativeSuite/) and Neural 
 
 The five searchable manuals are available offline in the complete Mac kit. Interactive Ask Studio support and a single optional language model managed by Hub are in progress separately. This kit does not include that integration.
 
+### How to verify the combined build
+
+Use a single set of installers built from the integrated revisions. The existing installation check exercises each editor as the first install, then all four in the same profile. It also checks cancellation, registration, reuse and recovery. This simulates fresh folders on the development Mac. Repeat on a clean Mac without development tools or prior app support files before release.
+
+1. Install any editor first. Cancel the required Hub install and verify neither app was installed. Try again and accept. Install the other three and verify all four open the same Hub.
+2. Connect a provider once, run an applicable operation from each supported editor, quit and relaunch, then disconnect it. Check the other editors reflect both changes. Verify existing projects and account settings survive an upgrade.
+3. Disconnect the network. Open each editor’s own manual and Hub Help from its Help menu. Search and switch guides. Confirm the editors still open and save a small project with no model installed.
+4. Once Ask Studio is integrated, download one optional model in Hub. Confirm that all four editors reuse the same files, each gives help for the active editor and requests no second download. Test an interrupted download and retry. Remove the model from Hub and repeat the offline manual checks.
+
+The last step is open. Current connections last for the Hub session, so account reuse across a Hub restart also remains open.
+
 ## Sources and build identity
 
 Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the Mac kit. Each editor uses the `codex/neural-hub` branch. The base revisions identify the pre-integration source. These versions have no release tags.
@@ -31,6 +42,8 @@ Use the complete Chroma integration branch. It contains the native shell, the sh
 The assembled suite was tested on macOS 27.0.1, Apple M3 Max, 128 GiB. The manager targets macOS 14. Chroma targets 15. The local Vektor runtime declares macOS 27, and the bundled OVP FFmpeg tools also require 27. Treat this particular full kit as **Apple silicon, macOS 27**. It is ad hoc signed for development on this machine. Clean-machine compatibility is unverified.
 
 The standalone build is in [README](../README.md). For the optional assembly below, first prepare the native runtimes and dependencies under each editor's own build instructions. Use Xcode, Rust 1.100.0, Node 22.23.4 and the editor toolchains. Set the example paths to your checkouts and run from the Hub checkout. The Chroma base bundle supplies the editing worker, resources and libraries. The Vektor base supplies a matching Node engine and its packaged native dependencies. Both source shells are recompiled. Omit `VEKTOR_MAC_APP` to run Vektor's regular build instead.
+
+If the active Homebrew libraries target a newer macOS, use a compatible Qt SDK or point `STUDIO_QT_FRAMEWORKS` at matching Qt frameworks for the cached Audacity engine. For OVP, `OVP_RUNTIME_LIBRARIES` accepts a colon-separated list of absolute paths to compatible, versioned Homebrew dylibs. Both choices affect the staged bundle only. The installer builder checks required helpers and linked libraries and uses the highest deployment target it finds for the current architecture. Check the generated `Compatibility.json` against the installation guide before distributing a build.
 
 ```sh
 H="$PWD"
@@ -88,6 +101,7 @@ cargo test -p hub-core google::tests::live -- --ignored --nocapture
 
 - The Hub gate passed schema and generated TypeScript checks, catalog extraction, formatting, Clippy with warnings denied, 8 catalog tests and 18 Rust tests. All 6 categories and 9 historical definitions matched both the fixture and the Chroma source. The external transport audit passed with all four checkouts. The Windows SDK cross-check compiled. No Windows or Linux desktop environment was run.
 - Focused editor tests passed for Chroma (13), Vektor (12), Audacity (10) and OVP (3 desktop and 2 Rust). Initial focused baseline runs passed 5, 6, 10 and 3 tests respectively. The subsets grew with changes. Desktop shell checks used the Mac host. OVP's V5 materials were regenerated and checked.
+- With Homebrew and internet access blocked, the packaged OVP tools created and inspected a 128 × 64 PNG, and Vektor’s bundled Inkscape converter exported a PDF containing that image and a vector shape. This check covers the converter and its linked libraries. It does not certify Inkscape’s unrelated command-line programs or Python extensions. Audacity’s engine passed the native import and stem-batch checks with `--without-ffmpeg` using the packaged Qt frameworks. Additional FFmpeg export formats remain optional in Audacity.
 - The offline demo runs a real broker and five separately identified fixture processes. It checks one broker epoch, SVG and palette delivery, commit replay, a 48,000-sample WAV handoff, receipt replay and a conflicting receipt. The separate Swift check also rejects altered media and duplicate delivery through the C ABI. Claude reviewed broker state handling and handoff retries. Corrections include grant binding, expired-offer renewal, late acknowledgements and invalidating a timed-out stream.
 - Interactive checks used isolated copies of the Mac apps and disposable projects. In Vektor the star became editable artwork at revision 2. Undo and redo reached revisions 3 and 4 with the manager closed. Rejecting the palette proposal preserved revision 4. In Chroma the foreground stayed unchanged until choosing a role. Both apps showed primary `#00687A` for the same Google seed. The XCF worker round trip returned 1024 × 768 pixels. The permission shortcut opened a Vektor-only view, and the offline font lookup marked Inter as installed.
 - Audacity reviewed and added a one-second 440 Hz take, then undid the edit. The explicit handoff imported a 96,044-byte WAV into an OVP project at revision 1. The timeline stayed empty. Reopening preserved the media and a second intake found nothing pending. These GUI checks occurred during development. Later packaging and receipt changes received the focused checks above.
@@ -132,6 +146,6 @@ The host has substantially more memory than the 8 GiB reference Mac. These measu
 | Vektor | Certify a constrained paid vector operation and the complete hostile-response matrix. Existing chat, native tracing and inbound tools stay local. |
 | Audacity | Verify both storage contracts, guided provider coverage, sample-aligned multi-stem imports, rename and undo behavior, live recording stress and matched dropout measurements. |
 | OVP | Exercise project switches and branch changes during import, interrupted project commits, agent pause and revocation, and licensed externally generated media on each shell. Keep approval and placement inside OVP. |
-| Platform QA | Run the Windows and Linux CI jobs and native interactive tests. Exercise Mac signing, distribution and clean installs on each supported target. Check accessibility and supported deployment versions. |
+| Platform QA | The Hub source checks passed on macOS, Windows and Linux. Run native editor and installer tests on each platform. Exercise Mac distribution signing and clean installs on each supported target. Check accessibility and supported deployment versions. |
 
 The bundled catalog does not provide live dispatch for Recraft, the historical Chroma services or paid audio services. The local font index is a small selection. Signed font pack installation and Material Symbols asset resolution are outstanding. The SDK path used here is a development override. Do not point a production editor at the debug broker.
