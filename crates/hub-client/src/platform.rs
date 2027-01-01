@@ -110,6 +110,9 @@ pub mod desktop;
 #[cfg(any(target_os = "macos", test))]
 mod mac_release;
 
+#[cfg(any(target_os = "macos", test))]
+pub const MAC_SHARED_SUITE: &str = "/Applications/Neural Creative Suite";
+
 pub fn release_key() -> io::Result<ed25519_dalek::VerifyingKey> {
     let key =
         hex::decode(option_env!("HUB_RELEASE_KEY").ok_or_else(denied)?).map_err(|_| denied())?;
@@ -123,6 +126,16 @@ impl Registry {
         if !cfg!(debug_assertions) && root.join(desktop::INDEX).try_exists()? {
             return desktop::installed(root, &release_key()?);
         }
+        #[cfg(target_os = "macos")]
+        if !cfg!(debug_assertions)
+            && std::env::current_exe()?
+                .canonicalize()?
+                .starts_with(MAC_SHARED_SUITE)
+        {
+            // The executable selects one fixed root. A receipt, environment
+            // variable or per-user preference can never redirect a shared app.
+            return mac_release::shared(&release_key()?);
+        }
         let bytes = fs::read(root.join("enrollment.json"))?;
         if !cfg!(debug_assertions) {
             let verifying = release_key()?;
@@ -131,7 +144,11 @@ impl Registry {
                 #[cfg(target_os = "macos")]
                 Err(err) if err.kind() == io::ErrorKind::NotFound => {
                     let home = dirs::home_dir().ok_or_else(denied)?.canonicalize()?;
-                    return mac_release::load(&bytes, &verifying, &home);
+                    return mac_release::load(
+                        &bytes,
+                        &verifying,
+                        &home.join("Applications/Neural Creative Suite"),
+                    );
                 }
                 Err(err) => return Err(err),
             };

@@ -30,6 +30,15 @@ pub struct Client {
 impl Client {
     pub async fn open() -> Result<Self> {
         timeout(Duration::from_secs(3), async {
+            #[cfg(target_os = "macos")]
+            if std::env::current_exe()
+                .map_err(unavailable)?
+                .components()
+                .any(|part| part.as_os_str() == "AppTranslocation")
+            {
+                // Never map an arbitrary copy to an enrolled executable.
+                return Err("HUB_TRANSLOCATED".into());
+            }
             let root = platform::root().map_err(unavailable)?;
             let reg = Registry::load(&root).map_err(unavailable)?;
             let build = reg

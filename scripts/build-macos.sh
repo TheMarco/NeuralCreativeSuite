@@ -18,7 +18,7 @@ if [[ "${1:-}" == --distribution ]]; then
   mode=release
   sdk="$NEURAL_HUB_SDK"
   bins=(neural-hubd)
-  swift_flags=(-O -DSUITE_DISTRIBUTION)
+  swift_flags=(-O -DSUITE_DISTRIBUTION "$sdk/MacAppLease.o")
   [[ "$#" == 1 && -n "$NEURAL_HUB_MAC_DIR" && ! -e "$contents" && -n "$NEURAL_SUITE_GUIDES" ]] ||
     { echo "Use a new release directory and the full suite manuals." >&2; exit 1; }
 else
@@ -67,7 +67,7 @@ cp catalog/LICENSE-lucide docs/NeuralHubHelp.html "$contents/Resources/"
 python3 scripts/suite_guides.py --stage "$contents/Resources"
 if (( release )); then
   plutil -replace CFBundleIdentifier -string studio.neural.hub "$contents/Info.plist"
-  plutil -replace CFBundleVersion -string 16 "$contents/Info.plist"
+  plutil -replace CFBundleVersion -string 17 "$contents/Info.plist"
   # Developer ID signing happens inside-out once every resource is final.
   exit 0
 fi

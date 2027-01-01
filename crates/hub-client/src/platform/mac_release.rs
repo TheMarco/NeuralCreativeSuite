@@ -1,6 +1,6 @@
 //! A Mac user can install editors independently. The publisher signs each role,
 //! digest, SDK build, code identifier and exact path *relative to the suite*.
-//! The local, unsigned choice of home directory is never read from the receipt.
+//! The trusted base comes from the running app, never from the receipt.
 use super::{denied, Registry};
 use ed25519_dalek::{Signature, VerifyingKey};
 use std::{
@@ -11,7 +11,26 @@ use std::{
 
 const CORE: [&str; 3] = ["manager", "broker", "help-runtime"];
 
-pub(super) fn load(bytes: &[u8], key: &VerifyingKey, home: &Path) -> io::Result<Registry> {
+#[cfg(target_os = "macos")]
+pub(super) fn shared(key: &VerifyingKey) -> io::Result<Registry> {
+    use std::os::unix::fs::MetadataExt;
+    let base = Path::new(super::MAC_SHARED_SUITE);
+    let receipt = base.join(".neural-enrollment.json");
+    let dir = base.symlink_metadata()?;
+    let file = receipt.symlink_metadata()?;
+    if !dir.is_dir()
+        || base.canonicalize()? != base
+        || !file.is_file()
+        || file.uid() != dir.uid()
+        || file.nlink() != 1
+        || (dir.mode() | file.mode()) & 0o022 != 0
+    {
+        return Err(denied());
+    }
+    load(&std::fs::read(receipt)?, key, base)
+}
+
+pub(super) fn load(bytes: &[u8], key: &VerifyingKey, base: &Path) -> io::Result<Registry> {
     let mut record = crate::wire::parse(bytes)?;
     let rows = record
         .get_mut("builds")
@@ -30,11 +49,10 @@ pub(super) fn load(bytes: &[u8], key: &VerifyingKey, home: &Path) -> io::Result<
         proofs.push(Signature::from_slice(&proof).map_err(|_| denied())?);
     }
     let reg: Registry = serde_json::from_value(record)?;
-    let base = home.join("Applications/Neural Creative Suite");
     let mut roles = HashSet::new();
     let mut paths = HashSet::new();
     let mut core_version = None;
-    if !home.is_absolute() || reg.domain != "stable" {
+    if !base.is_absolute() || reg.domain != "stable" {
         return Err(denied());
     }
     for (build, proof) in reg.builds.iter().zip(proofs) {
@@ -47,7 +65,7 @@ pub(super) fn load(bytes: &[u8], key: &VerifyingKey, home: &Path) -> io::Result<
         {
             return Err(denied());
         }
-        let suffix = build.path.strip_prefix(&base).map_err(|_| denied())?;
+        let suffix = build.path.strip_prefix(base).map_err(|_| denied())?;
         let relative = suffix.to_str().ok_or_else(denied)?;
         let (version, identifier) = build.version.split_once('@').ok_or_else(denied)?;
         if suffix
@@ -106,9 +124,26 @@ mod tests {
             json!({"role":role, "path":path, "sha256":hash, "version":version,
                 "proof":hex::encode(signer.sign(message.as_bytes()).to_bytes())})
         };
-        let ok = |value: &Value| load(value.to_string().as_bytes(), &key, &home).is_ok();
+        let personal = home.join("Applications/Neural Creative Suite");
+        let ok = |value: &Value| load(value.to_string().as_bytes(), &key, &personal).is_ok();
         let mut reg = json!({"domain":"stable","builds":CORE.map(|r| entry(r, "0.2.0+10"))});
         assert!(ok(&reg));
+        let mut moved = reg.clone();
+        // The receipt parser is also exercised on Windows. Recreate the
+        // second root on the test volume so it has an absolute drive prefix.
+        let volume = home.join("System");
+        let shared_root = volume.join(super::super::MAC_SHARED_SUITE.trim_start_matches('/'));
+        let shared = shared_root.as_path();
+        for (index, role) in CORE.iter().enumerate() {
+            moved["builds"][index]["path"] =
+                json!(shared.join(format!("Test.app/Contents/MacOS/{role}")));
+            assert!(!ok(&moved));
+            // Mixing machine and private paths must fail in either direction.
+            assert_eq!(
+                load(moved.to_string().as_bytes(), &key, shared).is_ok(),
+                index == 2
+            );
+        }
         reg["builds"]
             .as_array_mut()
             .unwrap()

@@ -149,7 +149,7 @@
       extras.replaceChildren(...other.map(file=>anchor("Download "+formats[file.kind]+" · "+size(file.size),file.url)));
       extras.append(anchor("All files and release notes",release),anchor("Open the manual",guide(key)));
       if(!asset.digest) {
-        extras.append(anchor("Download SHA-256 checksums", "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.2/SHA256SUMS"));
+        extras.append(anchor("Download SHA-256 checksums", "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.3/SHA256SUMS"));
         continue;
       }
       const hash=node("button","Show SHA-256 for "+formats[asset.kind]);

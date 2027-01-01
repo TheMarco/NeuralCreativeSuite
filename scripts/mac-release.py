@@ -28,10 +28,10 @@ PACK = runpy.run_path(str(TOOLS / "package-installers-macos.py"))
 PRODUCTS = PACK["PRODUCTS"]
 PRODUCTS["hub"] = ("Neural Hub", "studio.neural.hub", "neural-manager")
 REPOS = dict(chroma="NeuralChroma", vektor="Neural-Vektor", audacity="Audacity-Studio", ovp="OVP-Studio")
-RELEASE = "0.2.2"
-# Suite 0.2.2 carries forward the signed editor payloads from 0.2.1.
-# These build identifiers remain pinned when preparing the same runtimes.
-EDITOR_BUILDS = {"vektor": ("1.2.0", "13"), "chroma": ("1.8.0", "1.8.1"), "audacity": ("4.2.0", "16")}
+RELEASE = "0.2.3"
+# Every editor statically links the Mac SDK that selects the signed install root.
+EDITOR_BUILDS = {"vektor": ("1.2.0", "14"), "chroma": ("1.8.0", "1.8.2"),
+                 "audacity": ("4.2.0", "17"), "ovp": ("0.10.0", "17")}
 TEAM = "3ML6V62AF5"
 WORK = Path(os.environ.get("NEURAL_RELEASE_WORK", ROOT / f"target/public-mac-{RELEASE}")).resolve()
 SDK = WORK / "sdk"
@@ -111,6 +111,7 @@ def make_signer():
 def sdk():
     run(TOOLS / "sdk.sh", "--distribution", SDK)
     make_signer()
+    (WORK / "public-key.hex").write_text(output(SIGNER, "public-key") + "\n")
     run("swiftc", "-parse-as-library", "-swift-version", "5", "-DSUITE_DISTRIBUTION", "-target",
         "arm64-apple-macosx14.0", "-I", SDK, "-L", SDK, "-lhub_client",
         *(ROOT / f"apps/installer/{name}.swift" for name in ("Package", "Installation", "Recovery")),
@@ -247,7 +248,7 @@ def editor(role):
         target = "15.0" if role == "chroma" else "14.0"
         run("swiftc", "-O", "-swift-version", "5", "-parse-as-library", "-target",
             "arm64-apple-macosx" + target, "-I", SDK, "-L", SDK, "-lNeuralHub", "-lhub_client",
-            "-framework", "Security", *sorted(directory.glob("*.swift")), "-o", binary.with_suffix(".new"))
+            "-framework", "Security", SDK / "MacAppLease.o", *sorted(directory.glob("*.swift")), "-o", binary.with_suffix(".new"))
         binary.with_suffix(".new").replace(binary)
         if role == "chroma":
             for name in ["AppIcon.icns", "icon.png"]:
@@ -263,7 +264,8 @@ def editor(role):
             run("cargo", "build", "--release", "--locked", "-p", "ovp-sdk", "-p", "ovp-ffi",
                 "-p", "ovp-mcp", "-p", "ovp-cli", cwd=root)
             entitlements = ["--entitlements", directory / "scripts/studio.entitlements"]
-        build = ["swift", "build", "-c", "release", "--disable-automatic-resolution"]
+        build = ["swift", "build", "-c", "release", "--disable-automatic-resolution",
+                 "-Xlinker", str(SDK / "MacAppLease.o")]
         run(*build, cwd=directory, env=env)
         built = Path(output(*build, "--show-bin-path", cwd=directory, env=env))
         shutil.copyfile(built / binary.name, binary)
@@ -311,6 +313,10 @@ def notarize(label, apps, profile):
     for app in apps:
         role = next(r for r in PRODUCTS if app in (app_for(r), installer(r)))
         verify(app, PRODUCTS[role][1] if app == app_for(role) else "studio.neural.setup." + role)
+        if app == app_for(role):
+            binary = app / "Contents/MacOS" / info(app)["CFBundleExecutable"]
+            if "_neural_app_hold_launch_lease" not in output("nm", "-U", binary):
+                raise SystemExit(f"{app.name} is missing the cross-account launch lease.")
         summary[app.name] = digest(app / "Contents/MacOS" / info(app)["CFBundleExecutable"])
     if stamp.exists():
         recorded = json.loads(stamp.read_text())

@@ -10,7 +10,7 @@ The signed release helper reads an Ed25519 key from the login Keychain. It signs
 
 ## Prepare inputs
 
-Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac-0.2.2` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
+Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac-0.2.3` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
 
 1. Build the four native runtimes using their own locked dependencies and the [Mac build notes](HANDOFF.md#rebuild-the-mac-suite). Put the four complete, locally signed editor bundles in `$NEURAL_RELEASE_WORK/RuntimeBases`. Use matching engine builds, icons, licenses and deployment targets. The release script makes its own copies and omits Vektor's optional Inkscape converter.
 2. Build OVP Studio's site in its checkout with `python3 website/build.py`. Regenerate the other editor manuals in their repositories if needed.
@@ -23,6 +23,12 @@ python3 website/verify.py
 ```
 
 Confirm the app and installer version numbers, build numbers, deployment floors, signed key pin and the release tag before starting. Use a new build number for changed executables. For the next version, update the suite version and asset links in the release script, shell bundle metadata, website builder, site templates and download tests together.
+
+### Shared installation in suite 0.2.3
+
+Rebuild the five Mac front ends with the same SDK and launch lease. The source pins match the 0.2.2 Mac editors. This release uses Hub build 17, OVP Studio build 17, Audacity Studio build 17, NeuralVektor build 14 and NeuralChroma build 1.8.2. When reusing the verified signed 0.2.2 runtime dependencies, check each previous executable against its signed installer, validate the Apple tickets, copy the four editor bundles into the new Products/Editors staging tree, skip preparation and rebuild all five apps. Keep the previous release intact.
+
+Test the personal installer, a fresh shared install, and a move using all four personal editors. Include a missing editor, another Mac account holding an app open, an idle pre-17 broker, a busy service, an interrupted setup and a download that macOS marked as coming from the internet. Verify a Finder launch uses the registered path and that other accounts get separate settings. Confirm both desktop download URLs and the signed Windows and Linux update list remain unchanged.
 
 ### Hub update in suite 0.2.2
 
@@ -70,12 +76,14 @@ HUB_RELEASE_KEY="$(cat "$NEURAL_RELEASE_WORK/public-key.hex")" cargo test --lock
 
 ## Trust and recovery
 
-The private profile is `~/Library/Application Support/NeuralHub`. Its registration selects a subset of publisher-signed roles. The release broker and SDK verify the fixed suite-relative paths under `~/Applications/Neural Creative Suite`, pinned digests and signing identifiers for both sides of a connection. Directly editing the JSON cannot authorize another executable. The standalone Hub installer can enroll the manager, broker and help runtime. Each editor installer reuses those roles and adds its own.
+The private profile is `~/Library/Application Support/NeuralHub`. Its registration selects a subset of publisher-signed roles. The release broker and SDK verify the fixed suite-relative paths under the selected installation root, pinned digests and signing identifiers for both sides of a connection. Directly editing the JSON cannot authorize another executable. The standalone Hub installer can enroll the manager, broker and help runtime. Each editor installer reuses those roles and adds its own.
 
-To check an installed copy without accessing a provider, run the following command.
+The shared root is `/Applications/Neural Creative Suite`. Its read-only `.neural-enrollment.json` contains signed role records. The personal root is `~/Applications/Neural Creative Suite` and uses the registration in the account profile. Never mix the two roots in one registration. The running executable selects the root. Setup verifies the signed payload and asks Gatekeeper to assess each staged app before the switch. A temporary launch path is rejected.
+
+To check a shared copy without accessing a provider, run the following command. For a personal installation, prefix the path with `$HOME`.
 
 ```sh
-"$HOME/Applications/Neural Creative Suite/Neural Hub.app/Contents/MacOS/neural-manager" --verify-installation
+"/Applications/Neural Creative Suite/Neural Hub.app/Contents/MacOS/neural-manager" --verify-installation
 ```
 
 If setup identifies a conflicting development build, quit it and move that copy aside in Finder before retrying. Keep project files and backups. Do not modify receipts or disable Gatekeeper to make a failed installation run.

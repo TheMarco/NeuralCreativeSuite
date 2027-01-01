@@ -27,8 +27,10 @@ public enum NeuralHub {
         case "NO_PENDING_OFFER": message = "No media is waiting for this editor."
         case "ALREADY_RECEIVED": message = "This item has already been received."
         case "REQUEST_ENDED": message = "The creation request ended without a result."
+        case "HUB_TRANSLOCATED":
+          message = "macOS opened this editor from a temporary location. Quit it and run the latest suite installer for this editor."
         case "PEER_DENIED":
-          message = "Run this editor’s installer again to reconnect it to Neural Hub."
+          message = "Open the copy of this editor in the same Neural Creative Suite folder as Hub."
         case "LEASE_EXPIRED": message = "This offer expired. Send it again from Hub Activity."
         case "GRANT_REQUIRED": message = "Review access for this editor in Neural Hub."
         case "INVALID_ARTIFACT":

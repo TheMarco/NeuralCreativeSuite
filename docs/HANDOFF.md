@@ -4,9 +4,9 @@
 
 The public x64 kits use the Tauri manager, per-user signed packages, and a desktop release list. See [setup](Desktop%20installation.md), [publishing and native acceptance](Releasing%20on%20Windows%20and%20Linux.md), and [the source pins](../scripts/desktop-sources.json). The Mac release has a separate installer and build number. Earlier test results below describe their respective snapshots.
 
-**Mac suite 0.2.2 · Hub 0.2.0 build 16**
+**Mac suite 0.2.3 · Hub 0.2.0 build 17**
 
-The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.2) uses a separate signed registry and profile from local development builds.
+The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.3) uses a separate signed registry and profile from local development builds.
 
 ## Website, manuals and interactive help
 
@@ -111,6 +111,10 @@ Set `NEURAL_SUITE_GUIDES` to the trusted, verified portable site export before b
 The script refuses an existing destination. It builds the editor apps as inputs and writes **Installers** with one standalone Hub installer and four editor installers. Use the installers for local setup. The raw apps in **Editors** are build inputs. Packaging uses a temporary enrollment unless an explicit development root is supplied. The `Register.command` script is for developers who need to register a complete raw kit. It replaces the whole development enrollment.
 
 Each installer verifies the packages before changing any app, stages Hub before the editor, and atomically publishes the updated registration. A private setup lock coordinates installers and `Register.command`. The broker reads new editor registrations on each connection and keeps the running manager and broker identities fixed. Changing either Hub executable requires the background service to be stopped. If setup is interrupted during a replacement, reopen the installer to recover the previous copy before continuing.
+
+Mac build 17 introduces a shared installation at `/Applications/Neural Creative Suite`. Its public receipt contains only signed application records. The SDK chooses the root using the running executable. Each login retains a private service and profile. The personal choice still uses `~/Applications/Neural Creative Suite`. A move from that folder requires matching installers for all the editors present. Setup rechecks the source before committing, then archives the old suite privately.
+
+A launch lease on the executable protects apps in other login sessions. A shared service also holds a read lease across accounts. Setup takes a short-lived update request lock. When the last connection closes and there are no jobs or help tasks, the service exits. Pre-17 services use their existing five-minute idle timeout. Setup retries automatically. See [Mac release checks](Releasing%20on%20Mac.md).
 
 ### Managing apps from Hub
 

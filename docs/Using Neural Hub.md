@@ -1,10 +1,12 @@
 # Neural Hub for Mac
 
-Suite 0.2.2 includes Neural Hub 0.2.0 build 16. You can update just Hub if you have the 0.2.1 editors. Quitting Hub clears provider sessions. Save your work first.
+Mac suite 0.2.3 includes Neural Hub 0.2.0 build 17 and four rebuilt editors. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub clears provider sessions. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
+
+**All users** installs in **Applications → Neural Creative Suite**. **Only me** installs in **Home → Applications → Neural Creative Suite**. Each Mac account has its own settings and provider connections. To move a personal installation, open **Install Neural Hub** in the complete kit and choose **All users → Move and Update**. Keep the installers together. Setup backs up your original apps and keeps your settings and projects in place.
 
 ## Manage your apps
 
-Open the ZIP, run **Install Neural Hub**, then select **Open Neural Hub**. In **Apps**, select **Install** beside an editor. Hub starts offline. Turn off Offline Mode when prompted to download the editor, or choose the complete kit’s **Installers** folder to stay offline. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor installer includes Hub.
+Open the ZIP and run **Install Neural Hub**. Choose **Show in Finder** to locate the installed apps or **Open Neural Hub** to get started. In **Apps**, select **Install** beside an editor. Hub starts offline. Turn off Offline Mode when prompted to download the editor, or choose the complete kit’s **Installers** folder to stay offline. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor installer includes Hub.
 
 Starting with Mac build 13, Hub checks for newer builds of itself and your installed editors at launch and every six hours while open. Offline Mode keeps the check local. Going online also checks the suite website. Choose **Review Update** to open **Apps**, or **Remind Me Tomorrow** to hide the banner for those builds. A newer build can still appear. Turn off **Settings → Automatically check for updates** to check manually instead. A check never downloads an installer, quits an app or sends your project.
 

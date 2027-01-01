@@ -215,6 +215,132 @@ struct CheckInstaller {
     try lock.close()
     print("Interrupted update recovered and concurrent installation blocked")
 
+    // Simulate a service doing work. Setup may request shutdown but it cannot
+    // take the service lock, and a failed or cancelled attempt must leave no
+    // live request. Simulate the old service releasing the lock on its own.
+    let owner = try FileHandle(forUpdating: home.profile.appendingPathComponent("owner.lock"))
+    try require(flock(owner.fileDescriptor, LOCK_EX | LOCK_NB) == 0, "Service still running")
+    try mustFail("Setup interrupted a busy service") {
+      _ = try ServicePause(home, legacy: false, progress: { _ in }, waitLimit: 0.05)
+    }
+    let request = try FileHandle(forUpdating: home.profile.appendingPathComponent(".neural-update.lock"))
+    try require(flock(request.fileDescriptor, LOCK_EX | LOCK_NB) == 0, "Left a stale update request")
+    try require(flock(request.fileDescriptor, LOCK_UN) == 0, "Release request")
+    var sawRequest = false
+    let missing = home.applications.appendingPathComponent("Missing.app")
+    let legacy = ServicePause.requiresLegacyWait([missing], shared: false)
+    try require(legacy, "Lost the idle wait when a legacy app was moved")
+    let pause = try ServicePause(home, legacy: legacy, progress: { message in
+      sawRequest = message.contains("automatically") &&
+        flock(request.fileDescriptor, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK
+      _ = flock(owner.fileDescriptor, LOCK_UN)
+    }, waitLimit: 1.0)
+    try withExtendedLifetime(pause) {
+      try require(sawRequest, "Setup did not request idle shutdown")
+      try require(flock(owner.fileDescriptor, LOCK_EX | LOCK_NB) != 0, "Service could restart mid-install")
+    }
+    try request.close()
+    try owner.close()
+    print("Setup respected a busy service, cleared its request and continued after idle shutdown")
+
+    #if SUITE_DISTRIBUTION
+      // Simulate the inherited download metadata of a Finder-expanded ZIP.
+      // Only the temporary copy is marked. The original installer must keep
+      // its quarantine and the assessed app must launch at the approved path.
+      let fromWeb = root.appendingPathComponent("Web/Install Neural Hub.app")
+      try fm.createDirectory(at: fromWeb.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try fm.copyItem(at: resources(.hub).deletingLastPathComponent().deletingLastPathComponent(),
+                      to: fromWeb)
+      let webResources = fromWeb.appendingPathComponent("Contents/Resources")
+      let zip = webResources.appendingPathComponent("hub.zip")
+      let attr = "com.apple.quarantine"
+      let mark = "0083;69560000;Safari;" + UUID().uuidString
+      for item in [fromWeb, zip] {
+        try require(setxattr(item.path, attr, mark, mark.utf8.count, 0, 0) == 0,
+                    "Couldn’t simulate a downloaded installer")
+      }
+      try SetupFiles.verify(fromWeb, identifier: Product.hub.installerIdentifier)
+      let webSetup = try Installation(resources: webResources, locations: location("Downloaded"))
+      let web = try webSetup.install()
+      try require(getxattr(zip.path, attr, nil, 0, 0, 0) > 0 &&
+                  getxattr(fromWeb.path, attr, nil, 0, 0, 0) > 0 &&
+                  getxattr(web[0].target.path, attr, nil, 0, 0, 0) < 0 && errno == ENOATTR,
+                  "The installed Hub inherited the outer download’s temporary launch metadata")
+      print("Downloaded installer retained its quarantine and Gatekeeper approved the staged Hub")
+
+      let local = location("MovePersonal")
+      let global = root.appendingPathComponent("Machine/Applications")
+      try fm.createDirectory(at: global, withIntermediateDirectories: true)
+      let machine = InstallLocations(
+        applications: global.appendingPathComponent("Neural Creative Suite"), profile: local.profile,
+        otherHubFolders: [], shared: true)
+      let fresh = try Installation(resources: resources(.hub), locations: machine)
+      let prior = try Installation(resources: resources(available.last!), locations: local)
+      _ = try prior.install()
+      let sentinel = local.profile.appendingPathComponent("keep-me.txt")
+      try Data("private".utf8).write(to: sentinel)
+      let oldState = try Enrollment.load(local.enrollment)
+      if available.count > 1 {
+        try mustFail("Partial move would break an installed editor") {
+          _ = try fresh.movingPersonalApps(using: root)
+        }
+        let missing = local.applications.appendingPathComponent(available.last!.file)
+        let trash = root.appendingPathComponent("Removed \(available.last!.file)")
+        try fm.moveItem(at: missing, to: trash)
+        let remaining = try fresh.movingPersonalApps(using: root)
+        try require(try remaining.plan().map(\.product) == [.hub],
+                    "A removed editor blocked migration or would be reinstalled")
+        try fm.moveItem(at: trash, to: missing)
+      }
+      let personalPlan = try fresh.movingPersonalApps(using: folder)
+      try require(personalPlan.migrating, "Missing migration")
+      let surprise = local.applications.appendingPathComponent("family.movie")
+      try Data("unrelated".utf8).write(to: surprise)
+      try mustFail("Moving a folder with unrelated files") { _ = try personalPlan.install() }
+      try require(try Enrollment.load(local.enrollment) == oldState && fm.fileExists(atPath: surprise.path),
+                  "Preparation modified the personal installation")
+      try fm.removeItem(at: surprise)
+      let oldManager = local.applications.appendingPathComponent(Product.hub.file)
+      let active = try FileHandle(forReadingFrom: oldManager.appendingPathComponent("Contents/MacOS/neural-manager"))
+      try require(flock(active.fileDescriptor, LOCK_SH | LOCK_NB) == 0, "Lock the editor in another login")
+      try mustFail("Replaced a running app in another login session") {
+        try AppReplacement().reserve(.hub, at: oldManager)
+      }
+      try active.close()
+      let migrated = try await Task.detached {
+        try personalPlan.install { message in
+          if message == "Finishing installation…" { withUnsafeCurrentTask { $0?.cancel() } }
+        }
+      }.value
+      let published = try Enrollment.load(machine.enrollment)
+      try require(Set(published.builds.map(\.role)) == Set(oldState.builds.map(\.role)) &&
+        migrated.allSatisfy { $0.target.deletingLastPathComponent().path == machine.applications.path },
+        "Migration lost a registered app")
+      try require(try Data(contentsOf: sentinel) == Data("private".utf8) &&
+        !fm.fileExists(atPath: local.applications.path) && !fm.fileExists(atPath: local.enrollment.path),
+        "Settings moved or stale registration remains")
+      let backups = try fm.contentsOfDirectory(atPath: local.profile.path).filter { $0.hasSuffix(".noindex") }
+      try require(backups.count == 1 && fm.fileExists(atPath:
+        local.profile.appendingPathComponent(backups[0]).appendingPathComponent(Product.hub.file).path),
+        "The previous installation was not preserved")
+      for path in [machine.enrollment, machine.applications.appendingPathComponent(".neural-service.lock")] {
+        var info = stat()
+        try require(lstat(path.path, &info) == 0 && info.st_mode & 0o777 == 0o644,
+                    "Missing read-only access for other accounts")
+      }
+      let second = InstallLocations(applications: machine.applications, profile: location("Second").profile,
+                                    otherHubFolders: [], shared: true)
+      try require(try Enrollment.load(second.enrollment) == published && !fm.fileExists(atPath: second.profile.path),
+                  "Sharing app identities created or shared profile data")
+      try require(try fresh.plan().allSatisfy { $0.action == .keep }, "Unexpected shared reinstallation")
+      for app in migrated {
+        let held = try FileHandle(forReadingFrom: app.target.appendingPathComponent("Contents/MacOS/" + app.product.executable))
+        try require(flock(held.fileDescriptor, LOCK_SH | LOCK_NB) == 0, "Launch lease leaked after install")
+        try held.close()
+      }
+      print("Personal install migrated with a backup, isolated profile and shared signed identities")
+    #endif
+
     guard let editor = available.dropFirst().first else { return }
     let downloads = root.appendingPathComponent("Downloads")
     try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
@@ -371,6 +497,18 @@ struct CheckInstaller {
         check.terminationStatus == 0 && broker.isRunning,
         "Signed manager could not verify the installed broker and editors")
       print("Authenticated the installed manager and broker in a temporary Mac account folder")
+      if (Int(standalone.package.hub.build) ?? 0) >= 17 {
+        let started = ProcessInfo.processInfo.systemUptime
+        let update = try ServicePause(shared, legacy: false, progress: { _ in })
+        for _ in 0..<50 where broker.isRunning {
+          try await Task.sleep(nanoseconds: 40_000_000)
+        }
+        try withExtendedLifetime(update) {
+          try require(!broker.isRunning && broker.terminationReason == .exit &&
+            broker.terminationStatus == 0, "Service did not exit cleanly")
+        }
+        print("Signed idle service closed for setup in \(Int((ProcessInfo.processInfo.systemUptime - started) * 1000)) ms")
+      }
     #endif
     let external = location("Reuse")
     let reuse = InstallLocations(

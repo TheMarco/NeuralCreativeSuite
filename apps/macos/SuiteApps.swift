@@ -291,7 +291,7 @@ struct AppReview: View {
       }
       Text(
         isHub
-          ? "The installer will open and Neural Hub will quit. Closing Hub ends your provider sessions. Allow up to five minutes for the service to stop."
+          ? "The installer will open and Neural Hub will quit. Closing Hub ends your provider sessions. Setup asks the background service to close when idle."
           : review.installed == nil
             ? "This installs \(name) for your Mac account. It will use the copy of Neural Hub already running."
             : "Save your work and quit \(name) before updating. The other editors will stay in place."

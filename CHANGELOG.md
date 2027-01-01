@@ -1,5 +1,13 @@
 # Neural Hub changes
 
+## Suite 0.2.3 · Apple silicon Mac
+
+- Choose **All users** to install in Applications, or **Only me** to install in your home folder. Settings, models and provider connections stay private to each account.
+- Move an existing installation with the complete Mac kit. Setup checks each editor before switching and keeps a backup of the previous personal apps.
+- Fixed a Finder launch problem where macOS could open a signed app from a temporary location and Hub would reject its registration. Setup checks each app with Gatekeeper before publishing it.
+- Setup asks the background service to exit when idle. It waits for an older service automatically and protects apps running in another Mac login.
+- Hub 0.2.0 build 17 and all four Mac editors use the updated registration checks. The Windows and Linux downloads remain on suite 0.2.2.
+
 ## Suite 0.2.2 · Windows x64 and Linux x86-64
 
 The [complete kits](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2) bring Neural Hub 0.2.0 build 1 to Windows and Ubuntu 24.04. Each kit includes OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. Extract everything and open **Installer → Install Neural Hub**.

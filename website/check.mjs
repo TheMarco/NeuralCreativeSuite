@@ -119,10 +119,13 @@ const check=async(engine,browser)=>{
         }
       }
       if(os==="mac"){
-        assert((await page.getAttribute("#get-hub","href")).endsWith("/Install-Neural-Hub-0.2.0-macOS-arm64.zip"));
-        assert((await page.getAttribute("#get-kit","href")).endsWith("/Neural-Creative-Suite-0.2.2-macOS-arm64.zip"));
+        const base="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.3/";
+        assert.equal(await page.getAttribute("#get-hub","href"),base+"Install-Neural-Hub-0.2.0-macOS-arm64.zip");
+        assert.equal(await page.getAttribute("#get-kit","href"),base+"Neural-Creative-Suite-0.2.3-macOS-arm64.zip");
+        assert(list.every(h=>h.startsWith(base+"Install-") && h.endsWith("-macOS-arm64.zip")));
+      }else{
+        assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));
       }
-      assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="mac"?/\/NeuralCreativeSuite\/releases\/download\/v0\.2\.2\/Install-.+-macOS-arm64\.zip$/:os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));
       if(engine==="chrome"&&os==="mac"){
         for(const id of ["hub","downloads","guides","faq"]){
           await page.evaluate(id=>document.getElementById(id).scrollIntoView(),id);

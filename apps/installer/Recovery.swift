@@ -1,6 +1,25 @@
 import AppKit
 import Foundation
 
+// Take the opposite side of the launch lease before replacing a bundle.
+// The lock follows the inode during rename and works across Mac accounts.
+final class AppReplacement {
+  private var files = [FileHandle]()
+
+  func reserve(_ product: Product, at bundle: URL) throws {
+    guard try SetupFiles.present(bundle) else { return }
+    let binary = bundle.appendingPathComponent("Contents/MacOS/" + product.executable)
+    let fd = open(binary.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+    var info = stat()
+    guard fd >= 0, fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+          flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+      if fd >= 0 { close(fd) }
+      throw SetupError("Setup can’t replace \(product.name). Quit it in every Mac account, then try again.")
+    }
+    files.append(FileHandle(fileDescriptor: fd, closeOnDealloc: true))
+  }
+}
+
 // All destinations are derived from a fixed product name inside the managed
 // suite folder. A journal must never supply a path to delete, move, or launch.
 struct InstallTransaction: Codable {

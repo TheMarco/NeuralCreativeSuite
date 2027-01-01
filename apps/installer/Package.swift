@@ -10,7 +10,7 @@ enum SetupChannel {
   #if SUITE_DISTRIBUTION
     static let domain = "stable"
     static let suffix = ""
-    static let notice = "For this Mac account only   ·   Developer ID signed"
+    static let notice = "Developer ID signed"
     static let review = "Hub checks the developer signature and the contents of this installer."
     static let publicKey = "f45a7c2223ac2486cc72556ebb01d00472bcc5960ca945877388145273360afc"
     static let requirement =
@@ -103,6 +103,7 @@ enum Product: String, Codable, CaseIterable {
 }
 
 struct Enrollment: Codable, Equatable {
+  static let machineFile = ".neural-enrollment.json"
   struct Build: Codable, Equatable {
     let role: String
     let path: String
@@ -128,8 +129,21 @@ struct Enrollment: Codable, Equatable {
       throw SetupError("The existing Hub registration is unreadable. It has been left in place.")
     }
     #if SUITE_DISTRIBUTION
-      let home = (0..<4).reduce(file) { value, _ in value.deletingLastPathComponent() }
-      let apps = home.appendingPathComponent("Applications/Neural Creative Suite")
+      let apps: URL
+      if file.lastPathComponent == machineFile {
+        apps = file.deletingLastPathComponent()
+        var folder = stat()
+        var receipt = stat()
+        guard SetupFiles.canonical(apps)?.path == apps.path,
+          lstat(apps.path, &folder) == 0, folder.st_mode & S_IFMT == S_IFDIR,
+          lstat(file.path, &receipt) == 0, receipt.st_mode & S_IFMT == S_IFREG,
+          receipt.st_nlink == 1, folder.st_uid == receipt.st_uid,
+          (folder.st_mode | receipt.st_mode) & 0o022 == 0
+        else { throw SetupError("Check the permissions on the shared suite folder.") }
+      } else {
+        let home = (0..<4).reduce(file) { value, _ in value.deletingLastPathComponent() }
+        apps = home.appendingPathComponent("Applications/Neural Creative Suite")
+      }
       let core = state.builds.filter { Product.hub.binaries[$0.role] != nil }
       guard core.count == Product.hub.binaries.count,
         Set(core.map { $0.version.split(separator: "@").first }).count == 1,

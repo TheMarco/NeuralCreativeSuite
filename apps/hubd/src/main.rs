@@ -21,6 +21,8 @@ use tokio::{
     time::timeout,
 };
 type Db = Arc<Mutex<Hub>>;
+#[cfg(target_os = "macos")]
+mod mac_update;
 struct Server {
     db: Db,
     help: help::Service,
@@ -273,6 +275,8 @@ async fn main() -> io::Result<()> {
     }
     let root = platform::root()?;
     let _guard = lock(&root)?;
+    #[cfg(target_os = "macos")]
+    let update = mac_update::Guard::acquire(&root)?;
     let reg = Registry::load(&root)?;
     if reg
         .identify(&std::env::current_exe()?.canonicalize()?)?
@@ -335,6 +339,8 @@ async fn main() -> io::Result<()> {
             } else {
                 #[cfg(any(target_os="linux",windows))]
                 if platform::desktop::update_requested(&root) {break;}
+                #[cfg(target_os="macos")]
+                if update.requested() {break;}
                 if idle.elapsed().as_secs()>=300 {break;}
             }
         }

@@ -94,8 +94,11 @@ struct HubFailure: LocalizedError {
     case "SCHEMA_CHANGED":
       return "The service changed its response. A compatible update is required."
     case "PROVIDER_TIMEOUT": return "The provider did not respond in time."
-    case "PEER_DENIED":
-      return "This build is not enrolled. Reinstall the matching Hub and editor builds."
+    case "PEER_DENIED", "HUB_TRANSLOCATED":
+      if code == "HUB_TRANSLOCATED" || Bundle.main.bundleURL.pathComponents.contains("AppTranslocation") {
+        return "macOS opened Hub from a temporary location. Quit Hub, run the latest Install Neural Hub, then choose Open Neural Hub. Your projects and settings stay in place."
+      }
+      return "Hub couldn’t verify this copy. Quit the suite, then open Neural Hub from the Neural Creative Suite folder in Applications. If you installed for yourself, use Home → Applications."
     default: return "Neural Hub couldn’t complete this request (\(code))."
     }
   }
