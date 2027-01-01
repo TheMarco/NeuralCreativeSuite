@@ -143,7 +143,8 @@ struct Submission: Identifiable {
 }
 @MainActor @Observable final class Model {
   let broker = Broker()
-  let apps = ManageApps()
+  // A separate IPC session keeps update checks from delaying editor requests.
+  let apps = ManageApps { try await Broker().call("updates.check", as: PublishedApps.self) }
   var serverSheet: SetupRoute?
   var showHelp = false
   var serverSearch = ""

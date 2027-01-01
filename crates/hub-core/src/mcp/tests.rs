@@ -13,6 +13,23 @@ fn database(online: bool) -> (tempfile::TempDir, Db) {
     }
     (d, Arc::new(Mutex::new(hub)))
 }
+#[tokio::test]
+async fn update_checks_require_the_manager_no_arguments_and_online_mode() {
+    let (_d, db) = database(false);
+    assert_eq!(
+        mac_updates(db.clone(), "manager", &json!({})).await,
+        Err(OFFLINE)
+    );
+    assert_eq!(
+        mac_updates(db.clone(), "chroma", &json!({})).await,
+        Err(Error("PEER_DENIED"))
+    );
+    assert_eq!(
+        mac_updates(db, "manager", &json!({"url":"https://example.com"})).await,
+        Err(BAD)
+    );
+}
+
 #[test]
 fn catalog_profiles_cover_every_server_and_pin_destinations() {
     let v = profiles::definitions().unwrap();
