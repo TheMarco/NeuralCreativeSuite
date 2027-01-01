@@ -32,6 +32,11 @@ import SwiftUI
     _ = NSApplication.shared
     NSApp.setActivationPolicy(.accessory)
     let source = "scripts/help-fixture/"
+    let registry = try String(contentsOfFile: source + "host.json", encoding: .utf8)
+    precondition(GuideSession.matchesApp(registry: registry, bundled: true, version: "1.0"))
+    precondition(!GuideSession.matchesApp(registry: registry, bundled: true, version: "1.1"))
+    precondition(!GuideSession.matchesApp(registry: registry, bundled: true, version: nil))
+    precondition(GuideSession.matchesApp(registry: registry, bundled: false, version: "16.0"))
     let model = GuideSession(
       editor: "Audio", registry: try String(contentsOfFile: source + "host.json", encoding: .utf8),
       book: try String(contentsOfFile: source + "book.json", encoding: .utf8))
@@ -59,7 +64,9 @@ import SwiftUI
     model.show()
     try await wait(model)
     precondition(!model.presented && model.guide?.current.target == "wave")
-    model.move(1)
+    model.completed("unrelated")
+    precondition(model.guide?.bookmark.index == 0)
+    model.completed("wave")
     try await wait(model)
     precondition(model.guide?.current.target == "wave" && model.guide?.current.ready == false)
     model.update(document: "session", flags: ["range"])

@@ -527,5 +527,15 @@ export function createGuide({editor, manual, hub, reveal=()=>{}, resolve}) {
       if (navigating) void follow(navigating.topic,navigating.index,true);
     }
   }
-  return {open, finish, dispose, update};
+  // Only the editor can confirm success. A click or lost selection alone
+  // cannot tell the guide whether an operation was applied or cancelled.
+  function completed(target) {
+    if (mode!=='guide' || busy || !lesson) return;
+    const {source, bookmark, steps}=lesson;
+    const step=steps[bookmark.index];
+    if (step.ready && step.target===target && bookmark.index+1<steps.length) {
+      void follow(source.id,bookmark.index+1);
+    }
+  }
+  return {open, finish, dispose, update, completed};
 }

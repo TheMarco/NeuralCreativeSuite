@@ -79,18 +79,27 @@
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var liveRequest: (topic: String, index: Int)?
 
-    /// The SDK matches the registry to the host build. For a command-line
-    /// test harness without an Info.plist use the registry's version.
+    /// A command-line harness can have its own unrelated Info.plist.
+    /// Real app bundles must include an exact marketing version.
+    static func matchesApp(registry: String, bundled: Bool, version: String?) -> Bool {
+      guard
+        let host = try? JSONSerialization.jsonObject(with: Data(registry.utf8))
+          as? [String: Any], let expected = host["version"] as? String,
+        host["platform"] as? String == "mac"
+      else { return false }
+      return !bundled || version == expected
+    }
+
     public init(editor: String, registry: String, book: String) {
       self.editor = editor
       self.registry = registry
       self.book = book
-      let expected =
-        (try? JSONSerialization.jsonObject(with: Data(registry.utf8))
-        as? [String: Any])?["version"] as? String
-      let version =
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-      self.compatible = expected != nil && (version == nil || expected == version)
+      let bundle = Bundle.main
+      self.compatible = Self.matchesApp(
+        registry: registry,
+        bundled: bundle.bundleURL.pathExtension.lowercased() == "app"
+          || (bundle.object(forInfoDictionaryKey: "CFBundlePackageType") as? String) == "APPL",
+        version: bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
     }
 
     public func open() {
@@ -224,6 +233,13 @@
     func show() {
       guard let a = guide ?? turns.last?.reply.answer else { return }
       follow(a.source.id, at: a.bookmark.index)
+    }
+
+    /// Call only after a user action succeeded. A destructive operation can
+    /// consume a selection, so advance before processing the new context.
+    public func completed(_ target: String) {
+      guard !presented, guide?.current.target == target else { return }
+      move(1)
     }
 
     func move(_ distance: Int) {

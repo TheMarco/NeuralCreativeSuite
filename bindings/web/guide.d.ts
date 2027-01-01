@@ -2,6 +2,7 @@
 export interface Guide {
   open(): void;
   finish(): void;
+  completed(target: string): void;
   dispose(): void;
   update(documentKey: unknown, flags?: string[]): void;
 }

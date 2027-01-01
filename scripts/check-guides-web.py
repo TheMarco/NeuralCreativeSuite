@@ -106,7 +106,9 @@ test = r"""
  await click('Show me');
  check(!dialog.open && !card.hidden && !outline.hidden && reveals.at(-1)==='wave','first step');
  check(initial.length===1 && initial[0].hidden && initial[0].left,'card positioned before measuring');
- await click('Next','aside');
+ guide.completed('unrelated');await wait();
+ check(card.textContent.includes('Select the loud words'),'unrelated edit');
+ guide.completed('wave');await wait();
  check(!card.hidden && card.textContent.includes('Get ready') && reveals.join()==='wave,wave','reveal same target');
  guide.update(doc,['range']);await wait();
  check(reveals.at(-1)==='volume' && !card.textContent.includes('Get ready'),'range becomes ready');
