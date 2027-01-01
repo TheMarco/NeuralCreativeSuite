@@ -3,6 +3,7 @@
 .DS_Store
 /apps/manager/gen/
 /dist/
+/.preview-worktrees/
 .env
 .env.*
 *.p12

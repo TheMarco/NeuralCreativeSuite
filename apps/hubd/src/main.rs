@@ -253,6 +253,7 @@ async fn main() -> io::Result<()> {
         libc::umask(0o077);
     }
     let root = platform::root()?;
+    let _guard = lock(&root)?;
     let reg = Registry::load(&root)?;
     if reg
         .identify(&std::env::current_exe()?.canonicalize()?)?
@@ -261,7 +262,6 @@ async fn main() -> io::Result<()> {
     {
         return Err(platform::denied());
     }
-    let _guard = lock(&root)?;
     let socket = platform::endpoint(&root)?;
     #[cfg(unix)]
     let listener = {

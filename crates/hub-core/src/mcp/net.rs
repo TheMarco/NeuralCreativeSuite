@@ -112,7 +112,7 @@ pub(super) async fn client(url: &Url, local: bool) -> Result<Client> {
     Client::builder()
         .no_proxy()
         .https_only(!local)
-        .user_agent("NeuralHub/0.1.0")
+        .user_agent(concat!("NeuralHub/", env!("CARGO_PKG_VERSION")))
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())
         .resolve_to_addrs(host, &addresses)

@@ -11,7 +11,10 @@ public enum NeuralHub {
     try await Task.detached(priority: .userInitiated) {
       let unavailable = NSError(
         domain: "NeuralHub", code: 1,
-        userInfo: [NSLocalizedDescriptionKey: "Install or reconnect Neural Hub to continue."])
+        userInfo: [
+          NSLocalizedDescriptionKey:
+            "Neural Hub is unavailable. Run this editor’s installer again to restore the shared Hub."
+        ])
       guard let raw = hub_compose(kinds.joined(separator: ","), existing) else { throw unavailable }
       defer { hub_string_free(raw) }
       let bytes = Data(String(cString: raw).utf8)
@@ -24,7 +27,8 @@ public enum NeuralHub {
         case "NO_PENDING_OFFER": message = "No media is waiting for this editor."
         case "ALREADY_RECEIVED": message = "This item has already been received."
         case "REQUEST_ENDED": message = "The creation request ended without a result."
-        case "PEER_DENIED": message = "This build needs to be enrolled with Neural Hub."
+        case "PEER_DENIED":
+          message = "Run this editor’s installer again to reconnect it to Neural Hub."
         case "LEASE_EXPIRED": message = "This offer expired. Send it again from Hub Activity."
         case "GRANT_REQUIRED": message = "Review access for this editor in Neural Hub."
         case "INVALID_ARTIFACT":
@@ -79,7 +83,42 @@ extension NeuralHub {
 }
 
 #if os(macOS)
+  import AppKit
   import SwiftUI
+
+  /// Always present in the Mac app menu, including when no project is open.
+  public struct HubConnectionCommands: Commands {
+    public init() {}
+
+    public var body: some Commands {
+      CommandGroup(after: .appSettings) {
+        Button("Manage Hub Connections…") {
+          Task { @MainActor in
+            if await !NeuralHub.openConnections() {
+              let alert = NSAlert()
+              alert.messageText = "Couldn’t Open Neural Hub"
+              alert.informativeText = NeuralHub.reconnectMessage
+              alert.runModal()
+            }
+          }
+        }
+      }
+      CommandGroup(after: .help) {
+        if let guide = Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html") {
+          Button("Neural Hub Help") { NSWorkspace.shared.open(guide) }
+        }
+      }
+    }
+  }
+
+  extension NeuralHub {
+    fileprivate static let reconnectMessage =
+      "Run this editor’s installer again to restore Neural Hub and reconnect the editor. Your projects won’t change."
+
+    fileprivate static func openConnections() async -> Bool {
+      await Task.detached(priority: .userInitiated) { hub_open_connections() }.value
+    }
+  }
 
   /// Shared native control. Navigation cannot grant access or run an operation.
   public struct HubConnectionsButton: View {
@@ -93,8 +132,7 @@ extension NeuralHub {
       Button {
         opening = true
         Task {
-          let opened = await Task.detached(priority: .userInitiated) { hub_open_connections() }
-            .value
+          let opened = await NeuralHub.openConnections()
           opening = false
           unavailable = !opened
         }
@@ -111,7 +149,7 @@ extension NeuralHub {
       .alert("Couldn’t Open Neural Hub", isPresented: $unavailable) {
         Button("OK", role: .cancel) {}
       } message: {
-        Text("Open the matching build of Neural Hub and check this editor’s registration.")
+        Text(NeuralHub.reconnectMessage)
       }
     }
   }

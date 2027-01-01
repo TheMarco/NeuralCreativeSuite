@@ -1,5 +1,9 @@
 # Neural Hub for Mac
 
+## Open Hub from any editor
+
+In a Mac pilot build, click the editor’s name next to the Apple logo and choose **Manage Hub Connections…**. This works before opening a project. All four apps open the same provider list.
+
 ## Connect a provider
 
 1. Open **Neural Hub** and click **Connections** in the sidebar. Search by provider name or scroll through the 14 providers. Click **Connect…** on the one you want.
@@ -38,4 +42,4 @@ The other providers currently support connecting and inspecting their tools in H
 
 If Hub cannot reach a provider, check **Settings → Offline Mode** and the exact MCP address. If a server rejects a credential, use the account for that server. Click **?** for help. If two editors are waiting, choose the intended one under **Waiting for you**.
 
-This is a local development kit. Keep the app and its four pilot editors together. To refresh their registration, close the pilot apps and run **Register.command** from this folder. Keep original editor installations and project backups during the pilot.
+For an installed pilot, rerun the editor’s installer to repair a missing Hub. The separate raw development kit includes **Register.command** for registering that kit as a whole. Keep the original editor installations and project backups during the pilot.

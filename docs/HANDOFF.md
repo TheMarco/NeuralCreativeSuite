@@ -4,17 +4,17 @@
 
 ## Sources and build identity
 
-Hub, client and Swift module are development version 0.1.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The editor marketing versions below come from the built Info.plist files. The checkout hashes identify local work and do not imply an upstream tag.
+Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the preview kit. Each editor uses the `codex/neural-hub-preview` branch. The base revisions identify the pre-integration source. The preview versions have no release tags.
 
-| Product and development bundle ID | Starting revision | Local changes |
+| Product | Development bundle ID | Base revision |
 |---|---|---|
-| Neural Hub 0.1.0 · `studio.neural.hub.development` | This repository | Broker, native SwiftUI manager and SDK |
-| NeuralChroma Mac 1.7.3 · `org.neuralchroma.studio.swiftui` | `537057331dca` | `bbcb762d9e7f`, `c32291d` and the two working-tree hooks below |
-| NeuralVektor 1.1.0 · `com.aianddesign.neuralvektor` | `ce78b1332184` | `15b0bc188eb9`, `b4d6a136d8` |
-| Audacity Studio 4.1.1 · `org.audacityteam.audacity-studio` | `ab18e7d905f4` | `d5584654338d`, `cc4a64950` |
-| OVP Studio 0.9.0 · `org.ovp.studio.macos` | `790c826bb511` | `d2e95e171872`, `d5ebd6b` |
+| Neural Hub 0.2.0 | `studio.neural.hub.development` | This repository |
+| [NeuralChroma Mac 1.8.0](https://github.com/TheMarco/NeuralChroma/tree/codex/neural-hub-preview) | `org.neuralchroma.studio.swiftui` | `537057331dca` |
+| [NeuralVektor 1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/codex/neural-hub-preview) | `com.aianddesign.neuralvektor` | `ce78b1332184` |
+| [Audacity Studio 4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub-preview) | `org.audacityteam.audacity-studio` | `ab18e7d905f4` |
+| [OVP Studio 0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub-preview) | `org.ovp.studio.macos` | `790c826bb511` |
 
-Vektor's local baseline had advanced from the design's `cc1562591ec2`. The final Mac shell includes subsequent navigation work from `909a39c9c6`. Chroma's new Mac shell was being developed concurrently. Its `modernization/macos/Dock.swift` and `modernization/packaging/build_macos_release.sh` contain the Hub hooks alongside that work. [The two integration hunks](chroma-macos.patch) are saved here and already present locally. The patch requires the in-progress SwiftUI shell. It cannot reconstruct that shell from the older baseline. A reverse check verifies the current hooks without modifying either file.
+Use the complete Chroma preview branch. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
 
 **Legacy call sites removed — none.** Keep Chroma's direct transports, OAuth, stdio and recipe resolution, Vektor provider sessions, and both Audacity clients until their separate compatibility tests pass. OVP received no provider client or new V5 command. Its project import remains the authority. Inbound editing agents keep their existing boundaries. The pilot does not reroute a failed Hub request to an old client.
 
@@ -33,19 +33,24 @@ O="$HOME/src/OVP-Studio"
 export NEURAL_CHROMA_CATALOG="$C/modernization/desktop/src/utils/mcpIntelligence.ts"
 export RUSTUP_TOOLCHAIN=1.100.0
 export CHROMA_MAC_APP="$C/_build-mac15/swiftui/NeuralChroma Mac.app"
-export VEKTOR_MAC_APP="$H/dist/Neural Hub Pilot/Editors/NeuralVektor.app"
+# Use the editor’s regular build and its current engine by default.
+unset VEKTOR_MAC_APP
 export STUDIO_AUDIO_PYTHON="$A/swiftui/build-engine/studio-audio-env/bin/python"
 export NEURAL_HUB_DEV_ROOT="$(mktemp -d)"
 export NEURAL_HUB_MAC_DIR="$(mktemp -d)/Neural Hub Pilot"
-git -C "$C" apply --reverse --check "$H/docs/chroma-macos.patch"
 scripts/suite-macos.sh "$C" "$V" "$A" "$O"
+scripts/check-installers-macos.sh "$NEURAL_HUB_MAC_DIR/Installers"
 scripts/check-intake-macos.sh
 "$C/_build-mac15/modernization/swift-worker-check" \
   "$NEURAL_HUB_MAC_DIR/Editors/NeuralChroma Mac.app/Contents" \
   "$C/modernization/fixtures/f0/f0.xcf"
 ```
 
-The script refuses an existing destination. It stages app bundles there, verifies code signatures and enrolls the broker, manager and four SDK-bearing executables. The isolated root above applies to processes launched from that shell. To use a new folder from Finder, quit pilot apps, let the broker exit, then run that folder's **Register.command** with `NEURAL_HUB_DEV_ROOT` unset. This replaces the development enrollment for that user. Re-register all roles after any move or rebuild. The kit in `dist/Neural Hub Pilot` is already enrolled.
+The script refuses an existing destination. It builds the editor apps as inputs and writes **Installers** with one standalone Hub installer and four editor installers. Use the installers for local setup. The raw apps in **Editors** are build inputs. Packaging uses a temporary enrollment unless an explicit development root is supplied. The `Register.command` script is for developers who need to register a complete raw kit. It replaces the whole development enrollment.
+
+Each installer verifies the packages before changing any app, stages Hub before the editor, and atomically publishes the updated registration. A private setup lock coordinates installers and `Register.command`. The broker reads new editor registrations on each connection and keeps the running manager and broker identities fixed. Changing either Hub executable requires the background service to be stopped. If setup is interrupted during a replacement, reopen the installer to recover the previous copy before continuing.
+
+These checks apply to the development profile only. Ad hoc signatures and local enrollment cannot establish a public publisher’s identity. The distribution build needs its own trust chain and stable signed registration.
 
 ## Verification and evidence
 
@@ -102,13 +107,13 @@ The host has substantially more memory than the 8 GiB reference Mac. These measu
 
 ## Release decision
 
-**Hub is a required dependency for the new editor installers.** A compatible installed Hub should be reused. Canceling installation of a required Hub cancels editor installation. Standalone development builds and existing releases retain their behavior. No compatibility sunset is scheduled. The 26 scenario groups in the design require evidence on shipping variants. The current checks cover individual behaviors within those groups. The release gate remains open.
+**Hub is a required dependency for the new Mac preview installers.** They reuse a compatible installed Hub. Canceling installation of a required Hub cancels editor installation. Standalone development builds and existing releases retain their behavior. No compatibility sunset is scheduled. The 26 scenario groups in the design require evidence on shipping variants. The current checks cover individual behaviors within those groups. The release gate remains open.
 
 | Scope | Evidence still required for release |
 |---|---|
 | All platforms | Signed installer and SDK packages, pinned release dependencies, production identity and vault validation, catalog signing and recovery, install and upgrade tests, independent inbound-agent smoke tests, simultaneous restart and mixed-version testing |
-| Provider accounts | A complete browser OAuth exchange, key and session lifetime UI, tenant selection, real transfer of credential ownership, custom HTTP and stdio review, certified uploads and paid adapters, end-to-end billing reconciliation and fair scheduling under load |
-| Chroma | Land the native shell and two hooks together. Reconcile real configuration variants, disabled and custom records, aliases, masks, old recipes and chain steps. Exercise crash recovery at every vault and journal boundary. |
+| Provider accounts | Certify each provider with real test accounts, exercise session expiry and tenant selection, test ownership transfer and reconnect across restarts, verify uploads and paid adapters, end-to-end billing reconciliation and fair scheduling under load |
+| Chroma | Reconcile real configuration variants, disabled and custom records, aliases, masks, old recipes and chain steps. Exercise crash recovery at every vault and journal boundary. |
 | Vektor | Certify a constrained paid vector operation and the complete hostile-response matrix. Existing chat, native tracing and inbound tools stay local. |
 | Audacity | Verify both storage contracts, guided provider coverage, sample-aligned multi-stem imports, rename and undo behavior, live recording stress and matched dropout measurements. |
 | OVP | Exercise project switches and branch changes during import, interrupted project commits, agent pause and revocation, and licensed externally generated media on each shell. Keep approval and placement inside OVP. |

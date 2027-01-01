@@ -29,3 +29,5 @@ jobs:
           scripts/pilot-macos.sh
           codesign --verify --strict --deep 'dist/Neural Hub Pilot/Neural Hub.app'
           scripts/check-intake-macos.sh
+          python3 scripts/package-installers-macos.py --hub 'dist/Neural Hub Pilot/Neural Hub.app' --output "$RUNNER_TEMP/Installers"
+          scripts/check-installers-macos.sh "$RUNNER_TEMP/Installers"

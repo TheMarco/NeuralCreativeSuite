@@ -103,7 +103,7 @@ async fn post(
         .header("Accept", "application/json, text/event-stream")
         .header("MCP-Protocol-Version", version);
     if modern {
-        params["_meta"] = json!({"io.modelcontextprotocol/protocolVersion":version,"io.modelcontextprotocol/clientInfo":{"name":"NeuralHub","version":"0.1.0"},"io.modelcontextprotocol/clientCapabilities":{}});
+        params["_meta"] = json!({"io.modelcontextprotocol/protocolVersion":version,"io.modelcontextprotocol/clientInfo":{"name":"NeuralHub","version":env!("CARGO_PKG_VERSION")},"io.modelcontextprotocol/clientCapabilities":{}});
         req = req.header("Mcp-Method", method);
         if let Some(name) = params["name"].as_str() {
             req = req.header("Mcp-Name", name)
@@ -182,7 +182,7 @@ async fn discover(client: &reqwest::Client, name: &str) -> Result<bool> {
     let modern = match post(client, true, "server/discover", json!({})).await {
         Ok(r) if r["capabilities"]["tools"].is_object() => true,
         Err(Error("LEGACY_ONLY")) => {
-            let info=post(client,false,"initialize",json!({"protocolVersion":LEGACY,"clientInfo":{"name":"NeuralHub","version":"0.1.0"},"capabilities":{}})).await?;
+            let info=post(client,false,"initialize",json!({"protocolVersion":LEGACY,"clientInfo":{"name":"NeuralHub","version":env!("CARGO_PKG_VERSION")},"capabilities":{}})).await?;
             if info["protocolVersion"] != LEGACY || !info["capabilities"]["tools"].is_object() {
                 return Err(Error("VERSION_MISMATCH"));
             }

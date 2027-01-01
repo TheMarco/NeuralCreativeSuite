@@ -1,0 +1,18 @@
+# Neural Hub changes
+
+## 0.2.0 · Neural Creative Suite preview
+
+The four Mac editors now share the same **Manage Hub Connections…** command in the application menu. Choose **Help → Neural Hub Help** for the offline guide. The preview works with NeuralChroma 1.8.0, NeuralVektor 1.2.0, Audacity Studio 4.2.0 and OVP Studio 0.10.0.
+
+- An editor installer includes the SwiftUI Hub. If it is missing, setup installs both together or cancels both. A compatible existing copy can be reused. Later editor installations preserve previous registrations.
+- Setup checks signatures, package contents and available versions, coordinates with other installers and recovers interrupted replacements. A running broker accepts additional editor registrations.
+- **Connections** offers 14 providers and custom MCP servers. Select an editor to see which actions are available. Start in that editor to review the result in the right document.
+- [Mac installation](docs/Installing%20on%20Mac.md) and [first project](docs/Using%20Neural%20Hub.md) cover setup, the offline tools and handoff into OVP.
+
+### Preview limits
+
+This is a source preview. Local Mac builds use development signatures. Credentials are kept for the active Hub session. Existing accounts and paid workflows stay in the editors. The [engineering notes](docs/HANDOFF.md) describe verification and the remaining work before public distribution.
+
+## 0.1.0 · Initial pilot
+
+Introduced the local broker, shared SDK, provider directory, SwiftUI manager, editable vector and color results, audio reference tones and reviewed media delivery to OVP Studio.

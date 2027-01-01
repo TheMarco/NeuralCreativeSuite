@@ -16,7 +16,7 @@ fn build(role: &str, path: &Path) -> Build {
         role: role.into(),
         sha256: platform::digest(&path).unwrap(),
         path,
-        version: "0.1.0".into(),
+        version: env!("CARGO_PKG_VERSION").into(),
     }
 }
 fn run(prog: &str, args: &[&str]) {
@@ -76,6 +76,18 @@ fn install(root: &Path, extra: Vec<Build>, interactive: bool) {
     if !cfg!(debug_assertions) {
         panic!("development only");
     }
+    // Share the SwiftUI installer's lock, including when Register.command
+    // explicitly replaces a complete development enrollment.
+    let path = root.join("setup.lock");
+    assert!(!path.is_symlink(), "Invalid setup lock");
+    let guard = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(path)
+        .expect("Open setup lock");
+    guard.try_lock().expect("Another installer is running");
     let mut builds = vec![build("broker", &bin("neural-hubd"))];
     if interactive {
         let manager = bin("neural-manager");

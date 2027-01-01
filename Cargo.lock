@@ -1681,7 +1681,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "hub-client"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dirs",
  "ed25519-dalek",
@@ -1699,7 +1699,7 @@ dependencies = [
 
 [[package]]
 name = "hub-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -2378,7 +2378,7 @@ dependencies = [
 
 [[package]]
 name = "neural-hubd"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hex",
  "hub-client",
@@ -2393,7 +2393,7 @@ dependencies = [
 
 [[package]]
 name = "neural-manager"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hex",
  "hub-client",
@@ -5545,7 +5545,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hex",
  "hub-client",

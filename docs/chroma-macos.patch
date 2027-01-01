@@ -25,3 +25,25 @@
      "$REPO_ROOT"/modernization/macos/*.swift -o "$DESKTOP_SRC"
  elif [[ -n "$WORKDAY_RUNTIME" ]]; then
    (cd "$DESKTOP_DIR" && pnpm build && cd src-tauri && cargo build --locked --profile workday --features tauri/custom-protocol,workday --bin gimp-next-desktop)
+--- a/modernization/macos/NeuralChroma.swift
++++ b/modernization/macos/NeuralChroma.swift
+@@ -1,4 +1,7 @@
+ // SPDX-License-Identifier: GPL-3.0-or-later
+ import SwiftUI
++#if canImport(NeuralHub)
++import NeuralHub
++#endif
+ import Darwin
+
+@@ -29,5 +32,10 @@
+         .windowStyle(.hiddenTitleBar)
+         .defaultSize(width: 1370, height: 890)
+-        .commands { StudioCommands(app: delegate.studio) }
++        .commands {
++            #if canImport(NeuralHub)
++            HubConnectionCommands()
++            #endif
++            StudioCommands(app: delegate.studio)
++        }
+
+         Settings {

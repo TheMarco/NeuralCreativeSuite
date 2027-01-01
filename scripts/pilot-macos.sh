@@ -31,15 +31,15 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Neural Hub</string>
 <key>CFBundleIdentifier</key><string>studio.neural.hub.development</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>NeuralHubProtocol</key><string>1.0</string>
-<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundleIconFile</key><string>Hub</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-cp catalog/LICENSE-lucide "$contents/Resources/"
+cp catalog/LICENSE-lucide docs/NeuralHubHelp.html "$contents/Resources/"
 codesign --force --sign - "$contents/.."
 codesign --verify --deep --strict "$contents/.."
 cp scripts/Register.command "$pilot/Register.command"

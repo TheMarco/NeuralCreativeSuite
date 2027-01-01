@@ -1,5 +1,5 @@
 #!/bin/bash
-# An optional local integration build. Standard Hub builds need no editor checkouts.
+# Build four integrated Mac editors and their shared, mandatory Hub installers.
 set -euo pipefail
 if [[ "$#" != 4 ]]; then
   echo "usage: $0 CHROMA_ROOT VEKTOR_ROOT AUDACITY_ROOT OVP_ROOT" >&2
@@ -27,8 +27,16 @@ export NEURAL_HUB_SDK="$scratch/sdk"
 editors="$pilot/Editors"
 mkdir -p "$editors"
 link_shell() {
-  local source="$1" destination="$2" binary="$3" minimum="$4" directory="$5"
+  local source="$1" destination="$2" binary="$3" minimum="$4" directory="$5" version
   ditto "$source" "$destination"
+  cp "$NEURAL_HUB_SDK/NeuralHubHelp.html" "$destination/Contents/Resources/"
+  if [[ "$binary" == gimp-next-desktop ]]; then
+    version="$(node -p 'require(process.argv[1]).version' "$chroma/modernization/desktop/src-tauri/tauri.conf.json")"
+    plutil -replace CFBundleShortVersionString -string "$version" "$destination/Contents/Info.plist"
+    plutil -replace CFBundleVersion -string "$version" "$destination/Contents/Info.plist"
+  else
+    cp "$vektor/studio/mac/Info.plist" "$destination/Contents/Info.plist"
+  fi
   swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx$minimum" \
     -I "$NEURAL_HUB_SDK" -L "$NEURAL_HUB_SDK" -lNeuralHub -lhub_client -framework Security \
     "$directory"/*.swift -o "$scratch/$binary"
@@ -64,4 +72,8 @@ if ((failed)); then
   exit 1
 fi
 unset NEURAL_HUB_SDK
-NEURAL_HUB_MAC_DIR="$pilot" scripts/pilot-macos.sh
+# Building installers must not replace the builder's own registrations.
+NEURAL_HUB_DEV_ROOT="${NEURAL_HUB_DEV_ROOT:-$scratch/profile}" \
+  NEURAL_HUB_MAC_DIR="$pilot" scripts/pilot-macos.sh
+python3 scripts/package-installers-macos.py --hub "$pilot/Neural Hub.app" \
+  --editors "$editors" --output "$pilot/Installers"

@@ -1,14 +1,14 @@
 # Neural Hub
 
-Neural Hub is a shared desktop companion for NeuralChroma, Neural Vektor, Audacity Studio and OVP Studio. The Mac manager and all four Mac integrations use SwiftUI. A Rust broker runs on demand under the current user. The editor owns each document, preview and edit.
+Neural Hub is the shared desktop companion in **Neural Creative Suite** for NeuralChroma, Neural Vektor, Audacity Studio and OVP Studio. The Mac manager and all four Mac integrations use SwiftUI. A Rust broker runs on demand under the current user. The editor owns each document, preview and edit.
 
-**Source preview · 0.1.0**
+**Source preview · 0.2.0**
 
 This repository contains development source. There are no public installers yet. Existing editor releases continue to work independently.
 
-[Try it on Mac](docs/Using%20Neural%20Hub.md) · [Build, checks and release gaps](docs/HANDOFF.md)
+[Preview notes](CHANGELOG.md) · [Install the Mac pilot](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Build, checks and release gaps](docs/HANDOFF.md)
 
-Open **Neural Hub → Connections** to see all 14 providers. Choose **Connect…** beside a provider or **Add MCP Server** for a custom URL or an installed program. The Mac app asks before enabling the network. A successful check lists the tools that the server returned.
+In any linked Mac editor, choose **Manage Hub Connections…** from the app menu next to the Apple logo. Or open **Neural Hub → Connections** to see all 14 providers. Choose **Connect…** beside a provider or **Add MCP Server** for a custom URL or an installed program. The Mac app asks before enabling the network. A successful check lists the tools that the server returned.
 
 To make something for a project, start with **Create in Neural Hub…** in the editor. Hub filters the choices to compatible operations. Review and apply the result in the originating editor. **Discover** groups services by task and keeps standalone previews separate.
 
@@ -46,7 +46,21 @@ scripts/check-intake-macos.sh
 "$NEURAL_HUB_MAC_DIR/Neural Hub.app/Contents/MacOS/neural-manager"
 ```
 
-For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/target/sdk"` before running the editor's build script. The [handoff](docs/HANDOFF.md) includes the optional four-editor assembly command and registration instructions. Rebuilding replaces executable digests. Re-register the complete set together.
+For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/target/sdk"` before running the editor's build script. The SwiftUI app menu uses `HubConnectionCommands()` in its `.commands` block. The [handoff](docs/HANDOFF.md) covers all four editor builds.
+
+### Build local installers
+
+Each integrated editor installer includes the same Hub payload. The first editor installs Hub if needed. Later installers verify and reuse it. Canceling setup or failing verification prevents a new editor from being installed. The installers require no network, sign-in or administrator access.
+
+Use this command after building the Mac manager above. Leave out `--editor` for just the standalone Hub installer, add `--editor "/path/to/NeuralVektor.app"` for one linked editor, or use `--editors "/path/to/Editors"` for all four.
+
+```sh
+python3 scripts/package-installers-macos.py --hub "$NEURAL_HUB_MAC_DIR/Neural Hub.app" \
+  --output "$PWD/target/Installers"
+scripts/check-installers-macos.sh "$PWD/target/Installers"
+```
+
+Only use a new output directory. The package builder creates local, ad hoc signed preview apps and a compatibility manifest. Add `--archives` to also create ZIPs with SHA-256 checksums. No workflow uploads installers. Windows and Linux builds do not yet include this installer.
 
 ## Structure
 

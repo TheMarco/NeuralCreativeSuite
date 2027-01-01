@@ -1,0 +1,194 @@
+import Foundation
+
+// Compile with only the installation engine. Every Applications folder and
+// enrollment lives in this temporary directory. No editor or user DB is opened.
+@main
+struct CheckInstaller {
+  static func require(_ value: Bool, _ message: String) throws {
+    if !value { throw SetupError(message) }
+  }
+
+  static func mustFail(_ message: String, _ test: () throws -> Void) throws {
+    do { try test() } catch { return }
+    throw SetupError(message)
+  }
+
+  static func main() async {
+    do {
+      guard CommandLine.arguments.count == 2 else {
+        throw SetupError("Pass the installers directory.")
+      }
+      try await run(URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath())
+    } catch {
+      FileHandle.standardError.write(
+        Data("Installation check failed — \(error.localizedDescription)\n".utf8))
+      exit(1)
+    }
+  }
+
+  static func run(_ folder: URL) async throws {
+    let fm = FileManager.default
+    guard let temporary = SetupFiles.canonical(fm.temporaryDirectory) else {
+      throw SetupError("Missing temporary directory")
+    }
+    let root =
+      temporary
+      .appendingPathComponent("Neural Installer " + UUID().uuidString)
+    try fm.createDirectory(
+      at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    defer { try? fm.removeItem(at: root) }
+    func location(_ name: String) -> InstallLocations {
+      let base = root.appendingPathComponent(name)
+      return InstallLocations(
+        applications: base.appendingPathComponent("Applications"),
+        profile: base.appendingPathComponent("Support"), otherHubFolders: [])
+    }
+    func resources(_ product: Product) -> URL {
+      folder.appendingPathComponent("Install " + product.file).appendingPathComponent(
+        "Contents/Resources")
+    }
+    let available = Product.allCases.filter { fm.fileExists(atPath: resources($0).path) }
+    try require(available.first == .hub, "Missing standalone installer")
+    for product in available {
+      try SetupFiles.verify(
+        resources(product).deletingLastPathComponent().deletingLastPathComponent())
+    }
+    let standalone = try Installation(resources: resources(.hub), locations: location("Standalone"))
+    let standalonePlan = try standalone.plan()
+    try require(standalonePlan.count == 1 && standalonePlan[0].action == .add, "Standalone plan")
+    try require(
+      !fm.fileExists(atPath: standalone.locations.profile.path),
+      "Previewing setup changed the profile")
+    let first = try standalone.install()
+    try require(try standalone.plan().allSatisfy { $0.action == .keep }, "Hub should be reused")
+    try require(
+      try Enrollment.load(standalone.locations.enrollment).builds.count == 2, "Missing identities")
+    print("Standalone Hub installed with broker and manager registrations")
+
+    // Simulate a force quit after moving the previous Hub out, before publishing
+    // its replacement. Setup must restore that exact app before inspecting it.
+    let original = try Enrollment.load(standalone.locations.enrollment)
+    let oldHub = first[0].target
+    let oldID = try InstallTransaction.fileID(oldHub)
+    let work = standalone.locations.applications.appendingPathComponent(
+      ".setup-" + UUID().uuidString)
+    try fm.createDirectory(
+      at: work, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    let change = InstallTransaction.Change(product: .hub, old: oldID, staged: 0)
+    try InstallTransaction(previous: original, next: original, changes: [change]).save(work)
+    try fm.moveItem(at: oldHub, to: work.appendingPathComponent("previous-" + Product.hub.file))
+    try require(try standalone.needsRecovery(), "Interrupted install was missed")
+    _ = try standalone.install()
+    try require(
+      try InstallTransaction.fileID(oldHub) == oldID && !standalone.needsRecovery(),
+      "Previous Hub was lost after interruption")
+
+    let lock = try FileHandle(
+      forUpdating: standalone.locations.profile.appendingPathComponent("setup.lock"))
+    try require(
+      flock(lock.fileDescriptor, LOCK_EX | LOCK_NB) == 0, "Couldn't reserve the setup lock")
+    try mustFail("A second installer ran concurrently") { _ = try standalone.install() }
+    try lock.close()
+    print("Interrupted update recovered and concurrent installation blocked")
+
+    guard let editor = available.dropFirst().first else { return }
+    // A cancelled or damaged editor installer cannot install a partial pair.
+    let cancelled = try Installation(
+      resources: resources(editor), locations: location("Cancellation"))
+    let task = Task<Void, Error> {
+      _ = try cancelled.install { message in
+        if message.contains(editor.name) { withUnsafeCurrentTask { $0?.cancel() } }
+      }
+    }
+    do {
+      try await task.value
+      throw SetupError("Cancellation should stop installation")
+    } catch is CancellationError {}
+    try require(
+      !fm.fileExists(atPath: cancelled.locations.enrollment.path)
+        && (try fm.contentsOfDirectory(atPath: cancelled.locations.applications.path)).isEmpty,
+      "Cancellation left an installed application")
+    let damaged = root.appendingPathComponent("Damaged")
+    try fm.createDirectory(at: damaged, withIntermediateDirectories: false)
+    try fm.copyItem(
+      at: resources(editor).appendingPathComponent("Package.json"),
+      to: damaged.appendingPathComponent("Package.json"))
+    try Data("damaged".utf8).write(to: damaged.appendingPathComponent("hub.zip"))
+    let bad = try Installation(resources: damaged, locations: location("Damaged setup"))
+    try mustFail("A corrupt Hub was accepted") { _ = try bad.install() }
+    try require(
+      !fm.fileExists(atPath: bad.locations.enrollment.path)
+        && (try fm.contentsOfDirectory(atPath: bad.locations.applications.path)).isEmpty,
+      "Bad Hub left files installed")
+    print("Cancellation and damaged Hub both blocked editor installation")
+
+    let rollback = try Installation(resources: resources(editor), locations: location("Rollback"))
+    let collision = rollback.locations.applications.appendingPathComponent(editor.file)
+    try mustFail("Concurrent change should block commit") {
+      _ = try rollback.install { message in
+        if message == "Finishing installation…" {
+          _ = fm.createFile(atPath: collision.path, contents: Data("untouched".utf8))
+        }
+      }
+    }
+    try require(try Data(contentsOf: collision) == Data("untouched".utf8), "Removed unrelated file")
+    try require(
+      !fm.fileExists(
+        atPath: rollback.locations.applications.appendingPathComponent(Product.hub.file).path)
+        && !fm.fileExists(atPath: rollback.locations.enrollment.path), "Rollback failed")
+    try mustFail("Unrecognized app was accepted") { _ = try rollback.plan() }
+    print("Rollback left a concurrent file untouched and removed the staged Hub")
+
+    let shared = location("Shared")
+    var roles = Set(["broker", "manager"])
+    var originalHubID: UInt64?
+    for product in available.dropFirst() {
+      let setup = try Installation(resources: resources(product), locations: shared)
+      try require(
+        setup.package.hub.archiveSHA256 == standalone.package.hub.archiveSHA256,
+        "Different bundled Hub archive")
+      let plan = try setup.plan()
+      try require(
+        plan.count == 2 && plan[0].product == .hub && plan[1].product == product
+          && plan[0].action == (originalHubID == nil ? .add : .keep) && plan[1].action == .add,
+        "Wrong plan")
+      let items = try setup.install()
+      let hubID =
+        try fm.attributesOfItem(atPath: items[0].target.path)[.systemFileNumber] as? UInt64
+      try require(hubID != nil && (originalHubID == nil || originalHubID == hubID), "Hub replaced")
+      originalHubID = hubID
+      roles.insert(product.rawValue)
+      let enrollment = try Enrollment.load(shared.enrollment)
+      try require(Set(enrollment.builds.map(\.role)) == roles, "Lost existing editor registration")
+      for build in enrollment.builds {
+        try require(
+          try SetupFiles.digest(URL(fileURLWithPath: build.path)) == build.sha256, "Wrong digest")
+      }
+      try require(try setup.plan().allSatisfy { $0.action == .keep }, "Repeat install should reuse")
+      print("\(product.name) · \(roles.count) active registrations · shared Hub verified")
+    }
+    let external = location("Reuse")
+    let reuse = InstallLocations(
+      applications: external.applications, profile: external.profile,
+      otherHubFolders: [first[0].target.deletingLastPathComponent()])
+    let existing = try Installation(resources: resources(editor), locations: reuse)
+    let existingPlan = try existing.plan()
+    try require(
+      existingPlan.first?.action == .keep
+        && existingPlan.first?.target.path == first[0].target.path,
+      "Compatible existing Hub was not detected")
+    print("Existing compatible Hub detected outside the editor folder")
+    let alternate = InstallLocations(
+      applications: location("Alternate").applications,
+      profile: shared.profile, otherHubFolders: [])
+    let registered = try Installation(resources: resources(editor), locations: alternate)
+    let registeredPlan = try registered.plan()
+    try require(
+      registeredPlan.count == 2
+        && registeredPlan.allSatisfy {
+          $0.action == .keep
+            && $0.target.deletingLastPathComponent().path == shared.applications.path
+        }, "Setup displaced a registered app outside its managed directory")
+    print("Verified registered apps take precedence over duplicate installations")
+  }
+}

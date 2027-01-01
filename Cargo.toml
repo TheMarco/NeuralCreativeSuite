@@ -1,10 +1,11 @@
 [workspace]
 members = ["crates/hub-core","crates/hub-client","apps/hubd","apps/manager","xtask"]
+exclude = [".preview-worktrees"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
-version = "0.1.0"
+version = "0.2.0"
 rust-version = "1.93"
 
 [workspace.dependencies]

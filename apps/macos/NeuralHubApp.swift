@@ -44,6 +44,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
       CommandGroup(replacing: .help) {
         Button("Getting Started with Neural Hub") { model.showHelp = true }
           .keyboardShortcut("?", modifiers: [.command]).disabled(model.serverSheet != nil)
+        if let guide = Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html") {
+          Button("Neural Hub Help") { NSWorkspace.shared.open(guide) }
+        }
       }
       CommandMenu("Go") {
         ForEach(Array(Page.allCases.enumerated()), id: \.element.id) { i, page in
