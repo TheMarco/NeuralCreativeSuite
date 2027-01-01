@@ -2377,6 +2377,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "neural-help"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "neural-hubd"
 version = "0.2.0"
 dependencies = [
