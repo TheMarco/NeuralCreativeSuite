@@ -103,7 +103,7 @@ struct Enrollment: Codable, Equatable {
   }
 }
 
-struct Payload: Decodable {
+struct Payload: Decodable, Equatable {
   let product: Product
   let version: String
   let build: String
@@ -111,7 +111,7 @@ struct Payload: Decodable {
   let binaries: [String: String]
 }
 
-struct Package: Decodable {
+struct Package: Decodable, Equatable {
   let format: Int
   let channel: String
   let hubProtocol: String
@@ -157,19 +157,21 @@ enum SetupFiles {
     return true
   }
 
-  static func digest(_ file: URL) throws -> String {
+  static func digest(_ file: URL, cancellable: Bool = true) throws -> String {
     let reader = try FileHandle(forReadingFrom: file)
     defer { try? reader.close() }
     var h = SHA256()
     while let data = try reader.read(upToCount: 1 << 20), !data.isEmpty {
-      try Task.checkCancellation()
+      if cancellable { try Task.checkCancellation() }
       h.update(data: data)
     }
     return h.finalize().map { String(format: "%02x", $0) }.joined()
   }
 
-  static func run(_ tool: String, _ arguments: [String], failure: String) throws {
-    try Task.checkCancellation()
+  static func run(_ tool: String, _ arguments: [String], failure: String, cancellable: Bool = true)
+    throws
+  {
+    if cancellable { try Task.checkCancellation() }
     let job = Process()
     job.executableURL = URL(fileURLWithPath: tool)
     job.arguments = arguments
@@ -181,22 +183,24 @@ enum SetupFiles {
     job.terminationHandler = { _ in done.signal() }
     try job.run()
     while done.wait(timeout: .now() + .milliseconds(100)) == .timedOut {
-      if Task.isCancelled && job.isRunning {
+      if cancellable && Task.isCancelled && job.isRunning {
         job.terminate()
         break
       }
     }
     job.waitUntilExit()
-    try Task.checkCancellation()
+    if cancellable { try Task.checkCancellation() }
     guard job.terminationReason == .exit, job.terminationStatus == 0 else {
       throw SetupError(failure)
     }
   }
 
-  static func verify(_ bundle: URL) throws {
+  static func verify(_ bundle: URL, cancellable: Bool = true) throws {
     try run(
       "/usr/bin/codesign", ["--verify", "--strict", "--deep", bundle.path],
-      failure: "\(bundle.lastPathComponent) failed verification. Get a fresh copy of the installer."
+      failure:
+        "\(bundle.lastPathComponent) failed verification. Get a fresh copy of the installer.",
+      cancellable: cancellable
     )
   }
 }
@@ -207,7 +211,8 @@ struct AppIdentity {
   let hubProtocol: String?
   let entries: [Enrollment.Build]
 
-  init(_ url: URL, product: Product, destination: URL, sdk: String) throws {
+  init(_ url: URL, product: Product, destination: URL, sdk: String, cancellable: Bool = true) throws
+  {
     let changed = SetupError("Can’t verify \(url.lastPathComponent). Move it aside and try again.")
     guard url.path == SetupFiles.canonical(url)?.path,
       let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
@@ -216,7 +221,7 @@ struct AppIdentity {
       let version = info["CFBundleShortVersionString"] as? String,
       let build = info["CFBundleVersion"] as? String
     else { throw changed }
-    try SetupFiles.verify(url)
+    try SetupFiles.verify(url, cancellable: cancellable)
     self.version = version
     self.build = build
     hubProtocol = info["NeuralHubProtocol"] as? String
@@ -228,7 +233,7 @@ struct AppIdentity {
       else { throw changed }
       return Enrollment.Build(
         role: role, path: destination.appendingPathComponent(path).path,
-        sha256: try SetupFiles.digest(file), version: sdk)
+        sha256: try SetupFiles.digest(file, cancellable: cancellable), version: sdk)
     }
   }
 

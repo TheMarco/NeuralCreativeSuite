@@ -12,12 +12,20 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 | NeuralVektor | 1.2.0 | 27 |
 | OVP Studio | 0.10.0 | 27 |
 
-## Install an app
+## Start with Neural Hub
 
-1. Quit earlier versions of the suite. Open **Install** for the editor you want. You can also install **Neural Hub** on its own.
-2. If you see **Install Both**, the editor needs the included copy of Neural Hub. Select **Install Both** to continue, or **Cancel** to exit without installing either app.
-3. Later installers reuse the same compatible Hub. Select **Open** to start the editor. Find the installed apps in **Finder → Go → Home → Applications → Neural Creative Suite**.
-4. In **Neural Hub → Connections**, choose **Connect…** beside a provider, or **Add MCP Server** to set up a custom server. Installation works offline and requires no provider accounts.
+1. Quit earlier versions of the suite. Keep the **Installers** folder together and open **Install Neural Hub**.
+2. Select **Open Neural Hub**. Click **Apps** in the sidebar, then **Install** beside the editor you want. Review its version and location and confirm. Installation works offline without a provider account.
+3. Choose **Open** in Apps. Installed apps also appear in **Finder → Go → Home → Applications → Neural Creative Suite**.
+4. In **Connections**, choose **Connect…** beside a provider, or **Add MCP Server** for your own server.
+
+You can also start with any editor’s installer. If it needs Hub, choose **Install Both** or **Cancel**. The other editors reuse the same Hub.
+
+## Check for updates
+
+Choose **Neural Hub → Check for Updates…** or open **Apps** and click **Check for Updates**. To use a newer kit or find one you moved, choose **Change Folder…** or **Choose Folder…** and select its **Installers** folder. Save your project and quit the editor before clicking **Update**.
+
+The check reads the selected folder. When Offline Mode is off, it also checks the suite website for compatible releases. Public downloads still run independently. The integrated installers are local. A Hub update opens its installer and quits Hub, ending the current provider sessions.
 
 ## What comes with the apps
 

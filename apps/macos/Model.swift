@@ -6,9 +6,11 @@ enum Page: String, CaseIterable, Identifiable {
   case connections = "Connections"
   case activity = "Activity"
   case settings = "Settings"
+  case apps = "Apps"
   var id: String { rawValue }
   var symbol: String {
     switch self {
+    case .apps: "square.stack.3d.up"
     case .discover: "square.grid.2x2"
     case .connections: "link"
     case .activity: "waveform.path.ecg"
@@ -141,6 +143,7 @@ struct Submission: Identifiable {
 }
 @MainActor @Observable final class Model {
   let broker = Broker()
+  let apps = ManageApps()
   var serverSheet: SetupRoute?
   var showHelp = false
   var serverSearch = ""
@@ -164,6 +167,13 @@ struct Submission: Identifiable {
   var connected = false
   var diagnostics: String?
   private var refreshing = false
+  init() {
+    if apps.startWithApps { page = .apps }
+  }
+  func checkForUpdates() {
+    go(.apps)
+    Task { await apps.refresh(online: connected && !snapshot.offline) }
+  }
   var open: [Request] { snapshot.requests.filter { $0.state == "open" } }
   var request: Request? { open.first { $0.id == requestID } }
   var choices: [Operation] {
@@ -223,6 +233,7 @@ struct Submission: Identifiable {
       let next: Snapshot = try await broker.call("state.snapshot")
       snapshot = next
       connected = true
+      guard apps.review == nil && apps.installing == nil else { return }
       if let editor = next.manageAccess, disclosure == nil, serverSheet == nil, !showHelp,
         !submitting
       {

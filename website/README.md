@@ -31,6 +31,8 @@ The [Mac library credits](mac-libraries.json) record projects found in the packa
 
 ## Release links
 
+The Mac app’s **Check for Updates** command reads [macos-updates.json](macos-updates.json) only when the user requests a check with networking enabled. Keep the list empty until compatible signed packages are published. Do not list the older standalone builds here. Include one entry per product and architecture, with the version, build number and minimum macOS as strings. The release tag must belong to that product’s GitHub repository. The app constructs the release link itself. It never runs code from the index.
+
 Public downloads come from the per-release JSON records beside this file. The website does not host app binaries. When a release changes, refresh the corresponding public GitHub release record with `gh release view TAG --repo TheMarco/REPOSITORY --json url,isDraft,assets` and keep the manifest format used by [build.py](build.py). Record each asset’s exact public URL, filename, digest, state and byte count. Check every platform before changing the public version. Audacity Studio publishes separate versions for Mac and Windows/Linux. Keep existing asset URLs intact.
 
 ## Verification and publication

@@ -14,7 +14,7 @@ The five searchable manuals are available offline in the complete Mac kit. Inter
 
 Use a single set of installers built from the integrated revisions. The existing installation check exercises each editor as the first install, then all four in the same profile. It also checks cancellation, registration, reuse and recovery. This simulates fresh folders on the development Mac. Repeat on a clean Mac without development tools or prior app support files before release.
 
-1. Install any editor first. Cancel the required Hub install and verify neither app was installed. Try again and accept. Install the other three and verify all four open the same Hub.
+1. Start with **Install Neural Hub**. Install an editor from **Apps**. Confirm its version and open it. Switch to a newer kit, check for updates, cancel an update, then complete it and verify the project still opens. In a separate clean account, install any editor first. Cancel the required Hub install and verify neither app was installed. Try again and accept. Install the other three and verify all four open the same Hub.
 2. Connect a provider once, run an applicable operation from each supported editor, quit and relaunch, then disconnect it. Check the other editors reflect both changes. Verify existing projects and account settings survive an upgrade.
 3. Disconnect the network. Open each editor’s own manual and Hub Help from its Help menu. Search and switch guides. Confirm the editors still open and save a small project with no model installed.
 4. Once Ask Studio is integrated, download one optional model in Hub. Confirm that all four editors reuse the same files, each gives help for the active editor and requests no second download. Test an interrupted download and retry. Remove the model from Hub and repeat the offline manual checks.
@@ -77,6 +77,14 @@ Set `NEURAL_SUITE_GUIDES` to the trusted, verified portable site export before b
 The script refuses an existing destination. It builds the editor apps as inputs and writes **Installers** with one standalone Hub installer and four editor installers. Use the installers for local setup. The raw apps in **Editors** are build inputs. Packaging uses a temporary enrollment unless an explicit development root is supplied. The `Register.command` script is for developers who need to register a complete raw kit. It replaces the whole development enrollment.
 
 Each installer verifies the packages before changing any app, stages Hub before the editor, and atomically publishes the updated registration. A private setup lock coordinates installers and `Register.command`. The broker reads new editor registrations on each connection and keeps the running manager and broker identities fixed. Changing either Hub executable requires the background service to be stopped. If setup is interrupted during a replacement, reopen the installer to recover the previous copy before continuing.
+
+### Managing apps from Hub
+
+Setup remembers its local installer folder in the development profile. The **Apps** view reads that folder and the enrolled app identities. Keep the original installer names. Point **Change Folder…** at a newer kit to test updates without changing a public release. The manager reuses the same installation engine as standalone setup. It checks the active Hub under the setup lock before changing an editor. To replace Hub itself, use its separate installer after quitting Hub.
+
+The explicit online check reads the [Mac update list](../website/macos-updates.json). Public records can point to a release page under the product’s GitHub repository. They cannot choose an arbitrary host or launch a package. Keep the list empty until compatible releases exist. A local installer’s ad hoc signature checks integrity. Only choose packages from a trusted source.
+
+For isolated tests set `NEURAL_HUB_DEV_ROOT` to a new private absolute directory before launching the manager and installer. Setup will use an Applications subfolder there. Never put this environment variable in the global login environment.
 
 These checks apply to the development profile only. Ad hoc signatures and local enrollment cannot establish a public publisher’s identity. The distribution build needs its own trust chain and stable signed registration.
 

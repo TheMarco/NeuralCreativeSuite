@@ -4,6 +4,7 @@
 
 The four Mac editors now share the same **Manage Hub Connections…** command in the application menu. Choose **Help → Neural Hub Help** for the offline guide. Hub 0.2.0 works with NeuralChroma 1.8.0, NeuralVektor 1.2.0, Audacity Studio 4.2.0 and OVP Studio 0.10.0.
 
+- **Apps** in the Mac sidebar lets you install, open and update editors. Setup remembers the folder you used. **Check for Updates** checks that folder and, with networking enabled, the suite website. You decide which updates to install.
 - The five manuals share OVP Studio’s reading layout and search. The complete Mac kit includes one offline copy in Hub. The new NeuralChroma icon uses the aperture on its own.
 - An editor installer includes the SwiftUI Hub. If it is missing, setup installs both together or cancels both. A compatible existing copy can be reused. Later editor installations preserve previous registrations.
 - Setup checks signatures, package contents and available versions, coordinates with other installers and recovers interrupted replacements. A running broker accepts additional editor registrations.

@@ -9,6 +9,17 @@ struct InstallLocations {
 
   static var current: InstallLocations {
     let fm = FileManager.default
+    // Match the development broker's isolated profile. A test manager must
+    // never install into the real Applications folder.
+    if let path = ProcessInfo.processInfo.environment["NEURAL_HUB_DEV_ROOT"],
+      path.hasPrefix("/"), path != "/"
+    {
+      let root = URL(fileURLWithPath: path, isDirectory: true)
+      let profile = SetupFiles.canonical(root) ?? root
+      return InstallLocations(
+        applications: profile.appendingPathComponent("Applications", isDirectory: true),
+        profile: profile, otherHubFolders: [])
+    }
     let home =
       SetupFiles.canonical(fm.homeDirectoryForCurrentUser) ?? fm.homeDirectoryForCurrentUser
     let apps = home.appendingPathComponent("Applications", isDirectory: true)
@@ -26,6 +37,57 @@ struct InstallLocations {
   }
 
   var enrollment: URL { profile.appendingPathComponent("enrollment.json") }
+
+  private var sourceFile: URL { profile.appendingPathComponent("installer-folder.txt") }
+
+  func rememberInstallers(_ directory: URL, automatic: Bool = false) throws {
+    try check(profile, create: true)
+    guard let folder = SetupFiles.canonical(directory), folder.path != "/",
+      !folder.pathComponents.contains("AppTranslocation"),
+      let values = try? folder.resourceValues(forKeys: [.isDirectoryKey, .volumeIsLocalKey]),
+      values.isDirectory == true, values.volumeIsLocal == true
+    else { throw SetupError("Choose the Installers folder on a local disk.") }
+    // A standalone installer copied to Downloads must not replace a complete
+    // kit. An explicit choice in Apps always wins.
+    if automatic {
+      let count = Self.packageCount(in: folder)
+      guard count > 0 else { return }
+      if let saved = installerFolder, saved.path != folder.path,
+        Self.packageCount(in: saved) > count
+      {
+        return
+      }
+    }
+    _ = try SetupFiles.present(sourceFile)
+    try Data(folder.path.utf8).write(to: sourceFile, options: .atomic)
+  }
+
+  static func packageCount(in folder: URL) -> Int {
+    guard !folder.pathComponents.contains("AppTranslocation"),
+      SetupFiles.canonical(folder)?.path == folder.path,
+      (try? folder.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
+    else { return 0 }
+    return Product.allCases.filter { product in
+      let contents = folder.appendingPathComponent(
+        "Install " + product.file + "/Contents/Resources")
+      guard let package = try? Package.read(contents), package.primary.product == product else {
+        return false
+      }
+      return package.payloads.allSatisfy {
+        (try? SetupFiles.present(contents.appendingPathComponent($0.product.rawValue + ".zip")))
+          == true
+      }
+    }.count
+  }
+
+  var installerFolder: URL? {
+    guard (try? check(profile, create: false)) != nil,
+      (try? SetupFiles.present(sourceFile)) == true,
+      let path = try? String(contentsOf: sourceFile, encoding: .utf8), path.hasPrefix("/"),
+      path != "/", path.utf8.count < 4096, !path.contains("/AppTranslocation/")
+    else { return nil }
+    return URL(fileURLWithPath: path, isDirectory: true)
+  }
 
   func check(_ directory: URL, create: Bool) throws {
     let exists = try SetupFiles.present(directory)
@@ -183,7 +245,9 @@ struct Installation {
 
   // Both installers take the same lock. All payloads are fully verified before
   // touching installed apps. The Hub is moved first and registration is last.
-  func install(progress: (String) -> Void = { _ in }) throws -> [InstallItem] {
+  func install(keepingHub activeHub: URL? = nil, progress: (String) -> Void = { _ in }) throws
+    -> [InstallItem]
+  {
     try Task.checkCancellation()
     try locations.check(locations.profile, create: true)
     let setupLock = try InstallLock(
@@ -194,6 +258,16 @@ struct Installation {
     try recoverPending()
     let original = try Enrollment.load(locations.enrollment)
     let items = try package.payloads.map { try inspect($0, previous: original) }
+    // The running manager can add or replace an editor, never itself. Recheck
+    // under the setup lock because the on-screen plan may now be stale.
+    if let activeHub {
+      guard package.editor != nil, let hub = items.first, hub.action == .keep,
+        let entries = hub.existing?.entries, original.contains(entries),
+        hub.target.path == SetupFiles.canonical(activeHub)?.path
+      else {
+        throw SetupError("Update Neural Hub with the standalone installer, then try again.")
+      }
+    }
     var next = original
     let work = locations.applications.appendingPathComponent(".setup-" + UUID().uuidString)
     try fm.createDirectory(
@@ -239,13 +313,17 @@ struct Installation {
     let transaction = InstallTransaction(previous: original, next: next, changes: changes)
     try transaction.save(work)
     try Task.checkCancellation()
+    // A late Cancel must not interrupt the swap. Finish the signature and
+    // identity checks, then either commit or restore both previous bundles.
     progress("Finishing installation…")
     do {
       for item in items {
         if item.action != .keep {
           if item.action == .update {
             let current = try AppIdentity(
-              item.target, product: item.product, destination: item.target, sdk: package.hub.version
+              item.target, product: item.product, destination: item.target,
+              sdk: package.hub.version,
+              cancellable: false
             )
             guard current.entries == item.existing?.entries else {
               throw SetupError("The installed app changed during setup. Try again.")
@@ -260,7 +338,8 @@ struct Installation {
           try fm.moveItem(at: staged, to: item.target)
         }
         let final = try AppIdentity(
-          item.target, product: item.product, destination: item.target, sdk: package.hub.version)
+          item.target, product: item.product, destination: item.target, sdk: package.hub.version,
+          cancellable: false)
         guard next.contains(final.entries) else {
           throw SetupError("The installed app changed. Try again.")
         }

@@ -19,6 +19,8 @@ Each editor lives in its own repository. This keeps its project files, release h
 
 ## Neural Hub
 
+On Mac, start with **Install Neural Hub** in the kit, then open **Apps** in the sidebar. Choose **Install**, **Open** or **Update** beside an editor. **Check for Updates** reads the installer folder and, when networking is enabled, the suite’s published release list. The [Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps) shows the controls.
+
 Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.
 
 1. Open **Neural Hub → Connections** or choose **Manage Hub Connections…** from an editor’s app menu.
@@ -79,7 +81,7 @@ For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/targe
 
 ### Build local installers
 
-Each integrated editor installer includes the same Hub payload. The first editor installs Hub if needed. Later installers verify and reuse it. Canceling setup or failing verification prevents a new editor from being installed. The installers require no network, sign-in or administrator access.
+Each integrated editor installer includes the same Hub payload. The first editor installs Hub if needed. Later installers verify and reuse it. Canceling setup or failing verification prevents a new editor from being installed. The installers require no network, sign-in or administrator access. Keep them in the same folder so Hub can find all four editors.
 
 Use this command after building the Mac manager above. Leave out `--editor` for just the standalone Hub installer, add `--editor "/path/to/NeuralVektor.app"` for one linked editor, or use `--editors "/path/to/Editors"` for all four.
 

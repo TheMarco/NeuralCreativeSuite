@@ -43,7 +43,9 @@ for key,(_,repo,*_) in PROJECTS.items():
     sites[key] = root/"dist" if key=="video" else root
 for filename in ("suite.png","styles.css","site.js","mark.png","favicon.png","hub.png","credits.js","credits.css"):
     copy(SOURCE/filename,"assets/"+filename)
+copy(SOURCE/"macos-updates.json","macos-updates.json")
 copy(SOURCE/"connections.png","guides/hub/connections.png")
+copy(SOURCE/"apps.png","guides/hub/apps.png")
 copy(sites["vector"]/"assets/fonts","assets/fonts")
 copy(sites["vector"]/"assets/Lucide-LICENSE.txt","assets/Lucide-LICENSE.txt")
 copy(sites["video"]/"assets/Tabler-LICENSE.txt","assets/Tabler-LICENSE.txt")

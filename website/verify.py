@@ -6,6 +6,25 @@ from zipfile import ZipFile
 import json,os,re,sys
 
 root = Path(os.getenv("SUITE_OUT",Path(__file__).resolve().parent.parent/"target/site")).resolve()
+
+def check_update_index():
+    raw = (root / "macos-updates.json").read_bytes()
+    index = json.loads(raw)
+    assert len(raw) <= 32768 and set(index) == {"format", "hubProtocol", "releases"}
+    assert index["format"] == 1 and index["hubProtocol"] == "1.0" and isinstance(index["releases"], list)
+    seen = set()
+    for entry in index["releases"]:
+        assert set(entry) == {"product", "architecture", "version", "build", "minimumMacOS", "tag"}
+        key = (entry["product"], entry["architecture"])
+        assert key[0] in {"hub", "chroma", "vektor", "audacity", "ovp"}
+        assert key[1] in {"arm64", "x86_64"} and key not in seen
+        seen.add(key)
+        for name in ("version", "build", "minimumMacOS"):
+            assert re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,2}", entry[name])
+        assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", entry["tag"])
+
+check_update_index()
+
 class Document(HTMLParser):
     def __init__(self):
         super().__init__()
