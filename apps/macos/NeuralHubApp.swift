@@ -43,7 +43,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     .commands {
       CommandGroup(after: .appInfo) {
         Button("Check for Updates…") { model.checkForUpdates() }
-          .disabled(model.apps.busy || model.apps.review != nil || model.serverSheet != nil)
+          .disabled(model.apps.busy || model.modalPresented)
       }
       CommandGroup(replacing: .newItem) {
         Button("Add MCP Server…") { model.addServer() }.keyboardShortcut("n")
@@ -56,7 +56,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
       }
       CommandGroup(replacing: .help) {
         Button("Getting Started with Neural Hub") { model.showHelp = true }
-          .keyboardShortcut("?", modifiers: [.command]).disabled(model.serverSheet != nil)
+          .keyboardShortcut("?", modifiers: [.command]).disabled(model.modalPresented)
         if let guide = Bundle.main.url(
           forResource: "index", withExtension: "html", subdirectory: "SuiteGuides/guides/hub")
           ?? Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html")
@@ -68,6 +68,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         ForEach(Array(Page.allCases.enumerated()), id: \.element.id) { i, page in
           Button(page.rawValue) { model.go(page) }.keyboardShortcut(
             KeyEquivalent(Character(String(i + 1))))
+            .disabled(model.modalPresented)
         }
       }
     }
@@ -114,6 +115,9 @@ struct RootView: View {
     .sheet(item: $model.disclosure) { s in Consent(model: model, submission: s) }
     .sheet(item: $model.serverSheet) { route in ServerSetup(model: model, route: route) }
     .sheet(isPresented: $model.showHelp) { HubGuide(model: model) }
+    .sheet(item: $model.installerReview) { review in
+      AppReview(review: review, model: model)
+    }
     .onChange(of: model.apps.installing) { _, product in
       NSApp.mainWindow?.standardWindowButton(.closeButton)?.isEnabled = product == nil
     }

@@ -121,15 +121,26 @@ struct Package: Decodable, Equatable {
   var primary: Payload { editor ?? hub }
   var payloads: [Payload] { [hub] + [editor].compactMap { $0 } }
 
-  static func read(_ resources: URL) throws -> Self {
+  // Build 9 is the first kit with both Apps and a registered model runtime.
+  // Earlier managers may list that kit and open its own Hub setup after review.
+  // They must never unpack it, omit a role or write its registration themselves.
+  var needsNewHubInstaller: Bool {
+    Set(hub.binaries.keys) != Set(Product.hub.binaries.keys)
+  }
+
+  static func read(_ resources: URL, listing: Bool = false) throws -> Self {
     let data = try Data(contentsOf: resources.appendingPathComponent("Package.json"))
     let package = try JSONDecoder().decode(Self.self, from: data)
     guard package.format == 1, package.channel == "development", package.hubProtocol == "1.0",
       package.hub.product == .hub, package.editor?.product != .hub,
       package.payloads.allSatisfy({ payload in
-        Set(payload.binaries.keys) == Set(payload.product.binaries.keys)
-          && payload.archiveSHA256.count == 64
-          && payload.binaries.values.allSatisfy { $0.count == 64 }
+        guard payload.archiveSHA256.count == 64,
+          payload.binaries.values.allSatisfy({ $0.count == 64 })
+        else { return false }
+        let roles = Set(payload.binaries.keys)
+        if roles == Set(payload.product.binaries.keys) { return true }
+        return listing && payload.product == .hub && payload.version == "0.2.0"
+          && (Int(payload.build) ?? 0) >= 9 && roles == ["manager", "broker", "help-runtime"]
       })
     else { throw SetupError("This package requires a different version of the installer.") }
     return package
@@ -239,6 +250,7 @@ struct AppIdentity {
 
   func matches(_ payload: Payload) -> Bool {
     version == payload.version && build == payload.build
+      && entries.count == payload.binaries.count
       && entries.allSatisfy { payload.binaries[$0.role] == $0.sha256 }
   }
 

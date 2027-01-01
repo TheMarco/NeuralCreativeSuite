@@ -147,6 +147,17 @@ struct Submission: Identifiable {
   let apps = ManageApps { try await Broker().call("updates.check", as: PublishedApps.self) }
   var serverSheet: SetupRoute?
   var showHelp = false
+  private var otherReview: Bool { disclosure != nil || serverSheet != nil || showHelp }
+  var modalPresented: Bool { otherReview || apps.review != nil }
+
+  // Choosing a kit can finish after the user leaves Apps or opens another sheet.
+  // Present the confirmation on the window when it becomes available.
+  var installerReview: ManageApps.Review? {
+    get { otherReview ? nil : apps.review }
+    set { apps.review = newValue }
+  }
+  @ObservationIgnored private var pendingAccess: Editor?
+  @ObservationIgnored private var unseenRequests = Set<String>()
   var serverSearch = ""
   var snapshot = Snapshot.empty
   var page: Page = .connections
@@ -230,32 +241,48 @@ struct Submission: Identifiable {
     refreshing = true
     defer { refreshing = false }
     do {
-      let oldIDs = Set(open.map(\.id))
       let next: Snapshot = try await broker.call("state.snapshot")
-      snapshot = next
-      connected = true
-      guard apps.review == nil && apps.installing == nil else { return }
-      if let editor = next.manageAccess, disclosure == nil, serverSheet == nil, !showHelp,
-        !submitting
-      {
-        accessEditor = editor
-        page = .connections
-        NSApp.activate(ignoringOtherApps: true)
-      } else if let new = open.first(where: { !oldIDs.contains($0.id) }), requestID == nil,
-        disclosure == nil, serverSheet == nil, !showHelp, !submitting
-      {
-        target(new)
-        NSApp.activate(ignoringOtherApps: true)
-      }
-      if request == nil, requestID != nil, !submitting {
-        requestID = nil
-        composing = false
-      }
+      if receive(next) { NSApp.activate(ignoringOtherApps: true) }
     } catch {
       connected = false
       self.error = error.localizedDescription
     }
   }
+
+  // An editor's Manage Connections request appears in just one snapshot. Hold it
+  // across install and permission prompts. Closed tool requests can be discarded.
+  func receive(_ next: Snapshot) -> Bool {
+    let oldIDs = Set(open.map(\.id))
+    snapshot = next
+    connected = true
+    let ids = Set(open.map(\.id))
+    unseenRequests.formIntersection(ids)
+    unseenRequests.formUnion(ids.subtracting(oldIDs))
+    if let editor = next.manageAccess { pendingAccess = editor }
+    if let requestID {
+      unseenRequests.remove(requestID)
+      if request == nil && !submitting {
+        self.requestID = nil
+        composing = false
+      }
+    }
+    guard !modalPresented, !submitting, apps.installing == nil else { return false }
+
+    // The rest stay in Waiting for you. A subsequent refresh must not interrupt
+    // a draft or replay another request the user has already seen.
+    defer { unseenRequests.removeAll() }
+    if let editor = pendingAccess {
+      pendingAccess = nil
+      selectEditor(editor)
+      return true
+    }
+    guard requestID == nil, !composing,
+      let new = open.first(where: { unseenRequests.contains($0.id) })
+    else { return false }
+    target(new)
+    return true
+  }
+
   func write(_ method: String, _ args: [String: Any]) async {
     do {
       let _: Ack = try await broker.call(method, args)

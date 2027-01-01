@@ -45,7 +45,7 @@ Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rus
 
 [GitHub Pages](https://themarco.github.io/NeuralCreativeSuite/) serves the site built from [`website/`](website/README.md). The builder combines the four editors’ documentation with the [Hub guide](docs/NeuralHubHelp.html), then indexes all five manuals for search. The same site works offline in the Mac kit. The [Pages workflow](.github/workflows/website.yml) publishes only the generated site. It does not publish app installers.
 
-**Interactive Help is in progress.** The shared manuals and search work without a language model. Ask Studio, contextual walkthroughs and one optional model download managed by Hub are being developed separately. They are not part of the installer set described here. The [combined verification checklist](docs/HANDOFF.md#how-to-verify-the-combined-build) describes how to test all four editors together when those changes land.
+**Shared help on Mac.** All five manuals work offline. The separate local build with shared help adds **Help → Ask…** and **Show me** in each editor. In that build, **Neural Hub → Local AI** manages one optional model for all four. The editor links above and this branch cover the Apps and Connections integration. See [what was verified in each build](docs/HANDOFF.md#how-to-verify-the-combined-build).
 
 ## Standing on the shoulders of giants
 

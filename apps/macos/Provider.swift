@@ -80,7 +80,7 @@ extension Model {
   var providers: [Provider] { snapshot.profiles ?? [] }
   var accounts: [ServerAccount] { (snapshot.servers ?? []).sorted { $0.verified > $1.verified } }
   var canAdd: Bool {
-    connected && !providers.isEmpty && serverSheet == nil && disclosure == nil && !showHelp
+    connected && !providers.isEmpty && !modalPresented
   }
   func provider(_ id: String) -> Provider? { providers.first { $0.id == id } }
   func addServer(_ id: String? = nil, account: ServerAccount? = nil) {

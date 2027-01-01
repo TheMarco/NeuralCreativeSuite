@@ -70,7 +70,9 @@ struct InstallLocations {
     return Product.allCases.filter { product in
       let contents = folder.appendingPathComponent(
         "Install " + product.file + "/Contents/Resources")
-      guard let package = try? Package.read(contents), package.primary.product == product else {
+      guard let package = try? Package.read(contents, listing: true),
+        package.primary.product == product
+      else {
         return false
       }
       return package.payloads.allSatisfy {
@@ -144,9 +146,25 @@ struct Installation {
   private let fm = FileManager.default
 
   init(resources: URL, locations: InstallLocations = .current) throws {
+    try self.init(resources: resources, locations: locations, listing: false)
+  }
+
+  private init(resources: URL, locations: InstallLocations, listing: Bool) throws {
     self.resources = resources
     self.locations = locations
-    package = try Package.read(resources)
+    package = try Package.read(resources, listing: listing)
+  }
+
+  // No writable installation object escapes this check. Only the matching
+  // standalone Hub installer may apply a reviewed upgrade to the running Hub.
+  static func hubUpdatePlan(resources: URL, locations: InstallLocations, expected: Package) throws
+    -> [InstallItem]
+  {
+    let setup = try Self(resources: resources, locations: locations, listing: true)
+    guard setup.package.editor == nil, setup.package == expected else {
+      throw SetupError("The Hub installer changed. Check for updates again.")
+    }
+    return try setup.plan()
   }
 
   private func inspect(_ payload: Payload, previous: Enrollment) throws -> InstallItem {

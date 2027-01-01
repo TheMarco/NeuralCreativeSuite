@@ -8,7 +8,7 @@ The tested path uses native SwiftUI on Apple silicon and one local Rust broker. 
 
 The [suite website](https://themarco.github.io/NeuralCreativeSuite/) and Neural Hub share this repository. The editor sources remain in the four repositories below. [The build manifest](../website/sources.json) pins the documentation and credits to the editor revisions used for this set of Mac builds. See [the website build instructions](../website/README.md) for the portable export.
 
-The five searchable manuals are available offline in the complete Mac kit. Interactive Ask Studio support and a single optional language model managed by Hub are in progress separately. This kit does not include that integration.
+The complete Mac kit includes five searchable offline manuals. The public source on this branch builds Hub 0.2.0 (7) with Apps and Connections. A separate local kit, 0.2.0 (9), adds Local AI, contextual Ask and an optional shared model. The public website links to the existing independent releases. The suite update list is empty until compatible packages are published.
 
 ### How to verify the combined build
 
@@ -17,9 +17,11 @@ Use a single set of installers built from the integrated revisions. The existing
 1. Start with **Install Neural Hub**. Install an editor from **Apps**. Confirm its version and open it. Switch to a newer kit, check for updates, cancel an update, then complete it and verify the project still opens. In a separate clean account, install any editor first. Cancel the required Hub install and verify neither app was installed. Try again and accept. Install the other three and verify all four open the same Hub.
 2. Connect a provider once, run an applicable operation from each supported editor, quit and relaunch, then disconnect it. Check the other editors reflect both changes. Verify existing projects and account settings survive an upgrade.
 3. Disconnect the network. Open each editor’s own manual and Hub Help from its Help menu. Search and switch guides. Confirm the editors still open and save a small project with no model installed.
-4. Once Ask Studio is integrated, download one optional model in Hub. Confirm that all four editors reuse the same files, each gives help for the active editor and requests no second download. Test an interrupted download and retry. Remove the model from Hub and repeat the offline manual checks.
+4. In the combined kit, open **Local AI** and install the optional model once in Hub. Confirm that all four editors reuse the same files, each gives help for the active editor and requests no second download. Test an interrupted download and retry. Remove the model from Hub and repeat the offline manual checks.
 
-The last step is open. Current connections last for the Hub session, so account reuse across a Hub restart also remains open.
+**Upgrade results.** In a temporary Mac profile, the build 7 manager recognized all five setup packages from build 9. Selecting any editor first brought up the Hub upgrade. Canceling preserved the two Hub entries and the four editor registrations. Running the new installer preserved the installer folder, kept those editors and registered the model helper. All four editors in this kit had new executables under their existing version numbers. Choosing **Reinstall** in Apps replaced them. On relaunch, the seven executable registrations matched and no updates were offered.
+
+**Shared help results.** The help integration tested offline walkthroughs, one shared model file, per-editor enablement and fallback after removing the model. Work on answer quality continues separately. The installer and routing tests on this branch exercise the update path and the manager’s UI. They do not download model weights. Production account persistence and full migration checks remain open. Current provider sessions end when Hub quits.
 
 ## Sources and build identity
 
@@ -83,6 +85,8 @@ Each installer verifies the packages before changing any app, stages Hub before 
 Setup remembers its local installer folder in the development profile. The **Apps** view reads that folder and the enrolled app identities. Keep the original installer names. Point **Change Folder…** at a newer kit to test updates without changing a public release. The manager reuses the same installation engine as standalone setup. It checks the active Hub under the setup lock before changing an editor. To replace Hub itself, use its separate installer after quitting Hub.
 
 On **Check for Updates**, the manager requests the [Mac update list](../website/macos-updates.json) from the broker. The broker accepts only an authenticated manager with no request parameters, enforces Offline Mode and reads at most 32 KiB from the fixed HTTPS endpoint. It rejects redirects and uses no account credentials. Public records can point to a release page under the product’s GitHub repository. They cannot choose an arbitrary host or launch a package. Keep the list empty until compatible releases exist. A local installer’s ad hoc signature checks integrity. Only choose packages from a trusted source.
+
+Hub 0.2.0 build 7 can list later kits that keep the same installer format and add the shared model runtime from build 9. Apps hands these updates to the new standalone Hub installer. The current installation engine refuses to unpack unfamiliar components. Earlier build 8 lacks the Apps view, so it is excluded from this upgrade path.
 
 For isolated tests set `NEURAL_HUB_DEV_ROOT` to a new private absolute directory before launching the manager and installer. Setup will use an Applications subfolder there. Never put this environment variable in the global login environment.
 

@@ -176,6 +176,16 @@ import SwiftUI
       status("\(row.product.name) needs macOS \(installer.minimum) or later.", failed: true)
       return
     }
+    if row.product != .hub, installer.package.needsNewHubInstaller {
+      if let hub = catalog?.entries.first(where: { $0.product == .hub }),
+        hub.update, hub.installer?.package.hub == installer.package.hub
+      {
+        prepare(hub)
+      } else {
+        status("Choose the complete kit or run Install Neural Hub from this kit first.", failed: true)
+      }
+      return
+    }
     if let current = catalog?.entries.first(where: { $0.product == .hub }),
       row.product != .hub,
       current.needs(installer.hubVersion, hashes: installer.package.hub.binaries)
@@ -210,12 +220,11 @@ import SwiftUI
     progress = "Checking files…"
     status(nil)
     let task = Task.detached(priority: .userInitiated) { [weak self] () throws -> [InstallItem] in
-      let setup = try installer.verifiedSetup(locations: locations)
       // The only path that opens another application is an explicit, reviewed
       // Hub update. Editors use the built-in installer without launching code
       // from the installer folder.
       if product == .hub {
-        let plan = try setup.plan()
+        let plan = try installer.verifiedHubPlan(locations: locations)
         let state = try Enrollment.load(locations.enrollment)
         let running = SetupFiles.canonical(hub)?.path
         guard let next = plan.first, next.action != .keep, let running,
@@ -225,6 +234,7 @@ import SwiftUI
         try Task.checkCancellation()
         return plan
       }
+      let setup = try installer.verifiedSetup(locations: locations)
       return try setup.install(keepingHub: hub) { title in
         Task { @MainActor [weak self] in
           if self?.installing == product && self?.progress != "Canceling…" {

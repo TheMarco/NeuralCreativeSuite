@@ -4,7 +4,7 @@
 
 In the Mac kit, open **Install Neural Hub**, then select **Open Neural Hub**. In **Apps**, use **Install** beside any of the four editors. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor also has its own installer that includes Hub.
 
-**Check for Updates** looks in the selected installers folder and, when network access is enabled, on the suite website. Use **Change Folder…** to switch to a newer kit. Save your work and quit the editor before updating it. The Mac kit’s **Read Me** covers system requirements and recovery.
+**Check for Updates** looks in the selected installers folder and, when network access is enabled, on the suite website. Use **Change Folder…** to switch to a newer kit. If you see **Update Hub first…**, finish that step and reopen **Apps**. Save your work and quit the editor before updating it. The Mac kit’s **Read Me** covers system requirements and recovery.
 
 ## Open Hub from any editor
 

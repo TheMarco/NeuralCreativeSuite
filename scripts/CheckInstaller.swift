@@ -70,6 +70,42 @@ struct CheckInstaller {
     print("Standalone Hub installed with broker and manager registrations")
 
     let home = standalone.locations
+    if Product.hub.binaries["help-runtime"] == nil {
+      // Only the newer standalone setup can enroll a new executable. This
+      // manager can review the known transition without gaining write access.
+      let next = root.appendingPathComponent("Upgrade metadata")
+      try fm.createDirectory(at: next, withIntermediateDirectories: true)
+      let metadata = next.appendingPathComponent("Package.json")
+      let hub = standalone.package.hub
+      func writeManifest(_ build: String, _ role: String) throws {
+        var binaries = hub.binaries
+        binaries[role] = String(repeating: "a", count: 64)
+        let record: [String: Any] = [
+          "product": "hub", "version": "0.2.0", "build": build, "binaries": binaries,
+          "archiveSHA256": hub.archiveSHA256,
+        ]
+        let manifest: [String: Any] = [
+          "format": 1, "channel": "development", "hubProtocol": "1.0", "hub": record,
+        ]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: metadata)
+      }
+      try writeManifest("9", "help-runtime")
+      let candidate = try Package.read(next, listing: true)
+      let plan = try Installation.hubUpdatePlan(
+        resources: next, locations: home, expected: candidate)
+      try require(candidate.needsNewHubInstaller && plan.first?.action == .update,
+        "Missing update for the kit with a model runtime")
+      try mustFail("Old setup can install unrecognized Hub components") {
+        _ = try Installation(resources: next, locations: home)
+      }
+      for (build, role) in [("8", "help-runtime"), ("9", "unexpected")] {
+        try writeManifest(build, role)
+        try mustFail("Unsupported or incomplete upgrade offered in Apps") {
+          _ = try Package.read(next, listing: true)
+        }
+      }
+      print("Only the newer Hub installer can apply the shared help upgrade")
+    }
     try home.rememberInstallers(folder, automatic: true)
     try require(
       home.installerFolder?.path == SetupFiles.canonical(folder)?.path, "Lost installer folder")

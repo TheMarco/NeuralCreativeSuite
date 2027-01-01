@@ -16,6 +16,8 @@ def excerpt(source, pattern):
 def video(source):
     # Keep the official Studio manual text and its link targets intact.
     content = excerpt(source, r'<article>(.*?)</article>')
+    content = content.replace('an earlier Studio preview', 'an earlier version of OVP Studio')
+    content = content.replace('an older Studio preview', 'an older version of OVP Studio')
     content = content.replace('https://themarco.github.io/OVP-Studio/assets/north-atlantic.zip',
                               '../assets/north-atlantic.zip')
     return dict(
@@ -29,6 +31,7 @@ def video(source):
 
 def audio(source):
     content = excerpt(source, r'<article class="guide" id="chapters">.*?(<section id="install".*?</section>)\s*<a class="detail-link"')
+    content = content.replace('Mac preview · Choose Show me', 'On Mac · Choose Show me')
     controls = excerpt(source,r'(<div class="platform-choice" hidden>.*?</div>\s*</div>)')
     return dict(
         title='Your',accent='first mix.',example='fade',art='../assets/screens/multitrack.webp',

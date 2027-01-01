@@ -25,6 +25,8 @@ You can also start with any editor’s installer. If it needs Hub, choose **Inst
 
 Choose **Neural Hub → Check for Updates…** or open **Apps** and click **Check for Updates**. To use a newer kit or find one you moved, choose **Change Folder…** or **Choose Folder…** and select its **Installers** folder. Save your project and quit the editor before clicking **Update**.
 
+If Apps says **Update Hub first…**, choose it and review the Hub update. After setup, open Hub again and return to **Apps** to install or update the editors. If an older Hub can’t read the kit, run **Install Neural Hub** from the new folder.
+
 The check reads the selected folder. When Offline Mode is off, it also checks the suite website for compatible releases. Public downloads still run independently. The integrated installers are local. A Hub update opens its installer and quits Hub, ending the current provider sessions.
 
 ## What comes with the apps
@@ -35,7 +37,7 @@ The installers include the editing engines and their required libraries. You don
 
 Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. The complete Mac kit includes the five manuals in Neural Hub. You can also open `Manuals/index.html` in the Mac kit before installing. Choose **All guides** at the top of a manual to switch apps, or press **/** to search. Links to GitHub and online services need a network connection.
 
-You can read and search the manuals without downloading a model. Ask Studio and its shared model download are still in development.
+You can read and search the manuals without downloading a model. If Hub has a **Local AI** page, the four editors in that kit can share one optional model. In an editor, choose **Help → Ask…** and then **Show me** to follow the steps.
 
 ## Existing installations
 

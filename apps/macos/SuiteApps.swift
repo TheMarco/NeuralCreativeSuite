@@ -14,9 +14,6 @@ struct SuiteApps: View {
     { _ in
       apps.refreshIfChanged()
     }
-    .sheet(item: $apps.review) { review in
-      AppReview(review: review, apps: apps)
-    }
   }
 
   private func content(compact: Bool) -> some View {
@@ -169,6 +166,9 @@ struct SuiteApps: View {
     } else if needsInstall, let local, incompatible {
       Text("Needs macOS \(local.minimum)").font(StudioTheme.controlFont)
         .foregroundStyle(StudioTheme.pending)
+    } else if needsInstall, editor != .manager, local?.package.needsNewHubInstaller == true {
+      Button("Update Hub first…") { apps.prepare(row) }
+        .buttonStyle(StudioAction()).help("Update Neural Hub before installing this editor.")
     } else if needsInstall && (editor != .manager || local != nil) {
       Button {
         apps.prepare(row)
@@ -190,9 +190,9 @@ struct SuiteApps: View {
   }
 }
 
-private struct AppReview: View {
+struct AppReview: View {
   let review: ManageApps.Review
-  let apps: ManageApps
+  let model: Model
   var body: some View {
     let name = review.id.name
     let isHub = review.id == .hub
@@ -231,10 +231,12 @@ private struct AppReview: View {
           horizontal: false, vertical: true)
       HStack {
         Spacer()
-        Button("Cancel") { apps.review = nil }.keyboardShortcut(.cancelAction)
+        Button("Cancel") { model.apps.review = nil }.keyboardShortcut(.cancelAction)
           .buttonStyle(StudioAction())
-        Button(isHub ? "Open Installer and Quit Hub" : review.action) { apps.confirm(review) }
-          .buttonStyle(StudioAction(primary: true)).keyboardShortcut(.defaultAction)
+        Button(isHub ? "Open Installer and Quit Hub" : review.action) {
+          model.go(.apps)
+          model.apps.confirm(review)
+        }.buttonStyle(StudioAction(primary: true)).keyboardShortcut(.defaultAction)
           .accessibilityIdentifier("apps.confirm")
       }
     }.padding(24).frame(width: 460)

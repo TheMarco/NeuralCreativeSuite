@@ -72,7 +72,7 @@ struct SuiteInstaller: Equatable {
       plist["CFBundleExecutable"] as? String == "neural-setup",
       let minimum = plist["LSMinimumSystemVersion"] as? String, SuiteVersion.valid(minimum),
       Bundle(url: url)?.executableArchitectures?.contains(NSNumber(value: architecture)) == true,
-      let package = try? Package.read(resources), package.primary.product == product
+      let package = try? Package.read(resources, listing: true), package.primary.product == product
     else { throw invalid }
     for entry in package.payloads {
       let archive = resources.appendingPathComponent(entry.product.rawValue + ".zip")
@@ -87,7 +87,7 @@ struct SuiteInstaller: Equatable {
 
   /// Review and installation are separate user actions. Never proceed if the
   /// package changed in between. Setup also checks every staged archive and app.
-  func verifiedSetup(locations: InstallLocations) throws -> Installation {
+  private func verifyForUse() throws {
     guard Self.supported(minimum) else {
       throw SetupError("\(product.name) needs macOS \(minimum) or later.")
     }
@@ -95,6 +95,16 @@ struct SuiteInstaller: Equatable {
     guard try Self.read(product, from: url.deletingLastPathComponent()) == self else {
       throw SetupError("The installer changed. Check for updates again.")
     }
+  }
+
+  func verifiedHubPlan(locations: InstallLocations) throws -> [InstallItem] {
+    try verifyForUse()
+    return try Installation.hubUpdatePlan(
+      resources: resources, locations: locations, expected: package)
+  }
+
+  func verifiedSetup(locations: InstallLocations) throws -> Installation {
+    try verifyForUse()
     let setup = try Installation(resources: resources, locations: locations)
     guard setup.package == package else { throw SetupError("Choose the installer again.") }
     return setup

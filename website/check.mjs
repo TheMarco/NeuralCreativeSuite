@@ -141,6 +141,12 @@ const check=async(engine,browser)=>{
     assert(await page.locator('#libraries li:visible a[href="https://github.com/dbry/WavPack"]').isVisible());
     await page.fill("#find-credit","Mazzoni");
     assert(await page.locator("#people details[open] b").filter({hasText:"Dominic Mazzoni"}).first().isVisible());
+    await page.fill("#find-credit","LFM3");
+    const sharedHelp = page.locator("#models .research p").filter({hasText:"LFM3-1.7B"});
+    for (const key of ["hub","image","vector","video","audio"]) {
+      await page.selectOption("#credit-app",key);
+      assert(await sharedHelp.isVisible(), "Missing shared help attribution for "+key);
+    }
     await page.fill("#find-credit","missing-credit-zzzzz");
     await page.click(".credit-search button");
     await page.waitForSelector("#foundations");
