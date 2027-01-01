@@ -148,7 +148,7 @@ def payload(role, app, work):
     help_runtime.reject_weights(contents)
     if role == "hub":
         help_runtime.verify(contents / "MacOS", contents / "Resources")
-        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 7:
+        if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 8:
             raise SystemExit("Rebuild the Mac Hub with scripts/build-macos.sh first.")
         hashes = {"manager": digest(binary), "broker": digest(contents / "MacOS" / "neural-hubd"),
                   "help-runtime": digest(contents / "MacOS" / "neural-help-model")}

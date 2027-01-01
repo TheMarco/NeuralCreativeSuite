@@ -73,16 +73,17 @@ struct CheckInstaller {
       try fm.copyItem(at: URL(fileURLWithPath: previous), to: old)
       let identity = try AppIdentity(old, product: .hub, destination: old, sdk: "0.2.0")
       try require(identity.entries.count == 2, "Supply a Hub from before shared help")
+      let installer = try Installation(resources: resources(.hub), locations: paths)
+      try mustFail("Unregistered legacy Hub should stay untouched") { _ = try installer.plan() }
       var registry = Enrollment()
       try registry.register(identity.entries)
       try JSONEncoder().encode(registry).write(to: paths.enrollment, options: .atomic)
-      let installer = try Installation(resources: resources(.hub), locations: paths)
       try require(try installer.plan().first?.action == .update, "Old Hub should upgrade")
       _ = try installer.install()
       let updated = try Enrollment.load(paths.enrollment)
       try require(updated.builds.count == 3 && updated.builds.contains { $0.role == "help-runtime" },
         "Upgrading Hub must register the helper")
-      print("Upgraded a registered pre-help Hub with two identities")
+      print("Upgraded registered pre-help Hub build \(identity.build) with two identities")
     }
 
     // Simulate a force quit after moving the previous Hub out, before publishing
