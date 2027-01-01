@@ -4,7 +4,7 @@ Neural Hub keeps your suite apps, local AI and service connections in one place.
 
 ## Install the suite
 
-Choose a kit for your computer. The Windows build requires x64 Windows and Microsoft Edge WebView2. On x64 Linux use a desktop session with WebKitGTK 4.1. The Linux build targets Ubuntu 24.04. Editors also use native libraries described with their downloads.
+Choose a kit for your computer. The Windows build requires x64 Windows, Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. On x64 Linux use a desktop session with WebKitGTK 4.1. The Linux build targets Ubuntu 24.04. Editors also use native libraries described with their downloads.
 
 1. Download from the [Neural Creative Suite releases](https://github.com/TheMarco/NeuralCreativeSuite/releases). Compare the archive with the published SHA-256 checksum. Extract the whole archive to a local folder.
 2. Run **Install Neural Hub** as your own user. Keep the **Packages** directory next to it. On Linux use an archive tool that preserves executable permissions.

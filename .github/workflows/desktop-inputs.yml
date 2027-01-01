@@ -4,6 +4,11 @@ on:
     branches: [codex/publish-desktop]
     paths:
       - 'apps/manager/**'
+      - 'apps/installer/Package.swift'
+      - 'catalog/**'
+      - 'licenses/help/**'
+      - 'rust-toolchain.toml'
+      - 'scripts/audit.py'
       - 'apps/hubd/**'
       - 'crates/**'
       - 'bindings/**'
@@ -52,6 +57,14 @@ jobs:
         run: python scripts/check-model-ui.py "$(command -v google-chrome)"
       - name: Compile native release with the pinned public key
         run: python scripts/desktop_release.py hub "${{ runner.temp }}/Distribution"
+      - name: Record Windows runtime dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP/Distribution/payload/*.exe" | ForEach-Object {
+            dumpbin /dependents $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Cannot inspect $($_.Name)" }
+          }
       - name: Retain unsigned payloads for the release Mac
         uses: actions/upload-artifact@v4
         with:

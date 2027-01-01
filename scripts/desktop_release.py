@@ -7,6 +7,8 @@ signing. The Mac publisher constructs the installer and the signed release index
 """
 import argparse
 import json
+import mmap
+from hashlib import file_digest
 import os
 from pathlib import Path
 import platform
@@ -41,6 +43,34 @@ def revision(folder):
     return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=folder, text=True).strip()
 
 
+def require_pin(file):
+    """Check actual linked bytes as well as the build inputs. Native enrollment
+    tests are still required before publishing any signed kit."""
+    with file.open("rb") as src, mmap.mmap(src.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        if data.find(public_key().encode("ascii")) < 0:
+            raise ValueError(f"Missing the release verification key in {file.name}")
+
+
+def sdk_record(sdk):
+    lib = "hub_client.lib" if WINDOWS and b"windows-gnu" not in (sdk / "rustc.txt").read_bytes() else "libhub_client.a"
+    require_pin(sdk / lib)
+    hashes = {}
+    for name in [lib, "bridge.rs", "rustc.txt"]:
+        with (sdk / name).open("rb") as src:
+            hashes[name] = file_digest(src, "sha256").hexdigest()
+    return dict(channel="stable", os=OS, arch="x86_64", suite=revision(ROOT), publicKey=public_key(), hashes=hashes)
+
+
+def check_sdk(out, role):
+    sdk = (out / "SDK").resolve(strict=True)
+    if os.getenv("HUB_DESKTOP_TESTING") or (role != "hub" and Path(os.environ["NEURAL_HUB_SDK"]).resolve() != sdk):
+        raise ValueError("An editor must use this distribution's stable SDK")
+    record = json.loads((sdk / "stable.json").read_bytes())
+    if record != sdk_record(sdk):
+        raise ValueError("Unexpected release SDK, revision, public key or channel")
+    return record
+
+
 def build(out, hub):
     """Build the stable broker and manager or only the editor SDK."""
     env = dict(os.environ, HUB_RELEASE_KEY=public_key())
@@ -64,6 +94,7 @@ def build(out, hub):
                 ROOT / "docs/Windows and Linux.md", release / lib):
         shutil.copy2(src, sdk)
     (sdk / "rustc.txt").write_bytes(compiler)
+    (sdk / "stable.json").write_text(json.dumps(sdk_record(sdk), sort_keys=True) + "\n")
     if hub:
         payload = out / "payload"
         payload.mkdir()
@@ -89,6 +120,10 @@ def stage(out, role, src, editor):
     exe = BIN[role] + SUFFIX
     if not (src / exe).is_file() and (WINDOWS or not (src / "bin" / exe).is_file()):
         raise ValueError(f"Missing {role} executable at {src}")
+    record = check_sdk(out, role)
+    require_pin(src / exe if (src / exe).exists() else src / "bin" / exe)
+    if role == "hub":
+        require_pin(src / ("neural-hubd" + SUFFIX))
     dest = out / "candidate"
     dest.mkdir(exist_ok=False, parents=True)
     paths = sorted(src.rglob("*"))
@@ -111,7 +146,7 @@ def stage(out, role, src, editor):
             seen.add(rel.casefold())
             tar.add(file, arcname=rel, recursive=False)
     stamp = dict(os=OS, arch="x86_64", role=role, version=version, suite=revision(ROOT),
-                 source=revision(editor), publicKey=public_key(), files=len(seen))
+                 source=revision(editor), publicKey=record["publicKey"], channel=record["channel"], files=len(seen))
     (dest / f"{role}-{OS}.json").write_text(json.dumps(stamp, sort_keys=True) + "\n")
     print("Staged unsigned inputs:", stamp)
 
