@@ -292,9 +292,8 @@ def editor(role):
     verify(app, PRODUCTS[role][1])
     print(f"Signed {app.name} · macOS {plist['LSMinimumSystemVersion']}+", flush=True)
 
-def notarize(label, apps):
+def notarize(label, apps, profile):
     """Submit a single collection. Only staple the original matching bundles."""
-    profile = os.environ["NOTARY_PROFILE"]
     auth = ["--keychain-profile", profile]
     data = WORK / "Notary"
     data.mkdir(exist_ok=True)
@@ -386,7 +385,11 @@ if __name__ == "__main__":
     parser.add_argument("step", choices=["sdk", "prepare", "build", "notarize-apps", "package",
                                          "notarize-installers", "verify", "archive"])
     parser.add_argument("products", nargs="*", help="Optional products for prepare/build")
+    parser.add_argument("--keychain-profile", default=os.environ.get("NOTARY_PROFILE"),
+                        help="Stored notarytool profile name, defaults to NOTARY_PROFILE")
     args = parser.parse_args()
+    if args.step.startswith("notarize-") and not args.keychain_profile:
+        parser.error("Provide --keychain-profile or set NOTARY_PROFILE for notarization.")
     if platform.system() != "Darwin" or platform.machine() != ARCH:
         parser.error("Build the Mac release on Apple silicon.")
     if args.products and (args.step not in ("prepare", "build") or not set(args.products) <= PRODUCTS.keys()):
@@ -407,13 +410,13 @@ if __name__ == "__main__":
             else:
                 editor(product)
     if args.step == "notarize-apps":
-        notarize("Applications", [app_for(role) for role in PRODUCTS])
+        notarize("Applications", [app_for(role) for role in PRODUCTS], args.keychain_profile)
     if args.step == "package":
         run(sys.executable, TOOLS / "package-installers-macos.py", "--hub", app_for("hub"),
             "--editors", PRODUCT / "Editors", "--output", SETUPS, "--identity", SIGNING,
             "--release-signer", SIGNER)
     if args.step == "notarize-installers":
-        notarize("Installers", [installer(role) for role in PRODUCTS])
+        notarize("Installers", [installer(role) for role in PRODUCTS], args.keychain_profile)
     if args.step == "verify":
         for role in PRODUCTS:
             for bundle in [app_for(role), installer(role)]:

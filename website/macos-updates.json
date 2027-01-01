@@ -1,5 +1,71 @@
 {
   "format": 1,
   "hubProtocol": "1.0",
-  "releases": []
+  "releases": [
+    {
+      "architecture": "arm64",
+      "build": "11",
+      "bytes": 72965198,
+      "hubBuild": "11",
+      "hubVersion": "0.2.0",
+      "minimumMacOS": "14.0",
+      "product": "hub",
+      "proof": "aaf7b331e04e0c4e81b8cdf45aa4d81df3fd4a16633fbf4b9571ea3f4d390c9cfaa01e844ebd95f46278f16576b6853947d2451c6863d96c413c10ec0289d107",
+      "sha256": "c42c7e17b427d4ecd2fbcc03196b745b8c770e8d7f582e1b4bd75de8cf258605",
+      "tag": "v0.2.0",
+      "version": "0.2.0"
+    },
+    {
+      "architecture": "arm64",
+      "build": "1.8.0",
+      "bytes": 91851268,
+      "hubBuild": "11",
+      "hubVersion": "0.2.0",
+      "minimumMacOS": "15.0",
+      "product": "chroma",
+      "proof": "2a955eba8b64aaf471f5e83b2db77bcfd071261e5e67781696d82fb8a7f50771647073e84df43c9e1eed8a7941854e75da7fa26cb49160cf11d4de08d537b20b",
+      "sha256": "780c9940c7c7348ee7a57ac35a7adc80e056fd6adc3b84dcc0013e901edecf86",
+      "tag": "v0.2.0",
+      "version": "1.8.0"
+    },
+    {
+      "architecture": "arm64",
+      "build": "12",
+      "bytes": 132179828,
+      "hubBuild": "11",
+      "hubVersion": "0.2.0",
+      "minimumMacOS": "27.0",
+      "product": "vektor",
+      "proof": "06a32115d2e97291984be841e356dd1bcd431e2e75720d2b2a017ea99e016dde8b21e0a061c0071ddb05964b7d3818491573930b79d29e714bb5582cb827d801",
+      "sha256": "20e3d8e60af651325504cb0106b11087337ca23030ad787a0ddf164e79ec0c7e",
+      "tag": "v0.2.0",
+      "version": "1.2.0"
+    },
+    {
+      "architecture": "arm64",
+      "build": "15",
+      "bytes": 134758414,
+      "hubBuild": "11",
+      "hubVersion": "0.2.0",
+      "minimumMacOS": "14.0",
+      "product": "audacity",
+      "proof": "48f576743a0024280440f86abd3c599a918df4e2c27b199e47dc111083ff492ef707c09dfe2babde1969f0fbadaac27833d1dc89f579f87e66435dedd6afbf04",
+      "sha256": "7154af0b5189b6cbcfd13239f9dfcd0fda56b1c4078cdac1cda4a7c768f65ed3",
+      "tag": "v0.2.0",
+      "version": "4.2.0"
+    },
+    {
+      "architecture": "arm64",
+      "build": "16",
+      "bytes": 151226973,
+      "hubBuild": "11",
+      "hubVersion": "0.2.0",
+      "minimumMacOS": "27.0",
+      "product": "ovp",
+      "proof": "ae3d5cb7ef1211f511b337a6b4ed92c33e99a64ebdbd505aa2ba0792fbe9dc1386c3c9491b8d9b8f2a070189305e9ad1d5b7f6263443cf2bd49d9735207f3409",
+      "sha256": "70bcdf6a4e17387b9b929b121f5f47c7baa12c31935cadaf7027d016044d3065",
+      "tag": "v0.2.0",
+      "version": "0.10.0"
+    }
+  ]
 }

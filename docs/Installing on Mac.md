@@ -49,6 +49,8 @@ For optional highlighting, open **Neural Hub → Local AI**. This kit includes t
 
 ## Existing installations
 
+**Switching from a locally built copy?** Quit Hub and the editors first. If the local apps are in **Home → Applications → Neural Creative Suite**, move that folder to a backup location in Finder. Keep your projects and Library folders in place. Run the signed installer to create a fresh suite folder. The public Hub uses a separate profile, so check your provider connections and **Local AI** settings again.
+
 If the older Hub can’t read these installers or has no **Local AI** page, quit the suite and open **Install Neural Hub** directly from this kit. Then use **Apps** in the updated Hub to install the matching editors. If an editor has the same version number but different files, check the folder and choose **Reinstall**.
 
 Setup registers this Mac account’s apps automatically. It leaves other copies of the editors in place. Copies can share editor preferences. The public Hub stores its settings in **~/Library/Application Support/NeuralHub**. If an earlier development kit occupies **~/Applications/Neural Creative Suite**, quit those apps and move that folder to a backup location before installing the public suite.

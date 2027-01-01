@@ -26,6 +26,8 @@ Confirm the app and installer version numbers, build numbers, deployment floors,
 
 ## Build, sign and notarize
 
+Set `NOTARY_PROFILE` to your stored notarytool profile name or pass `--keychain-profile NAME` to each notarization step. The commands never need the Apple account password as an argument.
+
 ```sh
 ./scripts/mac-release.py sdk
 ./scripts/mac-release.py prepare
@@ -49,6 +51,12 @@ Confirm the app and installer version numbers, build numbers, deployment floors,
 2. Stage the six ZIP files and `SHA256SUMS` from `Archives` on a GitHub draft. Compare the six GitHub asset digests with the local file and verify that the correct tag points to the release commit.
 3. Copy the generated `macos-updates.json` into `website/`. Build the public site without `SUITE_EMBEDDED`, run the website checks and verify all links. Make the GitHub release public before switching the public site to its downloads.
 4. Fetch the public assets without a GitHub login. Check their sizes, SHA-256 and stapled Developer ID signatures. Confirm the public Pages index matches the signed records. Test **Apps → Install** and **Check for Updates** from a fresh account.
+
+After Pages is live, exercise all five signed downloads through the broker using the public key from the SDK step. This test uses a temporary profile. It verifies the signed sizes and hashes and closes each transfer without installing the apps.
+
+```sh
+HUB_RELEASE_KEY="$(cat "$NEURAL_RELEASE_WORK/public-key.hex")" cargo test --locked -p hub-core real_mac_downloads -- --ignored --nocapture
+```
 
 ## Trust and recovery
 

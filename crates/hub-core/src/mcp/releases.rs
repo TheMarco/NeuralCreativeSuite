@@ -338,4 +338,65 @@ mod tests {
         );
         assert!(download.task.is_none());
     }
+
+    /// Only run by the publisher after the release is public. This exercises
+    /// the normal broker transfer, public GitHub redirects, ephemeral file
+    /// lifetime and exact signed sizes without installing anything.
+    #[tokio::test]
+    #[ignore = "explicit public release test requires the shipping public key and network"]
+    async fn real_mac_downloads() {
+        let (dir, db) = super::super::tests::database(true);
+        let index = mac_updates(db.clone(), "manager", &json!({}))
+            .await
+            .unwrap();
+        validate_index(&index).unwrap();
+        let releases = index["releases"].as_array().unwrap();
+        assert_eq!(releases.len(), 5);
+        for row in releases {
+            let mut download = MacDownload::default();
+            download
+                .request(db.clone(), "manager", dir.path(), "updates.download", row)
+                .await
+                .unwrap();
+            let mut bytes = 0;
+            loop {
+                tokio::time::sleep(Duration::from_millis(350)).await;
+                let state = download
+                    .request(
+                        db.clone(),
+                        "manager",
+                        dir.path(),
+                        "updates.progress",
+                        &json!({}),
+                    )
+                    .await
+                    .unwrap();
+                let next = state["bytes"].as_u64().unwrap();
+                assert!(next >= bytes && next <= row["bytes"].as_u64().unwrap());
+                bytes = next;
+                if let Some(path) = state["archive"].as_str() {
+                    let path = Path::new(path);
+                    assert_eq!(row["bytes"], bytes);
+                    assert_eq!(path.parent(), Some(dir.path()));
+                    assert_eq!(hub_client::platform::digest(path).unwrap(), row["sha256"]);
+                    download
+                        .request(
+                            db.clone(),
+                            "manager",
+                            dir.path(),
+                            "updates.close",
+                            &json!({}),
+                        )
+                        .await
+                        .unwrap();
+                    assert!(!path.exists());
+                    println!(
+                        "{} verified {bytes} bytes and closed the transfer",
+                        row["product"]
+                    );
+                    break;
+                }
+            }
+        }
+    }
 }
