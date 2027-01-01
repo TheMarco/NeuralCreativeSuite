@@ -3,6 +3,8 @@ async function checkServers(check, wait, get) {
   const profiles = [
     {id:"custom.http",name:"Custom URL",modes:["none","token"],address:""},
     {id:"custom.stdio",name:"Local program",modes:["stdio"],address:""},
+    {id:"chroma.scenario",name:"Scenario",modes:["oauth","key","token"],address:"https://mcp.scenario.com/mcp"},
+    {id:"chroma.huggingface",name:"Hugging Face Spaces",modes:["none","key","oauth"],address:"https://huggingface.co/mcp"},
     {id:"fixture",name:"Browser service",modes:["oauth","token"],address:"https://example.org"}
   ];
   const account = {label:"<Sample>",id:"id",provider:"custom.http",local:true,count:1,verified:1000,mode:"none"};
@@ -78,6 +80,39 @@ async function checkServers(check, wait, get) {
   btn("Cancel").click(); waiting({phase:"ready"}); await wait();
   check(!dialog.open && !servers.length && cancel==="a","late poll committed after cancel");
   delayPoll=false;
+  get("addServer").click(); choose("chroma.scenario");
+  check(get("serverMode").value === "oauth" && get("serverKeySecret").parentNode.hidden,"Scenario default login");
+  fill("serverMode","key","change");
+  check(get("serverMode").selectedOptions[0].text === "Key and secret" && get("serverSecret").parentNode.textContent === "Scenario API key","pair labels");
+  fill("serverSecret","first");
+  check(btn("Connect").disabled && get("serverKeySecret").type === "password","Scenario requires a masked pair");
+  fill("serverKeySecret","second");
+  fill("serverMode","oauth","change");
+  check(!get("serverSecret").value && !get("serverKeySecret").value,"Scenario credentials retained after switching");
+  fill("serverMode","key","change");
+  fill("serverSecret","invalid:key");
+  fill("serverKeySecret","second");
+  check(btn("Connect").disabled && get("serverSecret").getAttribute("aria-invalid") === "true" &&
+    get("scenarioKeyHint").textContent.includes("only the API key"),"missing explanation for a combined Scenario key");
+  fill("serverSecret","   ");
+  check(btn("Connect").disabled,"Scenario accepted a blank key");
+  fill("serverSecret","first");
+  btn("Connect").click(); await wait();
+  check(start.secret==="first:second" && !get("serverKeySecret") && btn("Disconnect"),"Scenario pair delivery");
+  btn("Disconnect").click(); btn("Disconnect").click(); await wait();
+  get("addServer").click(); choose("chroma.scenario");
+  fill("serverMode","key","change"); fill("serverSecret","first"); fill("serverKeySecret","second");
+  get("serverClose").click(); await wait();
+  get("addServer").click(); choose("chroma.scenario"); fill("serverMode","key","change");
+  check(!get("serverKeySecret").value && !get("serverSecret").value,"Scenario pair survived closing the form");
+  fill("serverMode","token","change"); fill("serverSecret","test-token");
+  check(get("serverKeySecret").parentNode.hidden,"extra field in token mode");
+  btn("Connect").click();
+  check(start.secret==="test-token","unexpected pair in token mode");
+  btn("Cancel").click(); pending({attempt:"late2"}); await wait();
+  get("addServer").click(); choose("chroma.huggingface"); fill("serverMode","key","change");
+  check(get("serverSecret").parentNode.textContent==="Access token","wrong Hugging Face credential label");
+  get("serverClose").click(); await wait();
   get("addServer").click(); choose("fixture");
   check(!get("serverManual").checked,"advanced sign-in must be opt-in");
   get("serverManual").click();
@@ -94,5 +129,14 @@ async function checkServers(check, wait, get) {
   fill("serverClient","public-client");
   btn("Continue").click(); await wait();
   check(registration==="public-client" && btn("Disconnect"),"manual registration");
+  get("serverClose").click(); await wait();
+  servers=[{...account,provider:"chroma.scenario",id:"work",label:"Work",local:false,expired:true,mode:"oauth"}];
+  await refresh();
+  get("serverDirectory").querySelector("button").click(); await wait();
+  check(btn("Reconnect") && !btn("Check again"),"missing expired account recovery");
+  btn("Reconnect").click();
+  check(get("serverName").value === "Work" && get("serverMode").value === "oauth","reconnect lost the selected account");
+  btn("Sign in with browser").click(); await wait();
+  check(start.replaceAccount==="work" && !start.secret,"reconnect created a duplicate");
   get("serverClose").click();
 }

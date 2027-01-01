@@ -25,9 +25,10 @@ The public release list has no Windows or Linux Hub releases yet. Test kits have
 
 1. Open **Connections → Add MCP server**. Choose **Go online** when you’re ready. This setting applies to the test profile, including checks on this computer. Pick a provider or choose **Custom URL** or **Local program**.
 2. For a URL, use the MCP endpoint supplied by the service. Public servers require HTTPS. Use **MCP token** only with a trusted public server. Local servers use a loopback address with no credentials. For a named provider, choose a supported sign-in method. Browser sign-in opens your normal browser.
+   For Scenario, choose **Sign in with browser** or **Key and secret**. Paste the key and secret from the same team into separate fields. For Higgsfield use your account sign-in. Replicate may ask for your API token on its own page.
 3. For a local program, paste the full path or drag a standalone executable into the window. Enter simple arguments one per line. Leave out passwords and keys. Click **Inspect program**, check the path, arguments and file fingerprint, then confirm only if you trust the program. Hub launches a temporary copy with your user permissions. It can access files and the network. Scripts, package managers, network drives on Windows and programs that need neighbouring files are unsuitable.
 4. **Review** shows the tools the server reported. Discovery does not run tools or send a project. The editor access list controls compatible actions separately. A custom tool does not automatically become an editor command. If an editor supports connecting directly to a service, it may require its own sign-in.
-5. Disconnect an account to end its Hub session. Local checks require fresh approval each time. Closing the Hub process clears session-only credentials. **Settings → Work offline** pauses server checks.
+5. Disconnect an account to end its Hub session. If access expires, choose **Review → Reconnect**. The new tool list replaces the selected entry after a successful check. **Review again** asks you to approve a local server each time. Closing the Hub process clears session-only credentials. **Settings → Work offline** pauses server checks.
 
 ## Maintainers
 

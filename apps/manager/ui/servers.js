@@ -37,6 +37,11 @@ const serverDirectory = (() => {
     HUB_UNAVAILABLE:"Hub lost its connection. Close this dialog, refresh and try again."
   };
   let screen, last, accounts = [], profiles = [];
+  function modeLabel(profile,mode) {
+    if (mode === "key" && profile?.id === "chroma.scenario") return "Key and secret";
+    if (mode === "key" && profile?.id === "chroma.huggingface") return "Access token";
+    return labels[mode];
+  }
   const byId = id => profiles.find(p => p.id === id);
   const button = (name, click, style = "secondary") => {
     const b = el("button","btn " + style,name);
@@ -122,7 +127,7 @@ const serverDirectory = (() => {
   }
   function summary(a) {
     const profile = byId(a.provider);
-    const parts = [profile?.name, a.host, labels[a.mode]].filter(n => n && n !== a.label);
+    const parts = [profile?.name, a.host, modeLabel(profile,a.mode)].filter(n => n && n !== a.label);
     return [...new Set(parts)].join(" · ") || (a.local ? "On this computer" : "This session");
   }
   function count(a) {
@@ -155,7 +160,7 @@ const serverDirectory = (() => {
       for (const p of candidates) {
         const title = p.id.startsWith("custom.") ? "Your own server" : "Providers";
         const hint = p.id === "custom.http" ? "HTTPS or localhost" : p.id === "custom.stdio" ?
-          "Standalone executable" : p.modes.map(mode => labels[mode]).join(" · ");
+          "Standalone executable" : p.modes.map(mode => modeLabel(p,mode)).join(" · ");
         if (![title, p.name, p.category, hint, p.address].join(" ").toLowerCase().includes(query.value.trim().toLowerCase())) continue;
         if (!groups.has(title)) groups.set(title,[]);
         const b = button(p.name,() => setup(p));
@@ -174,27 +179,35 @@ const serverDirectory = (() => {
     query.focus();
   }
 
-  function setup(profile) {
+  function setup(profile,previous) {
     const here = page(profile.name);
     const program = profile.modes.includes("stdio");
     const editable = ["custom.http","chroma.comfyui-local"].includes(profile.id);
     const name = input("serverName");
-    name.value = profile.name;
+    name.value = previous?.label ?? profile.name;
     name.maxLength = 60;
     const mode = el("select"), endpoint = el("p","server-address");
     mode.id = "serverMode";
-    for (const id of profile.modes) mode.append(new Option(labels[id],id));
+    for (const id of profile.modes) mode.append(new Option(modeLabel(profile,id),id));
+    if (previous && profile.modes.includes(previous.mode)) mode.value = previous.mode;
     const address = input("serverAddress","url","Paste the full server address");
     address.value = profile.address || "";
     const secret = input("serverSecret","password");
     const secretField = field("Credential",secret);
+    const pair = input("serverKeySecret","password");
+    const pairField = field("Scenario API secret",pair);
+    const pairNote = note("");
+    pairNote.id = "scenarioKeyHint";
+    pairNote.setAttribute("role","status");
     const manual = input("serverManual","checkbox");
     const clientChoice = field("Advanced · Use my own registered client ID",manual);
     clientChoice.className = "server-confirm";
-    const scopeNote = note(profile.id === "audio.suno"
-      ? "Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits."
-      : profile.id === "chroma.magnific"
-        ? "Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in." : "");
+    const scopeNote = note({
+      "audio.suno":"Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.",
+      "chroma.magnific":"Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in.",
+      "chroma.higgsfield":"Use your Higgsfield account here. Developer API keys are for a separate service.",
+      "chroma.replicate":"Replicate may ask for your API token on its own page. Return to Hub after you approve access."
+    }[profile.id] || "");
     const path = input("serverProgram","text","Paste a full file path or drop the program here");
     const args = el("textarea");
     args.id = "serverArgs";
@@ -207,7 +220,7 @@ const serverDirectory = (() => {
     consent.className = "server-confirm";
     const inspect = button("Inspect program",inspectProgram);
     const connect = button("Connect",start,"primary");
-    const back = button("Back",picker);
+    const back = button("Back",previous ? () => details(previous) : picker);
     content.append(field("Connection name",name));
     if (program) {
       content.append(note("Use a standalone executable. Hub runs a temporary copy once to list its tools. It has your file and network access. Never put passwords or keys in arguments."),
@@ -221,7 +234,7 @@ const serverDirectory = (() => {
       if (editable) content.append(field("Server URL",address),note("Use HTTPS for a public server or a loopback URL for an app running on this computer."));
       else content.append(endpoint);
       if (profile.modes.length > 1) content.append(field("Sign-in method",mode));
-      content.append(secretField,scopeNote,clientChoice);
+      content.append(secretField,pairField,pairNote,scopeNote,clientChoice);
     }
     content.append(consent,note("Hub checks the tool list. The check doesn’t run a tool or send your project. Only supported actions appear in editors."));
     footer.append(back,connect);
@@ -234,7 +247,7 @@ const serverDirectory = (() => {
     }
     function changed() {
       issue("");
-      secret.value = "";
+      secret.value = pair.value = "";
       approval.checked = false;
       here.review = null;
       review.replaceChildren();
@@ -247,7 +260,17 @@ const serverDirectory = (() => {
       mode.disabled = restricted || !!here.busy;
       const needsKey = ["token","key"].includes(mode.value);
       secretField.hidden = !needsKey;
-      secretField.firstChild.textContent = labels[mode.value] || "Credential";
+      const both = profile.id === "chroma.scenario" && mode.value === "key";
+      pairField.hidden = pairNote.hidden = !both;
+      const combined = both && secret.value.includes(":");
+      if (both) {
+        secret.setAttribute("aria-describedby",pairNote.id);
+        const hint = combined ? "Paste only the API key here. Put the secret in the next field."
+          : "Paste the key and secret from the same Scenario team. Hub combines them for you.";
+        if (pairNote.textContent !== hint) pairNote.textContent = hint;
+      } else secret.removeAttribute("aria-describedby");
+      secret.setAttribute("aria-invalid", String(combined));
+      secretField.firstChild.textContent = both ? "Scenario API key" : modeLabel(profile,mode.value) || "Credential";
       clientChoice.hidden = mode.value !== "oauth";
       scopeNote.hidden = clientChoice.hidden || !scopeNote.textContent;
       endpoint.textContent = profile.address;
@@ -256,11 +279,12 @@ const serverDirectory = (() => {
       inspect.disabled = here.busy || !path.value.trim();
       connect.textContent = program ? "Run once and check" : mode.value === "oauth" ? "Sign in with browser" : "Connect";
       connect.disabled = here.busy || !name.value.trim() || (editable && !address.value.trim()) ||
-        (program && !here.review) || (restricted && !approval.checked) || (needsKey && !secret.value.trim());
+        (program && !here.review) || (restricted && !approval.checked) || (needsKey && !secret.value.trim()) ||
+        (both && !pair.value.trim()) || combined;
     }
     function lock(on) {
       here.busy = on;
-      for (const n of [path,args,name,address,secret,manual,approval,back]) n.disabled = on;
+      for (const n of [path,args,name,address,secret,pair,manual,approval,back]) n.disabled = on;
       sync();
     }
     async function inspectProgram() {
@@ -287,18 +311,19 @@ const serverDirectory = (() => {
       if (connect.disabled) return;
       const params = {provider:profile.id, label:name.value.trim(), local:local(), mode:mode.value,
         manual:mode.value === "oauth" && manual.checked};
+      if (previous) params.replaceAccount = previous.id;
       if (editable) params.address = address.value.trim();
       if (program) Object.assign(params,here.review);
-      if (!secretField.hidden) params.secret = secret.value.trim();
-      secret.value = "";
-      begin("servers.start",params,profile);
+      if (!secretField.hidden) params.secret = secret.value.trim() + (pairField.hidden ? "" : ":" + pair.value.trim());
+      secret.value = pair.value = "";
+      begin("servers.start",params,profile,previous);
     }
     path.oninput = args.oninput = address.oninput = mode.onchange = changed;
-    approval.onchange = secret.oninput = name.oninput = sync;
+    approval.onchange = secret.oninput = pair.oninput = name.oninput = sync;
     sync();
   }
 
-  async function begin(method, params, profile) {
+  async function begin(method, params, profile, previous) {
     const here = page("Checking " + profile.name);
     const status = el("p",null,"Asking the server for its tool list…");
     status.setAttribute("role","status");
@@ -314,7 +339,7 @@ const serverDirectory = (() => {
       clearSecret();
       content.replaceChildren();
       issue(e);
-      footer.replaceChildren(button("Back",method === "servers.start" ? () => setup(profile) : close));
+      footer.replaceChildren(button("Back",method === "servers.start" ? () => setup(profile,previous) : close));
       void refresh();
     }
 
@@ -400,8 +425,11 @@ const serverDirectory = (() => {
     if (profile && !account.local && !account.expired && !snap.offline) {
       footer.append(button("Check again",() => begin("servers.recheck",{account:account.id},profile)));
     }
-    if (account.local) content.append(note("To check a local server again, disconnect it and approve a fresh check."));
-    if (account.expired) content.append(note("Your sign-in expired. Disconnect and add this service again to sign in."));
+    if (profile && !snap.offline && (account.expired || account.local || account.error)) {
+      footer.append(button(account.local ? "Review again" : "Reconnect",() => setup(profile,account)));
+    }
+    if (account.local) content.append(note("To check again, review the local server and approve a fresh check."));
+    if (account.expired) content.append(note(snap.offline ? "Your sign-in expired. Go online and choose Reconnect." : "Your sign-in expired. Choose Reconnect to sign in again."));
     if (account.error) content.append(note("The latest check failed. This list is from the last successful check."));
     try {
       const reply = await invoke("servers.tools",{account:account.id});

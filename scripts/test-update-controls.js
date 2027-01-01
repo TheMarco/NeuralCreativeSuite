@@ -11,7 +11,7 @@ async function checkUpdates(check, wait, get) {
   const tick = async () => { updateNotices.snapshot(offline); updateNotices.render(); await wait(); };
   window.__TAURI__.core.invoke = async (_, {method}) => {
     if (method === "state.snapshot") return {offline};
-    if (!method.startsWith("apps.")) return {};
+    if (!["apps.kitUpdates","apps.onlineUpdates","apps.releases"].includes(method)) return {};
     calls.push(method);
     if (method === "apps.kitUpdates") return kit;
     if (method === "apps.onlineUpdates") {
