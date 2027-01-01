@@ -8,7 +8,7 @@ signing. The Mac publisher constructs the installer and the signed release index
 import argparse
 import json
 import mmap
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 import os
 from pathlib import Path
 import platform
@@ -111,6 +111,18 @@ def build(out, hub):
         print("Native release SDK prepared in", sdk)
 
 
+# The audio worker uses certifi for model downloads. Pin its public CA
+# bundle by contents and path without allowing any other PEM file.
+CERTIFI_PATH = "engine/stems/_internal/certifi/cacert.pem"
+CERTIFI_SHA256 = "bb92c6ac31c92f4f553bffd6bf093db02c858c23e111b0b4df9bafa3fdbe00d1"
+
+
+def blocked_file(role, path, file):
+    if role == "audacity" and path in {CERTIFI_PATH, "lib/Audacity Studio/" + CERTIFI_PATH}:
+        return file.stat().st_size != 223646 or sha256(file.read_bytes()).hexdigest() != CERTIFI_SHA256
+    return file.suffix.lower() in {".pem", ".pfx", ".p12", ".key", ".gguf"}
+
+
 def stage(out, role, src, editor):
     if role == "hub":
         version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
@@ -140,11 +152,14 @@ def stage(out, role, src, editor):
             if file.is_dir():
                 continue
             if (not file.is_file() or rel.casefold() in seen
-                    or file.suffix.lower() in {".pem", ".key", ".pfx", ".p12", ".gguf"}
+                    or blocked_file(role, rel, file)
                     or any(p in {".git", ".env", ".ssh"} for p in file.relative_to(src).parts)):
                 raise ValueError(f"Invalid release file: {rel}")
             seen.add(rel.casefold())
             tar.add(file, arcname=rel, recursive=False)
+    ca = CERTIFI_PATH if WINDOWS else "lib/Audacity Studio/" + CERTIFI_PATH
+    if role == "audacity" and ca.casefold() not in seen:
+        raise ValueError("The audio worker requires its certificate bundle")
     stamp = dict(os=OS, arch="x86_64", role=role, version=version, suite=revision(ROOT),
                  source=revision(editor), publicKey=record["publicKey"], channel=record["channel"], files=len(seen))
     (dest / f"{role}-{OS}.json").write_text(json.dumps(stamp, sort_keys=True) + "\n")
