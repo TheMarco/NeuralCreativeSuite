@@ -18,6 +18,10 @@ cleanup() {
 broker=""
 trap cleanup EXIT
 touch "$NEURAL_HUB_DEV_ROOT/test-only"
+if [[ -n "${HUB_TEST_STUDIO:-}" ]]; then
+  python3 scripts/studio-vectors.py "$HUB_TEST_STUDIO" \
+    "${HUB_TEST_ENGINE:-$HUB_TEST_STUDIO/target/debug/libovp_engine.dylib}" >"$NEURAL_HUB_DEV_ROOT/questions.json"
+fi
 scripts/sdk.sh
 cargo build --locked -p neural-hubd -p xtask
 cp target/debug/{xtask,neural-hubd} target/help-runtime/neural-help-model "$bin/"

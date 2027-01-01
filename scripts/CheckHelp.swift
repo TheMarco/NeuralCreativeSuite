@@ -78,6 +78,18 @@ struct CheckHelp {
         try check(replacement == 1, "Replacing a cancelled Swift Task lost the question")
         try check(await previous.value == nil, "A cancelled request delivered an answer")
       }
+      let path = folder + "/questions.json"
+      if FileManager.default.fileExists(atPath: path) {
+        let questions = try JSONDecoder().decode([HubHelpClient.Selection].self,
+          from: Data(contentsOf: URL(fileURLWithPath: path)))
+        for (n, selection) in questions.enumerated() {
+          guard let pick = await HubHelpClient.choose(selection),
+            selection.candidates.indices.contains(pick) else {
+            throw Failure(description: "Missing Studio highlight for question \(n)")
+          }
+        }
+        print("Hub selected a validated passage for all \(questions.count) Studio requests")
+      }
       print("Four native cancellations and three immediate Swift Task replacements passed")
     }
     let choice = await HubHelpClient.choose(.init(question: question, candidates: candidates))
