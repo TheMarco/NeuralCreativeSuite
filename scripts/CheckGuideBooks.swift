@@ -33,7 +33,14 @@ extension CheckHelp {
       let focus: Int
       let selection: HubHelpClient.Selection?
     }
+    struct Reading: Decodable {
+      let source: Link
+      let passages: [String]
+      let focus: Int
+      let selection: HubHelpClient.Selection?
+    }
     let answer: Answer?
+    let reference: Reading?
     let related: [Link]
   }
 
@@ -56,7 +63,23 @@ extension CheckHelp {
           let reply = try decoder.decode(Reply.self, from: raw)
           count += 1
           if id == "-" {
-            try check(reply.answer == nil && !reply.related.isEmpty, "Expected the guide list")
+            try check(reply.answer == nil && reply.reference == nil && !reply.related.isEmpty, "Expected the guide list")
+            continue
+          }
+          if id.hasPrefix("manual.") {
+            guard let reading = reply.reference, reading.source.id == id, reply.answer == nil,
+              reading.passages.indices.contains(reading.focus) else {
+              throw Failure(description: "Lost the manual passage in \(role) / \(id)")
+            }
+            if reading.passages.count > 1 {
+              guard let choice = reading.selection, choice.question == prompt,
+                choice.candidates == reading.passages else {
+                throw Failure(description: "Invalid manual candidates in \(role) / \(id)")
+              }
+              selections.append(choice)
+            } else {
+              try check(reading.selection == nil, "Sent a single manual passage for inference")
+            }
             continue
           }
           guard let answer = reply.answer, answer.source.id == id, answer.bookmark.index == 0,

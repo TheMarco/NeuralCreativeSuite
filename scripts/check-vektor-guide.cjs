@@ -41,6 +41,16 @@ checkEditor(path.join(studio,'desktop'),'dist',async page=>{
   const input=chat.getByRole('textbox',{name:'Ask a question'});
   await input.click();
   await page.keyboard.press('Control+s');
+  await ask('how do I draw curves?');
+  await show();
+  await pointsAt('[data-guide=pen]','draw curves starts with Pen');
+  await action('Done');
+  await button.click();
+  await input.fill('How do I use global colors?');
+  await chat.getByRole('button',{name:'Ask',exact:true}).click();
+  await chat.getByText('Editor manual',{exact:true}).waitFor();
+  assert.equal(await chat.getByRole('button',{name:'Show me',exact:true}).count(),0);
+  await chat.getByText('Global colors',{exact:true}).waitFor();
   await ask('How do I import a PDF?');
   await show();
   await pointsAt('[data-guide=save]','protect existing drawing first');
@@ -65,6 +75,15 @@ checkEditor(path.join(studio,'desktop'),'dist',async page=>{
   assert.equal(session.revision,revision);
   assert.equal(session.current.selected.length,1);
 
+  await button.click();
+  await ask('how do I do a gradient');
+  await show();
+  await pointsAt('[data-guide=layers]','gradient starts by selecting a shape');
+  await action('Next');
+  await pointsAt('[data-guide=fill]','gradient targets the fill');
+  await action('Next');
+  await pointsAt('[data-guide=gradient]','linear and radial gradient buttons');
+  await action('Done');
   await button.click();
   await ask('How do I draw a rectangle?');
   await show();

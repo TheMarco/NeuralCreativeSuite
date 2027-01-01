@@ -271,3 +271,89 @@ fn a_specific_step_can_be_highlighted_offline_but_never_skips_the_first_step() {
     assert_eq!(a["directFocus"], false);
     assert!(a["selection"].is_object());
 }
+
+#[test]
+fn reference_reading_stays_in_its_book_and_cannot_drive_the_editor() {
+    let (host, mut pack) = fixture();
+    pack["references"] = json!([{"id":"manual.routing","title":"Add a room return",
+        "keywords":["reverb", "shared space"],
+        "passages":["Choose Add Room Return to share reverb.", "Add a send on each track.", "Listen before applying."]}]);
+    let run = |request: Value| -> Result<Value, String> {
+        let raw = manual(
+            host.to_string().as_bytes(),
+            pack.to_string().as_bytes(),
+            request.to_string().as_bytes(),
+        )?;
+        Ok(serde_json::from_str(&raw).unwrap())
+    };
+    let answer = run(json!({"scope":"private-doc","text":"How do I add reverb?"})).unwrap();
+    assert!(answer["answer"].is_null());
+    let page = &answer["reference"];
+    assert_eq!(page["source"]["id"], "manual.routing");
+    assert_eq!(page["focus"], 0);
+    assert_eq!(
+        page["selection"]["candidates"],
+        pack["references"][0]["passages"]
+    );
+    assert!(!page["selection"].to_string().contains("private-doc"));
+    assert!(page.get("steps").is_none() && page.get("target").is_none());
+    let next = run(json!({"scope":"private-doc","text":"what next?","bookmark":page["bookmark"]}))
+        .unwrap();
+    assert_eq!(next["reference"]["focus"], 1);
+    assert!(next["reference"]["selection"].is_null());
+    for field in ["app", "platform", "revision", "scope", "version", "locale"] {
+        let mut old = page["bookmark"].clone();
+        old[field] = json!("different");
+        let result =
+            run(json!({"scope":"private-doc","text":"what next?","bookmark":old})).unwrap();
+        assert!(result["reference"].is_null(), "reused stale {field}");
+    }
+    assert!(run(json!({"scope":"doc","topic":"manual.routing"})).is_err());
+    let browse = run(json!({"scope":"doc","topic":"manual.routing","browse":true})).unwrap();
+    assert_eq!(browse["reference"]["source"], page["source"]);
+    assert!(browse["reference"]["selection"].is_null());
+    // Same registry, different embedded bytes must invalidate the cached book.
+    pack["references"][0]["target"] = json!("volume");
+    assert!(manual(
+        host.to_string().as_bytes(),
+        pack.to_string().as_bytes(),
+        br#"{"scope":"doc","catalog":true}"#
+    )
+    .is_err());
+}
+
+#[test]
+fn matching_preserves_meaning_and_prefers_a_guided_task_on_a_tie() {
+    let (host, mut pack) = fixture();
+    pack["references"] = json!([
+        {"id":"manual.noise","title":"Remove noise","passages":["Select the background noise."]},
+        {"id":"manual.blank","title":"Blank","passages":["Start an empty canvas."]},
+        {"id":"manual.gain","title":"Gain","passages":["Use the gain slider."]},
+        {"id":"manual.guides","title":"Alignment guides","keywords":["guide"],"passages":["Open Guides and enter the coordinate."]}
+    ]);
+    let ask = |text: &str| {
+        let raw = manual(
+            host.to_string().as_bytes(),
+            pack.to_string().as_bytes(),
+            json!({"scope":"doc","text":text}).to_string().as_bytes(),
+        )
+        .unwrap();
+        serde_json::from_str::<Value>(&raw).unwrap()
+    };
+    for q in ["remove voice", "black", "where do I see the weather?"] {
+        let answer = ask(q);
+        assert!(
+            answer["reference"].is_null() && answer["answer"].is_null(),
+            "{q}"
+        );
+    }
+    assert_eq!(
+        ask("How do I add a guide?")["reference"]["source"]["id"],
+        "manual.guides"
+    );
+    assert_eq!(
+        ask("How do I remove noise?")["reference"]["source"]["id"],
+        "manual.noise"
+    );
+    assert_eq!(ask("Explain gain")["answer"]["source"]["id"], "gain");
+}

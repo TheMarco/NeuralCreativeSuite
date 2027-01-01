@@ -12,6 +12,17 @@
       "recovery": "Drag across the wave, below the time ruler."
     }
   },
+  "references": [
+    {
+      "id": "manual.routing",
+      "title": "Create a bus or add reverb",
+      "keywords": ["room return"],
+      "passages": [
+        "Open Routing & Sends and choose Add Room Return for shared reverb.",
+        "Add a send on each source track. Listen to the mix before applying it."
+      ]
+    }
+  ],
   "topics": [
     {
       "id": "gain",
