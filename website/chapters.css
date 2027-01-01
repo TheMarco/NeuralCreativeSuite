@@ -1,0 +1,55 @@
+/* Individual content types. Use the same text, accent and rule colors throughout. */
+article .lead{color:var(--ink)}
+article .location{font-size:14px;color:var(--sky);font-weight:700}
+.location kbd{display:inline-block;margin-left:9px}
+article .chapter-number{font-size:14px;font-weight:700;color:var(--sky)}
+article .callout{border-left:2px solid var(--sky);margin:25px 0;padding:2px 0 2px 20px}
+.callout p{margin:.25em 0 0}
+article :is(.related,.alphabet){display:flex;flex-wrap:wrap;gap:8px 20px}
+.related a,.alphabet a{font-size:15px;font-weight:700}
+.related a:hover,.alphabet a:hover,article dd a:hover,article dt a:hover{text-decoration:underline}
+article dt{font-weight:800;margin:20px 0 5px}
+article dd{margin:0 0 18px;color:var(--copy)}
+article .index dd{font-size:15px}
+article .providers{columns:2;column-gap:35px}
+article .providers li{break-inside:avoid;margin-bottom:6px}
+body[data-manual="image"] article h3{padding-top:18px}
+body[data-manual="image"] article h3 span{display:block}
+.platform-choice{margin:0 0 20px}
+.platform-choice>span{display:block;font-weight:800;margin:0 0 9px}
+.platform-choice [role=group]{display:flex;align-items:stretch;gap:2px;padding:3px;background:#171920;border:1px solid var(--line);border-radius:10px}
+.platform-choice button{flex:1 0 auto;min-height:36px;padding:4px 6px;border-radius:7px;font-size:13px;letter-spacing:-.02em;color:var(--dim);font-weight:700}
+.platform-choice button:hover{color:white}
+.platform-choice button[aria-pressed=true]{color:#101116;background:#f2f7ff}
+article .edition-name{color:var(--sky);font-size:17px;letter-spacing:-.02em}
+article .build-note{font-size:15px;color:var(--dim)}
+article figure a.enlarge{display:block;margin:0 auto;border-radius:10px;cursor:zoom-in}
+article figure a.enlarge:hover{outline:1px solid var(--sky);outline-offset:1px}
+@media(min-width:901px) and (max-width:1120px){.platform-choice button{font-size:12px;padding-inline:3px}}
+@media(max-width:580px){article .providers{columns:1}}
+@media(max-width:360px){.doc-hero .actions{gap:8px}.actions .button:not(.small){padding-inline:11px}}
+@media(min-width:901px) and (max-width:1000px){.suite-logo img{display:none}}
+@media(max-width:1000px) and (min-width:901px){.nav .logo{font-size:19px}.nav nav{gap:15px}.nav .actions{gap:14px}.nav .button.small{padding-inline:15px}}
+
+/* Audacity Studio restoration diagrams and control crops, website/styles.css. */
+/* Detail coordinates use the two source screenshots at a reference height of 720. */
+.guide-detail{--screen-width:1168}
+[data-edition=desktop] .guide-detail{--screen-width:1100}
+article figure.guide-detail a.enlarge{display:block;position:relative;overflow:hidden;width:min(100%,var(--w)*1.6px);aspect-ratio:var(--w)/var(--h);border-radius:8px;box-shadow:0 0 0 1px #ffffff26}
+article .guide-detail img{position:absolute;max-width:none;width:calc(100% * var(--screen-width)/var(--w));left:calc(-100% * var(--x)/var(--w));top:calc(-100% * var(--y)/var(--h));border-radius:0;box-shadow:none}
+.restore-map{display:grid;grid-template-columns:clamp(116px,29%,182px) 1fr;font-size:clamp(11px,1.2vw,14px);font-weight:600;line-height:1.45;border-radius:12px;border:1px solid #3c424d;background:#1d2027;overflow:hidden}
+.restore-map strong,.restore-map b,.restore-map span{display:block;padding:5px clamp(8px,1vw,14px)}
+.restore-map b{color:white;background:#24446b}
+.restore-map strong{background:#282c34;padding-block:9px}
+.map-tools{background:#181a20;border-right:1px solid #0c0e12}
+.map-editor{display:grid;grid-template-rows:auto 1fr;background:#0e1116}
+.map-sound{margin:12px 0;background:#101619 url(../guides/audio/assets/restore/keys.svg) center/100% 90% no-repeat;position:relative}
+.map-sound:after{content:"";position:absolute;inset:0 51% 0 20%;background:#2684ff36;border-inline:1px solid #57adff}
+.desktop-map>strong,.desktop-map .map-sound,.map-actions{grid-column:1/-1}
+.desktop-map .map-sound{height:72px;margin:8px 12px}
+.map-actions{display:flex;align-items:center;padding:6px;background:#292b31}
+.map-actions b{margin-left:auto;border-radius:5px;background:#1963bb}
+article .guide-detail img{border:0}
+article .to-hub a{display:inline-flex;gap:7px;align-items:center;font-size:15px;font-weight:700}
+article .to-hub .glyph{width:16px}
+article .to-hub{margin-bottom:12px}

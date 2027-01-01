@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07080b">
+<title>$name manual · Neural Creative Suite</title>
+<meta name="description" content="$description">
+<link rel="icon" type="image/png" href="$logo">
+<link rel="stylesheet" href="${root}assets/manual.css">
+<script defer src="${root}assets/manual.js"></script>
+</head>
+<body class="manual" id="top" data-manual="$key">
+<a href="#$article" class="skip">Skip to the manual</a>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
+<!-- ICONS -->
+</svg>
+<header class="bar">
+ <div class="shell nav">
+  <a class="logo" href="$product"><img src="$logo" alt="" width="44" height="44">$name</a>
+  <nav aria-label="Main" id="navigation">
+   <a href="$home" class="suite-logo"><img src="${root}assets/mark.png" width="24" height="24" alt="">Suite</a>
+   <a href="#top" aria-current="page">Manual</a>
+   <details class="guides">
+    <summary>All guides <svg class="glyph" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+    <div>$guides<a class="all" href="$home#guides">Search all guides <svg class="glyph" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></div>
+   </details>
+   <a href="$home#faq">FAQ</a>
+   <a class="only-mobile" href="$get">$get_label</a>
+  </nav>
+  <div class="actions">
+   <a class="source-link" href="$home#source"><svg class="glyph" aria-hidden="true"><use href="#i-code"/></svg> Source</a>
+   <a href="$get" class="button small"><svg class="glyph" aria-hidden="true"><use href="#i-download"/></svg>$get_label</a>
+   <button class="icon appearance" type="button" title="Switch to light mode" aria-label="Switch to light mode" hidden>
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 13.1A9 9 0 1 1 10.9 3a7.4 7.4 0 0 0 10.1 10.1Z"/></svg>
+   </button>
+   <button class="mobile icon" aria-controls="navigation" aria-expanded="false" aria-label="Open menu"><svg class="glyph" aria-hidden="true"><use href="#i-menu-2"/></svg><svg class="glyph" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+ </div>
+</header>
+<main id="main">
+ <section class="doc-hero shell">
+  <img class="manual-art" src="$art" alt="$alt" fetchpriority="high">
+  <div class="kicker">$manual</div>
+  <h1>$title <span class="spectrum">$accent</span></h1>
+  <p>$intro</p>
+  <div class="actions">$actions</div>
+ </section>
+ <div class="reading shell">
+  <aside class="contents" aria-label="Manual navigation" id="contents">
+   <div id="manual-search" hidden>
+    $controls
+    <label for="manual-query">Search the manual</label>
+    <input id="manual-query" type="search" placeholder="Try “$example”" autocomplete="off" aria-controls="matches">
+    <div role="status" aria-live="polite"></div>
+   </div>
+   <nav id="matches" aria-label="Matching topics" hidden></nav>
+   <button class="topic-toggle" aria-expanded="false" aria-controls="manual-topics" hidden>Chapters <svg class="glyph" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+   <nav id="manual-topics" aria-label="Manual chapters">$links</nav>
+   <div class="also">$extra</div>
+  </aside>
+  <article id="$article" tabindex="-1">$body</article>
+ </div>
+</main>
+$extras
+<footer class="bottom shell">
+ <p>$version</p>
+ <nav aria-label="Footer"><a href="#top">Back to top ↑</a><a href="$home#guides">Suite guides</a><a href="${root}credits.html">Credits</a></nav>
+</footer>
+<dialog id="zoom" aria-label="Enlarged screenshot">
+ <div><button type="button" aria-label="Close image" class="icon"><svg class="glyph" aria-hidden="true"><use href="#i-x"/></svg></button>
+ <img alt=""></div>
+</dialog>
+</body></html>

@@ -6,12 +6,18 @@ private struct RailItem: View {
   var symbol: String
   var selected: Bool
   var count = 0
+  var editor: Editor?
   var action: () -> Void
   @State private var hover = false
   var body: some View {
     Button(action: action) {
       HStack(spacing: 9) {
-        Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 18)
+        if let icon = editor?.suiteIcon {
+          Image(nsImage: icon).resizable().scaledToFit().frame(width: 20, height: 20)
+            .accessibilityHidden(true)
+        } else {
+          Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 20)
+        }
         Text(title).font(.system(size: 13, weight: selected ? .semibold : .medium))
         Spacer(minLength: 3)
         if count > 0 { Text(String(count)).font(StudioTheme.captionFont).monospacedDigit() }
@@ -32,6 +38,21 @@ private struct RailItem: View {
 
 extension Editor {
   static let suite: [Editor] = [.chroma, .vektor, .audacity, .ovp]
+
+  // A standalone Hub can be built without the suite's offline guides and artwork.
+  private static let suiteIcons: [Editor: NSImage] = {
+    let names: [Editor: String] = [
+      .chroma: "image", .vektor: "vector", .audacity: "audio", .ovp: "video",
+    ]
+    return names.compactMapValues { name in
+      guard let url = Bundle.main.url(
+        forResource: name, withExtension: "png", subdirectory: "SuiteGuides/assets"
+      ) else { return nil }
+      return NSImage(contentsOf: url)
+    }
+  }()
+  var suiteIcon: NSImage? { Self.suiteIcons[self] }
+
   var entry: String {
     switch self {
     case .chroma: "Open the color dock below the swatches."
@@ -47,7 +68,7 @@ extension Editor {
     case .vektor: "Editable icons and palettes"
     case .audacity: "Audio tracks"
     case .ovp: "Images and audio"
-    case .manager: "Previews"
+    case .manager: "Tool results"
     }
   }
   var bundleName: String {
@@ -82,7 +103,8 @@ struct StudioSidebar: View {
             ForEach(model.open) { request in
               RailItem(
                 title: request.app.name, symbol: request.app.symbol,
-                selected: model.requestID == request.id && model.page == .discover
+                selected: model.requestID == request.id && model.page == .discover,
+                editor: request.app
               ) {
                 model.target(request)
               }
@@ -92,7 +114,7 @@ struct StudioSidebar: View {
           ForEach(Editor.suite) { app in
             RailItem(
               title: app.name, symbol: app.symbol,
-              selected: model.page == .connections && model.accessEditor == app
+              selected: model.page == .connections && model.accessEditor == app, editor: app
             ) {
               model.selectEditor(app)
             }.help("View access and instructions for " + app.name)

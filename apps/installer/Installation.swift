@@ -12,8 +12,14 @@ struct InstallLocations {
     let home =
       SetupFiles.canonical(fm.homeDirectoryForCurrentUser) ?? fm.homeDirectoryForCurrentUser
     let apps = home.appendingPathComponent("Applications", isDirectory: true)
+    let suite = apps.appendingPathComponent("Neural Creative Suite", isDirectory: true)
+    // Upgrade existing installations in place. Only fresh installations use the new folder.
+    let previous = apps.appendingPathComponent("Neural Hub Pilot", isDirectory: true)
+    let usePrevious =
+      !fm.fileExists(atPath: suite.path)
+      && fm.fileExists(atPath: previous.appendingPathComponent(Product.hub.file).path)
     return InstallLocations(
-      applications: apps.appendingPathComponent("Neural Hub Pilot", isDirectory: true),
+      applications: usePrevious ? previous : suite,
       profile: home.appendingPathComponent(
         "Library/Application Support/NeuralHub-development", isDirectory: true),
       otherHubFolders: [apps, URL(fileURLWithPath: "/Applications", isDirectory: true)])
@@ -94,7 +100,7 @@ struct Installation {
       guard try SetupFiles.present(url) else { continue }
       let managed = url.path == destination.path
       // A stable installation, a foreign bundle, or a different editor build
-      // outside the managed pilot folder must never be overwritten by setup.
+      // outside the managed suite folder must never be overwritten by setup.
       let app: AppIdentity
       do {
         app = try AppIdentity(url, product: product, destination: url, sdk: package.hub.version)
@@ -276,7 +282,7 @@ struct Installation {
       } catch {
         preserveWork = true
         throw SetupError(
-          "Quit the pilot apps and run this installer again to finish recovery. Setup saved the files in \(work.path)."
+          "Quit the suite apps and run this installer again to finish recovery. Setup saved the files in \(work.path)."
         )
       }
       throw error

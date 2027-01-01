@@ -1,6 +1,6 @@
 """Reject newly introduced provider transports in editor and manager code.
 
-The reviewed baselines retain the old transports during the pilot. Inspect
+The reviewed baselines retain the old transports when switching versions. Inspect
 only additions since those commits, including untracked source files. Never
 print the matching text, which may be sensitive.
 """

@@ -17,7 +17,7 @@ const OP_FIELDS = {
 };
 const KINDS = {"icon.search.v1":"svg.v1","palette.local.v1":"paletteRoles.v1","palette.generate.v1":"paletteRoles.v1","audio.tone.v1":"audio.wav.v1","image.swatch.v1":"image.png.v1","font.search.v1":"fontMatches.v1","font.find.v1":"fontMatches.v1","icon.find.v1":"iconMatches.v1"};
 const REMOTE = new Set(["palette.generate.v1","icon.find.v1","font.find.v1"]);
-const APPLABEL = {chroma:"NeuralChroma", vektor:"Neural Vektor", audacity:"Audacity Studio", ovp:"OVP Studio",manager:"Neural Hub"};
+const APPLABEL = {chroma:"NeuralChroma", vektor:"NeuralVektor", audacity:"Audacity Studio", ovp:"OVP Studio",manager:"Neural Hub"};
 const SAMPLE_QUERIES = ["star", "heart", "camera", "sun", "search", "music", "home"];
 
 const ui = {

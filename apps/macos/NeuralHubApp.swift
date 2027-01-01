@@ -44,7 +44,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
       CommandGroup(replacing: .help) {
         Button("Getting Started with Neural Hub") { model.showHelp = true }
           .keyboardShortcut("?", modifiers: [.command]).disabled(model.serverSheet != nil)
-        if let guide = Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html") {
+        if let guide = Bundle.main.url(
+          forResource: "index", withExtension: "html", subdirectory: "SuiteGuides/guides/hub")
+          ?? Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html")
+        {
           Button("Neural Hub Help") { NSWorkspace.shared.open(guide) }
         }
       }

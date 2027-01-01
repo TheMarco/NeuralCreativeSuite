@@ -15,6 +15,10 @@ void hub_client_close(HubClient *);
 void hub_buffer_free(HubBuffer);
 // Blocking native composer facade, for a dedicated worker queue only.
 bool hub_open_connections(void);
+#if defined(__APPLE__)
+// Optional local manuals. Resolve on a worker and free with hub_string_free.
+char *hub_guide_directory(void);
+#endif
 char *hub_compose(const char *comma_separated_kinds, bool existing);
 void hub_string_free(char *);
 char *hub_inventory(bool audio, const uint8_t *, size_t);

@@ -86,9 +86,71 @@ extension NeuralHub {
   import AppKit
   import SwiftUI
 
+  /// The complete suite stores one copy of the five offline manuals with Hub.
+  public enum HubManual: String, CaseIterable, Sendable {
+    case chroma = "image"
+    case vektor = "vector"
+    case audacity = "audio"
+    case ovp = "video"
+    case hub
+
+    fileprivate var title: String {
+      switch self {
+      case .chroma: "NeuralChroma Help"
+      case .vektor: "NeuralVektor Help"
+      case .audacity: "Audacity Studio Help"
+      case .ovp: "OVP Studio Help"
+      case .hub: "Neural Hub Help"
+      }
+    }
+
+    public func localURL() async -> URL? {
+      await Task.detached(priority: .userInitiated) { () -> URL? in
+        guard let raw = hub_guide_directory() else { return nil }
+        defer { hub_string_free(raw) }
+        let base = URL(fileURLWithPath: String(cString: raw), isDirectory: true)
+        let path = self == .hub ? "guides/hub/index.html" : "guides/\(self.rawValue)/manual/index.html"
+        let page = base.appendingPathComponent(path)
+        // The registry stores paths from realpath. Foundation can spell /private/var as /var.
+        guard let resolved = realpath(page.path, nil) else { return nil }
+        defer { free(resolved) }
+        guard String(cString: resolved) == page.path,
+          (try? page.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        else { return nil }
+        return page
+      }.value
+    }
+
+    // Source-only SDK builds may omit the full collection. Keep their original guides available.
+    private var fallback: URL? {
+      switch self {
+      case .chroma: URL(string: "https://themarco.github.io/NeuralChroma/manual/")
+      case .vektor: URL(string: "https://themarco.github.io/Neural-Vektor/manual/")
+      case .audacity: URL(string: "https://themarco.github.io/Audacity-Studio/manual/")
+      case .ovp:
+        Bundle.main.url(forResource: "Studio-Help", withExtension: "html")
+          ?? URL(string: "https://themarco.github.io/OVP-Studio/manual/")
+      case .hub: Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html")
+      }
+    }
+
+    @MainActor public func open() {
+      Task {
+        if let url = await localURL() ?? fallback, NSWorkspace.shared.open(url) { return }
+        let alert = NSAlert()
+        alert.messageText = "Couldn’t Open \(title)"
+        alert.informativeText = "Run the installer again to restore the local guides."
+        alert.runModal()
+      }
+    }
+  }
+
   /// Always present in the Mac app menu, including when no project is open.
   public struct HubConnectionCommands: Commands {
-    public init() {}
+    private let manual: HubManual?
+
+    /// Editors with their own Help command can open HubManual directly.
+    public init(manual: HubManual? = nil) { self.manual = manual }
 
     public var body: some Commands {
       CommandGroup(after: .appSettings) {
@@ -104,9 +166,11 @@ extension NeuralHub {
         }
       }
       CommandGroup(after: .help) {
-        if let guide = Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html") {
-          Button("Neural Hub Help") { NSWorkspace.shared.open(guide) }
+        if let manual {
+          Button(manual.title) { manual.open() }
+            .keyboardShortcut("?", modifiers: .command)
         }
+        Button("Neural Hub Help") { HubManual.hub.open() }
       }
     }
   }

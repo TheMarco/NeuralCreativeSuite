@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 scripts/sdk.sh
 cargo build --locked -p neural-hubd -p xtask
-pilot="${NEURAL_HUB_MAC_DIR:-$PWD/dist/Neural Hub Pilot}"
-contents="$pilot/Neural Hub.app/Contents"
+suite="${NEURAL_HUB_MAC_DIR:-$PWD/dist/Neural Creative Suite}"
+contents="$suite/Neural Hub.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 for bin in neural-hubd xtask; do
   cp "target/debug/$bin" "$contents/MacOS/$bin.new"
@@ -31,7 +31,7 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundleDisplayName</key><string>Neural Hub</string>
 <key>CFBundleIdentifier</key><string>studio.neural.hub.development</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>NeuralHubProtocol</key><string>1.0</string>
 <key>CFBundleShortVersionString</key><string>0.2.0</string>
 <key>CFBundleIconFile</key><string>Hub</string>
@@ -40,8 +40,23 @@ cat > "$contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 cp catalog/LICENSE-lucide docs/NeuralHubHelp.html "$contents/Resources/"
+if [[ -n "${NEURAL_SUITE_GUIDES:-}" ]]; then
+  # The whole collection lives in Hub. Editor installers already include this bundle.
+  for file in index.html assets/manual.css assets/manual.js guides/hub/index.html \
+    guides/{video,image,vector,audio}/manual/index.html; do
+    if [[ ! -f "$NEURAL_SUITE_GUIDES/$file" ]]; then
+      echo "Missing suite guide resource: $file" >&2
+      exit 1
+    fi
+  done
+  if [[ -n "$(find "$NEURAL_SUITE_GUIDES" -type l -print -quit)" ]]; then
+    echo "Use a standalone guide export without symbolic links." >&2
+    exit 1
+  fi
+  ditto --norsrc --noqtn "$NEURAL_SUITE_GUIDES" "$contents/Resources/SuiteGuides"
+fi
 codesign --force --sign - "$contents/.."
 codesign --verify --deep --strict "$contents/.."
-cp scripts/Register.command "$pilot/Register.command"
-cp "docs/Using Neural Hub.md" "$pilot/Read Me.md"
-"$pilot/Register.command" "$@"
+cp scripts/Register.command "$suite/Register.command"
+cp "docs/Using Neural Hub.md" "$suite/Read Me.md"
+"$suite/Register.command" "$@"

@@ -1,26 +1,55 @@
-# Neural Hub
+<img src="website/mark.png" alt="" width="92" height="92">
 
-Neural Hub is the shared desktop companion in **Neural Creative Suite** for NeuralChroma, Neural Vektor, Audacity Studio and OVP Studio. The Mac manager and all four Mac integrations use SwiftUI. A Rust broker runs on demand under the current user. The editor owns each document, preview and edit.
+# Neural Creative Suite
 
-**Source preview · 0.2.0**
+[**Visit the website**](https://themarco.github.io/NeuralCreativeSuite/) · [Downloads](https://themarco.github.io/NeuralCreativeSuite/#downloads) · [Search all five manuals](https://themarco.github.io/NeuralCreativeSuite/#guides) · [People and projects](https://themarco.github.io/NeuralCreativeSuite/credits.html)
 
-This repository contains development source. There are no public installers yet. Existing editor releases continue to work independently.
+Neural Creative Suite brings together four open-source editors for video, images, vector art and audio. This repository is home to **Neural Hub**, the desktop app they share, and **[the suite website](website/)**, which brings their downloads, manuals and credits together in one place.
 
-[Preview notes](CHANGELOG.md) · [Install the Mac pilot](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Build, checks and release gaps](docs/HANDOFF.md)
+Each editor lives in its own repository. This keeps its project files, release history and upstream credits with the people who work on it.
 
-In any linked Mac editor, choose **Manage Hub Connections…** from the app menu next to the Apple logo. Or open **Neural Hub → Connections** to see all 14 providers. Choose **Connect…** beside a provider or **Add MCP Server** for a custom URL or an installed program. The Mac app asks before enabling the network. A successful check lists the tools that the server returned.
+| Editor | What you can make | Manual | Mac source with Hub |
+| --- | --- | --- | --- |
+| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub) |
+| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/codex/neural-hub) |
+| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/codex/neural-hub) |
+| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub) |
 
-To make something for a project, start with **Create in Neural Hub…** in the editor. Hub filters the choices to compatible operations. Review and apply the result in the originating editor. **Discover** groups services by task and keeps standalone previews separate.
+**What can I download?** The website links to the editors’ current public releases. Those versions run independently. The versions in the last column use Neural Hub 0.2.0 on Mac. Their source is public, and their installers are currently local builds. The first integrated editor installs Hub if needed. Later editors reuse it.
 
-| Where | Available in this build |
-|---|---|
-| Vektor | Editable Lucide SVG proposals and named color roles for selected artwork |
-| Chroma | Foreground swatches and a 512 × 512 sRGB card in a new tab |
-| Audacity | Mono reference tones at 48 kHz with review before adding a track |
-| OVP | Approved PNG or WAV intake on the captured project and cut, including explicit handoffs |
-| Manager | Provider setup and directory inspection, offline previews, Mac font availability, Google Design lookups after disclosure, per-editor access, delivery status and a reviewable diagnostic export |
+## Neural Hub
 
-The pilot starts offline. The SwiftUI manager supports session-only sign-in, keys and local program review. The existing editor clients and accounts stay in place. Inspecting a server does not authorize generation. Only the operations listed above can dispatch through Hub. Credential migration and charge recovery use isolated fixtures.
+Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.
+
+1. Open **Neural Hub → Connections** or choose **Manage Hub Connections…** from an editor’s app menu.
+2. Choose **Connect…** next to one of the 14 providers. For a custom server, choose **Add MCP Server** and enter its URL or select a local program.
+3. Select an editor in the sidebar to check its access. In the editor, choose **Create in Neural Hub…** to start a compatible task.
+
+[Hub manual](https://themarco.github.io/NeuralCreativeSuite/guides/hub/) · [Install on Mac](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Release notes](CHANGELOG.md) · [Build and verification notes](docs/HANDOFF.md)
+
+### What works through Hub 0.2.0
+
+| App | Supported work |
+| --- | --- |
+| OVP Studio | Review a PNG or WAV before adding it to the selected project and cut. |
+| NeuralChroma | Apply foreground swatches or open a 512 × 512 sRGB color card in a new tab. |
+| NeuralVektor | Review an editable Lucide SVG or apply named colors to selected artwork. |
+| Audacity Studio | Listen to a mono 48 kHz reference tone before adding it as a track. |
+| Neural Hub | Connect a provider, inspect tools, check local fonts, explore Google Design resources and control editor access. |
+
+Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rust service starts on demand for the current user. Provider sign-ins and keys last for the session. Connecting a server lists its tools. Paid generation and uploads still use the editors’ existing provider settings. Account migration and charge recovery have been tested with fixtures only.
+
+## The shared website
+
+[GitHub Pages](https://themarco.github.io/NeuralCreativeSuite/) serves the site built from [`website/`](website/README.md). The builder combines the four editors’ documentation with the [Hub guide](docs/NeuralHubHelp.html), then indexes all five manuals for search. The same site works offline in the Mac kit. The [Pages workflow](.github/workflows/website.yml) publishes only the generated site. It does not publish app installers.
+
+**Interactive Help is in progress.** The shared manuals and search work without a language model. Ask Studio, contextual walkthroughs and one optional model download managed by Hub are being developed separately. They are not part of the installer set described here.
+
+## Standing on the shoulders of giants
+
+I built this suite on work that people have shared over decades. Thank you to the GIMP, Inkscape and Audacity communities, the developers of the media and graphics libraries, and everyone who translated a menu, wrote a guide, reported a bug or shared an editing idea. [Meet the people and projects behind the suite](https://themarco.github.io/NeuralCreativeSuite/credits.html).
+
+— [Marco van Hylckama Vlieg](https://ai-created.com/), AI & Design
 
 ## Run the checks
 
@@ -41,12 +70,12 @@ Use the Xcode command line tools. The following example creates an isolated mana
 ```sh
 export NEURAL_HUB_DEV_ROOT="$(mktemp -d)"
 export NEURAL_HUB_MAC_DIR="$PWD/target/standalone"
-scripts/pilot-macos.sh
+scripts/build-macos.sh
 scripts/check-intake-macos.sh
 "$NEURAL_HUB_MAC_DIR/Neural Hub.app/Contents/MacOS/neural-manager"
 ```
 
-For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/target/sdk"` before running the editor's build script. The SwiftUI app menu uses `HubConnectionCommands()` in its `.commands` block. The [handoff](docs/HANDOFF.md) covers all four editor builds.
+For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/target/sdk"` before running the editor's build script. The SwiftUI app menu uses `HubConnectionCommands(manual: .chroma)` in its `.commands` block. The complete Mac kit includes all five manuals in Hub. Open an editor’s Help menu or choose **Neural Hub Help** for setup. The [handoff](docs/HANDOFF.md) covers all four editor builds.
 
 ### Build local installers
 
@@ -60,10 +89,11 @@ python3 scripts/package-installers-macos.py --hub "$NEURAL_HUB_MAC_DIR/Neural Hu
 scripts/check-installers-macos.sh "$PWD/target/Installers"
 ```
 
-Only use a new output directory. The package builder creates local, ad hoc signed preview apps and a compatibility manifest. Add `--archives` to also create ZIPs with SHA-256 checksums. No workflow uploads installers. Windows and Linux builds do not yet include this installer.
+Only use a new output directory. The package builder creates local, ad hoc signed apps and a compatibility manifest. Add `--archives` to also create ZIPs with SHA-256 checksums. No workflow uploads installers. Windows and Linux builds do not yet include this installer.
 
 ## Structure
 
+- `website/` contains the suite homepage, shared manual templates, search, acknowledgments and the site builder. See [Building the website](website/README.md).
 - `apps/macos` holds the native Mac manager. `apps/manager` holds the Tauri desktop manager for Windows and Linux.
 - `apps/hubd` handles peer identification, one broker per profile, bounded dispatch and streaming.
 - `crates/hub-core` contains the catalog, grants, SQLite journal, media leases, MCP discovery, provider sign-in, Google adapter and migration primitives.

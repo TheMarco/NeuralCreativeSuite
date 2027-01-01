@@ -1,0 +1,31 @@
+/* Every guide opens in OVP Studio's dark theme unless the reader has chosen light. */
+.appearance{width:32px;height:34px}
+.appearance svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.appearance .moon,:root[data-light] .appearance .sun{display:none}
+:root[data-light] .appearance .moon{display:block}
+:root[data-light]{
+  color-scheme:light;--bg:#fdfdff;--copy:#414856;--ink:#10131a;--dim:#565e72;
+  --sky:#006680;--line:#17254129;--surface:#eef2f8;--strong:#10131a
+}
+:root[data-light] .bar{background:#fdfdffed;border-color:var(--line)}
+:root[data-light] :is(.nav nav,.source-link,.secondary,.copy,.snippet,#manual-query,.platform-choice [role=group],.guides>div,caption){background:var(--surface);color:var(--copy);border-color:var(--line)}
+:root[data-light] .nav nav{background:transparent}
+:root[data-light] .guides>div,:root[data-light] .manual-art{box-shadow:0 16px 52px #2a416431}
+:root[data-light] :is(.nav nav a:hover,.nav a[aria-current],.guides summary:hover,.guides[open] summary,.contents a:hover,.contents .external,.source-link:hover,.icon:hover,.bottom a:hover,#matches a,article strong,.platform-choice button:hover){color:var(--ink)}
+:root[data-light] .source-link{background:none}
+:root[data-light] .guides a:is(:hover,[aria-current]),:root[data-light] .icon:hover,:root[data-light] .secondary:hover{background:#10254512}
+:root[data-light] :is(.primary,.button.small,.platform-choice button[aria-pressed=true]){background:#141a26;color:white}
+:root[data-light] :is(.primary,.button.small):hover{background:#004d68}
+:root[data-light] .spectrum{background-image:linear-gradient(103deg,#007884 1%,#155dbb 28%,#623bbb 54%,#b22181 79%,#bd4c10 100%)}
+:root[data-light] .doc-hero p a{text-decoration-color:#1725417a}
+:root[data-light] article :is(p,li) code,:root[data-light] :is(kbd,article pre){background:var(--surface);color:var(--ink)}
+:root[data-light] article .restore-map,:root[data-light] article .restore-map strong{color:white}
+:root[data-light] #manual-query:focus{border-color:var(--sky)}
+:root[data-light] #matches a:hover,:root[data-light] .contents a[aria-current=true]{color:var(--sky)}
+:root[data-light] :is(#manual-topics,#matches){scrollbar-color:#38485a47 transparent}
+@media(max-width:1100px) and (min-width:901px){.nav .actions{gap:9px}.nav .source-link{gap:.3em}}
+@media(max-width:960px) and (min-width:901px){.nav .source-link svg{display:none}}
+@media(max-width:900px){:root[data-light] .nav nav{background:var(--bg);box-shadow:0 18px 40px #17254120}}
+@media(max-width:460px){.nav .only-mobile{display:flex}.nav .button.small{display:none}}
+@media(max-width:350px){.nav .logo{font-size:16px}.nav .actions{gap:1px}}
+@media(forced-colors:active){:root .spectrum{background:none;color:CanvasText}}

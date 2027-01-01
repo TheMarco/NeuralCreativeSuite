@@ -96,7 +96,7 @@ fn install(root: &Path, extra: Vec<Build>, interactive: bool) {
             manager
                 .parent()
                 .is_some_and(|p| p.ends_with("Contents/MacOS")),
-            "Use scripts/pilot-macos.sh on Mac to select SwiftUI"
+            "Use scripts/build-macos.sh on Mac to select SwiftUI"
         );
         builds.push(build("manager", &manager));
     }

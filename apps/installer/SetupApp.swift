@@ -136,7 +136,7 @@ private struct SetupView: View {
           ProgressView().controlSize(.small)
           Text(canceling ? "Canceling…" : status)
         } else {
-          Text("Development preview   ·   For this Mac account only")
+          Text("For this Mac account only   ·   Ad hoc signed")
         }
       }.font(.callout).foregroundStyle(StudioTheme.secondary).frame(minHeight: 42)
     }

@@ -10,8 +10,8 @@ vektor="$(cd "$2" && pwd)"
 audio="$(cd "$3" && pwd)"
 video="$(cd "$4" && pwd)"
 cd "$(dirname "$0")/.."
-pilot="${NEURAL_HUB_MAC_DIR:-$PWD/dist/Neural Hub Pilot}"
-if [[ "$pilot" != /* || -e "$pilot" || -L "$pilot" ]]; then
+suite="${NEURAL_HUB_MAC_DIR:-$PWD/dist/Neural Creative Suite}"
+if [[ "$suite" != /* || -e "$suite" || -L "$suite" ]]; then
   echo "Set NEURAL_HUB_MAC_DIR to a new absolute path to preserve existing builds." >&2
   exit 1
 fi
@@ -24,7 +24,7 @@ scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 ln -s "$PWD/target/sdk" "$scratch/sdk"
 export NEURAL_HUB_SDK="$scratch/sdk"
-editors="$pilot/Editors"
+editors="$suite/Editors"
 mkdir -p "$editors"
 link_shell() {
   local source="$1" destination="$2" binary="$3" minimum="$4" directory="$5" version
@@ -32,6 +32,9 @@ link_shell() {
   cp "$NEURAL_HUB_SDK/NeuralHubHelp.html" "$destination/Contents/Resources/"
   if [[ "$binary" == gimp-next-desktop ]]; then
     version="$(node -p 'require(process.argv[1]).version' "$chroma/modernization/desktop/src-tauri/tauri.conf.json")"
+    # A cached engine runtime may predate the current app icon.
+    cp "$chroma/modernization/desktop/src-tauri/icons/AppIcon.icns" "$destination/Contents/Resources/"
+    cp "$chroma/modernization/desktop/src-tauri/icons/icon.png" "$destination/Contents/Resources/"
     plutil -replace CFBundleShortVersionString -string "$version" "$destination/Contents/Info.plist"
     plutil -replace CFBundleVersion -string "$version" "$destination/Contents/Info.plist"
   else
@@ -74,6 +77,6 @@ fi
 unset NEURAL_HUB_SDK
 # Building installers must not replace the builder's own registrations.
 NEURAL_HUB_DEV_ROOT="${NEURAL_HUB_DEV_ROOT:-$scratch/profile}" \
-  NEURAL_HUB_MAC_DIR="$pilot" scripts/pilot-macos.sh
-python3 scripts/package-installers-macos.py --hub "$pilot/Neural Hub.app" \
-  --editors "$editors" --output "$pilot/Installers"
+  NEURAL_HUB_MAC_DIR="$suite" scripts/build-macos.sh
+python3 scripts/package-installers-macos.py --hub "$suite/Neural Hub.app" \
+  --editors "$editors" --output "$suite/Installers"
