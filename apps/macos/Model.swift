@@ -195,7 +195,7 @@ struct Submission: Identifiable {
   }
   func checkForUpdates() {
     go(.apps)
-    Task { await apps.refresh(online: connected && !snapshot.offline) }
+    Task { await apps.refresh(online: !snapshot.offline) }
   }
   var open: [Request] { snapshot.requests.filter { $0.state == "open" } }
   var request: Request? { open.first { $0.id == requestID } }
@@ -256,6 +256,7 @@ struct Submission: Identifiable {
       if receive(next) { NSApp.activate(ignoringOtherApps: true) }
     } catch {
       connected = false
+      apps.setNetworkAccess(false)
       self.error = error.localizedDescription
     }
   }
@@ -265,6 +266,7 @@ struct Submission: Identifiable {
     let oldIDs = Set(open.map(\.id))
     snapshot = next
     connected = true
+    apps.setNetworkAccess(!next.offline)
     let ids = Set(open.map(\.id))
     unseenRequests.formIntersection(ids)
     unseenRequests.formUnion(ids.subtracting(oldIDs))

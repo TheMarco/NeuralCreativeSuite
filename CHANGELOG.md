@@ -1,6 +1,9 @@
 # Neural Hub changes
 
-## Unreleased · Hub 0.2.0 build 12
+## Unreleased · Hub 0.2.0 build 13
+
+- On Mac, Hub checks for new builds of itself and installed editors at launch and every six hours. A banner takes you to Apps. Choose **Remind Me Tomorrow** for the builds you’ve seen or turn automatic checks off in Settings.
+- Offline Mode keeps the check in your selected installer folder. When online, Hub also checks the signed release list. You still approve each download and installation.
 
 - Browser sign-in uses Hub’s public client information or automatic registration. The developer form opens only if you choose to supply your own client ID.
 - Scenario’s standard sign-in defaults are recognized. Suno requests read-only profile access for tool discovery. A permissions mismatch and a provider refusing access now have distinct messages.

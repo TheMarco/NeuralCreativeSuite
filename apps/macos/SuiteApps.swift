@@ -1,5 +1,50 @@
+import Accessibility
 import AppKit
 import SwiftUI
+
+struct UpdateBanner: View {
+  let model: Model
+  @State private var announced = Set<String>()
+
+  var body: some View {
+    let apps = model.apps
+    let offers = apps.reminders.visible(apps.offers)
+    if let first = offers.first, apps.installing == nil {
+      let title = offers.count == 1
+        ? first.title + " is available"
+        : (offers.contains { $0.product == .hub }
+          ? "Neural Hub and \(offers.count - 1) " + (offers.count == 2 ? "editor have updates" : "editors have updates")
+          : "\(offers.count) editor updates are available")
+      HStack(spacing: 12) {
+        Image(systemName: "arrow.down.circle.fill").font(.title2)
+          .foregroundStyle(StudioTheme.accent).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(title).font(.headline)
+          Text(model.page == .apps ? "Choose Update below to review the installer." : "Update to get the latest fixes.")
+            .font(.callout).foregroundStyle(StudioTheme.secondary)
+        }.fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Button("Remind Me Tomorrow") { apps.reminders.remindTomorrow(offers); announced = [] }
+          .buttonStyle(StudioAction())
+          .accessibilityIdentifier("updates.later")
+        if model.page != .apps {
+          Button(offers.count == 1 ? "Review Update" : "Review Updates") {
+            model.go(.apps)
+          }.buttonStyle(StudioAction(primary: true))
+            .accessibilityIdentifier("updates.review")
+        }
+      }.padding(.horizontal, 18).padding(.vertical, 12)
+        .background(StudioTheme.accent.opacity(0.10))
+        .accessibilityElement(children: .contain)
+        .onChange(of: model.modalPresented || apps.busy ? [] : offers.map(\.key), initial: true) {
+          _, keys in
+          guard !announced.isSuperset(of: keys) else { return }
+          announced.formUnion(keys)
+          AccessibilityNotification.Announcement(title + ". Review in Apps.").post()
+        }
+    }
+  }
+}
 
 struct SuiteApps: View {
   let model: Model
@@ -51,12 +96,12 @@ struct SuiteApps: View {
               .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
           }
           StudioSection("Neural Creative Suite") {
-            ForEach(Editor.suite) { editor in
-              if editor != Editor.suite.first { StudioRule() }
-              row(editor, product: editor.product, compact: compact)
+            let editors = apps.offers.contains { $0.product == .hub }
+              ? [Editor.manager] + Editor.suite : Editor.suite + [.manager]
+            ForEach(editors) { editor in
+              if editor != editors.first { StudioRule() }
+              row(editor, product: editor == .manager ? .hub : editor.product, compact: compact)
             }
-            StudioRule()
-            row(.manager, product: .hub, compact: compact)
           }
           folder
         }.padding(.horizontal, 20).padding(.vertical, compact ? 12 : 20)
@@ -156,15 +201,16 @@ struct SuiteApps: View {
     let incompatible = local.map { !SuiteInstaller.supported($0.minimum) } == true
     let onlineNewer =
       remote?.isNewer(than: row.installed) == true
-      && remote?.isNewer(than: local?.version) == true
+      && (incompatible || remote?.isNewer(than: local?.version) == true)
+    let next = apps.offers.first { $0.product == row.product }?.version
     if let version = row.installed {
       VStack(alignment: .trailing, spacing: 3) {
-        Text(version.label(comparedTo: row.update ? local?.version : nil))
+        Text(version.label(comparedTo: next))
           .foregroundStyle(StudioTheme.secondary)
-        if row.rebuild {
-          Text("Different copy").foregroundStyle(StudioTheme.secondary)
-        } else if row.update, let next = local?.version {
+        if let next {
           Text("→ " + next.label(comparedTo: version)).foregroundStyle(StudioTheme.active)
+        } else if row.rebuild {
+          Text("Different copy").foregroundStyle(StudioTheme.secondary)
         }
       }.monospacedDigit().font(StudioTheme.controlFont)
     } else if let local {

@@ -112,7 +112,7 @@ Each installer verifies the packages before changing any app, stages Hub before 
 
 Setup remembers a local installer folder in the current profile. **Apps** reads that folder and the enrolled identities. Keep the original installer names. A moved folder can be selected again with **Change Folder…**.
 
-On **Check for Updates**, the Mac manager can ask the broker for at most 32 KiB from the fixed [update list](../website/macos-updates.json). Online checks and downloads respect Offline Mode. Only the manager can request a download. The stable broker checks the publisher’s signature, constructs a fixed GitHub path, permits only the GitHub release asset redirect and verifies the size and SHA-256. The manager verifies the staged archive, the Developer ID requirement, Gatekeeper and the selected product before installation.
+At launch, when going online, every six hours while open, or on **Check for Updates**, the Mac manager can ask the broker for at most 32 KiB from the fixed [update list](../website/macos-updates.json). Online checks and downloads respect Offline Mode. Only the manager can request a download. The stable broker checks the publisher’s signature, constructs a fixed GitHub path, permits only the GitHub release asset redirect and verifies the size and SHA-256. The manager verifies the staged archive, the Developer ID requirement, Gatekeeper and the selected product before installation.
 
 Hub 0.2.0 build 7 can list later kits that keep the same installer format and add the shared model runtime from build 9. Apps hands these updates to the new standalone Hub installer. The current installation engine refuses to unpack unfamiliar components. Earlier build 8 lacks the Apps view, so it is excluded from this upgrade path.
 

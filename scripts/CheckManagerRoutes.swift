@@ -9,6 +9,96 @@ import Foundation
       jobs: [])
   }
 
+  @MainActor static func checkUpdates(_ kit: SuiteInstaller) async throws {
+    let suite = "studio.neural.hub.tests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    var requests = 0
+    let apps = ManageApps(defaults: defaults) {
+      requests += 1
+      throw SetupError("Simulated outage")
+    }
+    let settings = apps.reminders
+    let now = Date()
+    precondition(settings.due(online: false, now: now))
+    await apps.refresh(online: false, automatic: true)
+    precondition(requests == 0 && !settings.due(online: false))
+    apps.setNetworkAccess(true)
+    await apps.refresh(online: true, automatic: true)
+    await apps.refresh(online: true, automatic: true)
+    precondition(requests == 1 && !apps.problem && apps.message == nil)
+    precondition(settings.due(online: true, now: now.addingTimeInterval(16 * 60)))
+    settings.checked(online: true, now: now)
+    precondition(!settings.due(online: true, now: now.addingTimeInterval(21_599)))
+    precondition(settings.due(online: true, now: now.addingTimeInterval(21_600)))
+    apps.setNetworkAccess(false)
+    apps.setNetworkAccess(true)
+    precondition(settings.due(online: true, now: now))
+    apps.setNetworkAccess(false)
+    await apps.refresh(online: true)
+    precondition(apps.problem && requests == 1)
+    apps.setNetworkAccess(true)
+    settings.enabled = false
+    precondition(!UpdateReminders(defaults: defaults).enabled)
+    await apps.refresh(online: true, automatic: true)
+    precondition(requests == 1)
+    await apps.refresh(online: true)
+    precondition(requests == 2 && apps.problem)
+    settings.enabled = true
+
+    let current = try SuiteVersion("0.2.0", "9")
+    let entry = LibraryEntry(product: .hub, installed: current)
+    let local = LibraryEntry(product: .ovp, installed: current, installer: kit)
+    let uninstalled = LibraryEntry(product: .chroma)
+    func release(_ build: String, minimum: String = "14") -> PublishedApps.Release {
+      .init(product: .hub, version: "0.2.0", build: build, minimumMacOS: minimum,
+        architecture: "arm64", tag: "v1", hubVersion: "0.2.0", hubBuild: build, bytes: 1,
+        sha256: nil, proof: "fixture")
+    }
+    func offers(_ build: String, minimum: String = "14") -> [UpdateOffer] {
+      UpdateOffer.available(in: [entry, local, uninstalled],
+        published: [.hub: release(build, minimum: minimum), .chroma: release("10")],
+        distribution: true)
+    }
+    precondition(offers("9").map(\.product) == [.ovp])
+    precondition(offers("8").map(\.product) == [.ovp])
+    precondition(offers("10", minimum: "99").map(\.product) == [.ovp])
+    let newer = offers("10")
+    precondition(newer.map(\.product) == [.hub, .ovp] && newer[0].title.contains("build 10"))
+    precondition(UpdateOffer.available(in: [entry], published: [.hub: release("10")],
+      distribution: false).isEmpty)
+    settings.remindTomorrow(newer, now: now)
+    let reopened = UpdateReminders(defaults: defaults)
+    precondition(reopened.visible(newer, now: now).isEmpty)
+    let fallback = UpdateOffer(product: .hub, version: current, installed: try SuiteVersion("0.2.0", "8"))
+    precondition(reopened.visible([fallback], now: now).isEmpty)
+    precondition(reopened.visible(offers("11"), now: now).map(\.product) == [.hub])
+    precondition(reopened.visible(newer, now: now.addingTimeInterval(26 * 3600)) == newer)
+    // A delayed automatic reply must not block an explicit check or replace it.
+    var resume: CheckedContinuation<Void, Never>?
+    var scans = 0
+    // This test executable isn't an enrolled app bundle.
+    let absent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".app")
+    let overlapping = ManageApps(hub: absent, defaults: defaults) {
+      scans += 1
+      if scans == 1 {
+        await withCheckedContinuation { resume = $0 }
+        return PublishedApps(format: 1, hubProtocol: "1.0", releases: [release("10")])
+      }
+      return PublishedApps(format: 1, hubProtocol: "1.0", releases: [])
+    }
+    overlapping.setNetworkAccess(true)
+    let first = Task { await overlapping.refresh(online: true, automatic: true) }
+    for _ in 0..<500 where resume == nil { try await Task.sleep(for: .milliseconds(10)) }
+    precondition(resume != nil && !overlapping.busy)
+    await overlapping.refresh(online: true)
+    resume?.resume()
+    await first.value
+    precondition(scans == 2 && overlapping.published.isEmpty)
+    precondition(!overlapping.problem, overlapping.message ?? "Unexpected failure")
+    print("Automatic update timing, offline checks, retry, builds and reminders passed")
+  }
+
   @MainActor static func main() async throws {
     let manager = Model()
     let unchanged = snapshot(["early"])
@@ -56,6 +146,7 @@ import Foundation
       url: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".app"),
       package: Package(format: 1, channel: "development", hubProtocol: "1.0", hub: hub, editor: editor),
       version: version, hubVersion: version, minimum: "14", executableHash: "")
+    try await checkUpdates(installer)
     other.apps.review = .init(installer: installer, installed: nil, newLocation: nil)
     precondition(other.modalPresented && other.installerReview == nil)
     precondition(!other.receive(snapshot(["early"], access: .vektor)))

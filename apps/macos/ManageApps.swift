@@ -19,8 +19,21 @@ import SwiftUI
   private let loadUpdates: @MainActor () async throws -> PublishedApps
   private(set) var catalog: AppLibrary?
   private(set) var published = [Product: PublishedApps.Release]()
-  private(set) var checking = false
-  private(set) var installing: Product?
+  let reminders: UpdateReminders
+  var offers: [UpdateOffer] {
+    UpdateOffer.available(in: catalog?.entries ?? [], published: published)
+  }
+  // A user action always wins over the background scan, even if it finishes
+  // before the network reply comes back. Never lock Apps on an automatic check.
+  @ObservationIgnored private var backgroundRunning = false
+  @ObservationIgnored private var generation = 0
+  private(set) var checking = false {
+    didSet { if checking { generation &+= 1 } }
+  }
+  @ObservationIgnored private var networkAllowed = false
+  private(set) var installing: Product? {
+    didSet { if installing != nil { generation &+= 1 } }
+  }
   private(set) var progress = ""
   private(set) var message: String?
   private(set) var problem = false
@@ -37,8 +50,9 @@ import SwiftUI
 
   init(
     locations: InstallLocations = .current, hub: URL = Bundle.main.bundleURL,
-    loadUpdates: @escaping @MainActor () async throws -> PublishedApps
+    defaults: UserDefaults = .standard, loadUpdates: @escaping @MainActor () async throws -> PublishedApps
   ) {
+    reminders = UpdateReminders(defaults: defaults)
     self.locations = locations
     self.hub = hub
     self.loadUpdates = loadUpdates
@@ -60,7 +74,9 @@ import SwiftUI
     return InstallLocations.packageCount(in: nearby) > 0 ? nearby : saved
   }
 
+  @ObservationIgnored private var showingCheck = false
   private func status(_ text: String?, failed: Bool = false) {
+    showingCheck = false
     message = text
     problem = failed
   }
@@ -80,36 +96,82 @@ import SwiftUI
     Task { await refresh() }
   }
 
-  /// Opening Apps and returning to the window only inspect local files.
-  /// Network access requires Check for Updates or an explicit app download.
-  func refresh(online: Bool? = nil) async {
+  func setNetworkAccess(_ allowed: Bool) {
+    if networkAllowed != allowed { generation &+= 1 }
+    networkAllowed = allowed
+    if !allowed {
+      reminders.wentOffline()
+      if !published.isEmpty { published = [:] }
+    }
+  }
+
+  func checkAutomatically() {
+    guard !busy, !backgroundRunning, review == nil, reminders.due(online: networkAllowed) else { return }
+    Task { await refresh(online: networkAllowed, automatic: true) }
+  }
+
+  /// A plain catalog refresh stays local. Scheduled checks never navigate,
+  /// replace a manual request or present a failure over the user's work.
+  func refresh(online: Bool? = nil, automatic: Bool = false) async {
     guard installing == nil, review == nil else { return }
     if checking {
-      if let online { pendingCheck = online }
+      if let online, !automatic { pendingCheck = online }
       return
     }
-    checking = true
+    if automatic {
+      guard !backgroundRunning, reminders.due(online: networkAllowed) else { return }
+      backgroundRunning = true
+    } else {
+      checking = true
+    }
+    let started = generation
+    func current() -> Bool {
+      !automatic || (reminders.enabled && started == generation && review == nil)
+    }
+    var failed = false
     defer {
-      checking = false
-      if let check = pendingCheck {
-        pendingCheck = nil
-        Task { await refresh(online: check) }
+      if let online, current() {
+        reminders.checked(online: online && networkAllowed, failed: failed)
+      }
+      if automatic {
+        backgroundRunning = false
+      } else {
+        checking = false
+        if let check = pendingCheck {
+          pendingCheck = nil
+          Task { await refresh(online: check) }
+        }
       }
     }
     do {
       let latest = try await read(source)
+      guard current() else { return }
       catalog = latest
       lastEnrollment = latest.enrollment
       guard let online else { return }
-      published = [:]
       if online {
-        do { published = try await loadUpdates().available(includingUnsupported: true) } catch {
+        do {
+          guard networkAllowed else { throw PublishedApps.invalid }
+          let latestReleases = try await loadUpdates().available(includingUnsupported: true)
+          guard networkAllowed else { throw PublishedApps.invalid }
+          guard current() else { return }
+          published = latestReleases
+        } catch {
+          failed = true
+          if automatic { return }
+          published = [:]
           status(
             "Checked this Mac. Couldn’t reach the suite update list. Try again later.", failed: true
           )
+          showingCheck = true
           return
         }
       }
+      if automatic {
+        if showingCheck { status(nil) }
+        return
+      }
+      defer { showingCheck = true }
       let unavailable = latest.entries.filter {
         guard let installed = $0.installed, let remote = published[$0.product] else { return false }
         return !SuiteInstaller.supported(remote.minimumMacOS) && remote.isNewer(than: installed)
@@ -139,7 +201,10 @@ import SwiftUI
             : "Choose a kit to check locally, or turn off Offline Mode in Settings to check online."
         )
       }
-    } catch { status(error.localizedDescription, failed: true) }
+    } catch {
+      failed = true
+      if !automatic { status(error.localizedDescription, failed: true) }
+    }
   }
 
   func chooseFolder(for product: Product? = nil) {
