@@ -9,9 +9,14 @@ parser = ArgumentParser(description=__doc__)
 parser.add_argument("editor", type=Path, help="editor repository root")
 parser.add_argument("--write", action="store_true", help="refresh the checked-in source")
 args = parser.parse_args()
-target = args.editor.resolve() / "crates/neural-help"
-if not (args.editor / "crates/ovp-help").is_dir() or target == source or target.is_symlink():
-    parser.error("expected the OVP Studio source tree")
+base = args.editor.resolve(strict=True)
+places = [(base / "crates", "ovp-help/Cargo.toml")]
+places.extend((base / sub / "src-tauri", "src/neural_hub.rs")
+              for sub in ("desktop", "studio/desktop", "modernization/desktop"))
+locations = [path / "neural-help" for path, marker in places if (path / marker).is_file()]
+if len(locations) != 1 or locations[0].resolve() != locations[0] or locations[0] == source:
+    parser.error("expected one supported editor source tree")
+target = locations[0]
 files = [source / "Cargo.toml", source / "LICENSE", *sorted((source / "src").glob("*.rs"))]
 drift = []
 for path in files:

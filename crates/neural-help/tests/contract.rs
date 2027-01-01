@@ -149,3 +149,36 @@ fn only_one_in_range_letter_is_ever_a_choice() {
         assert!(serde_json::from_value::<Selection>(bad).is_err());
     }
 }
+
+#[test]
+fn browse_offline_and_advance_one_step_at_a_time() {
+    let menu = ask(json!({"scope":"sample","catalog":true}));
+    assert!(menu["answer"].is_null());
+    assert_eq!(menu["related"][0]["id"], "gain");
+    let question = ask(json!({"scope":"sample","text":"too loud"}));
+    let step = &question["answer"]["steps"][1];
+    assert_eq!(step["target"], "wave");
+    assert_eq!(step["preview"]["instruction"], "Reduce gain.");
+    assert!(step["preview"].get("target").is_none());
+    let reply = |previous: &Value| {
+        ask(json!({"scope":"sample","text":"next","bookmark":previous["answer"]["bookmark"]}))
+    };
+    let link = ask(json!({"scope":"sample","topic":"gain","browse":true}));
+    assert!(link["answer"]["selection"].is_null());
+    assert_eq!(reply(&link)["answer"]["bookmark"]["index"], 0);
+    assert_eq!(reply(&reply(&link))["answer"]["bookmark"]["index"], 1);
+    let first = reply(&question);
+    assert_eq!(first["answer"]["bookmark"]["index"], 0);
+    let second = reply(&first);
+    assert_eq!(second["answer"]["bookmark"]["index"], 1);
+    assert_eq!(second["answer"]["bookmark"]["state"], "blocked");
+    assert_eq!(reply(&second)["answer"]["bookmark"]["state"], "blocked");
+    let (host, pack) = fixture();
+    let bad = json!({"scope":"sample","catalog":true,"text":"volume"});
+    assert!(manual(
+        host.to_string().as_bytes(),
+        pack.to_string().as_bytes(),
+        bad.to_string().as_bytes()
+    )
+    .is_err());
+}

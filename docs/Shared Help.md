@@ -61,3 +61,43 @@ cargo test --locked -p neural-hubd -- --ignored
 # with separate enrolled processes in a disposable profile.
 scripts/check-help-macos.sh
 ```
+
+## Integrating a guide in an editor
+
+A lesson has three sources in the editor's `guides/` directory.
+
+* `controls.json` lists the stable `targets` and permitted boolean `flags`. A target names a control. A flag tells us whether the user has something they need, such as selected audio. Keep document identity in the host.
+* `lessons.json` contains `requirements` and `topics` in the [fixture format](../scripts/help-fixture/book.json). Write the visible label, one thing to do, what to look or listen for and a way to recover. Put prerequisite keys in the order the user would satisfy them. A reader without a selection can read the whole lesson. The live guide points to the first missing prerequisite.
+* `questions.json` maps each topic ID to real beginner questions the search must answer. The key `-` covers unrelated questions that should show the catalog instead. Keep at least one question per lesson that doesn't repeat its title.
+
+For a label, instruction, target or whole group of steps that differs between builds, supply `{"mac": ..., "portable": ...}` in place of its value. A platform-specific `null` in an array omits that entry. The compiler checks the editor version, generates an independent revision for each catalog, exercises search and visits every step and prerequisite before embedding the books. Check in the generated files. A source build never fetches a manual.
+
+```sh
+python3 scripts/sync-guides.py /path/to/editor --write
+python3 scripts/sync-guides.py /path/to/editor
+```
+
+### SwiftUI
+
+Build the SDK with `scripts/sdk.sh` and set `NEURAL_HUB_SDK` to the printed directory. Keep one [GuideSession](../bindings/swift/GuideSession.swift) for the workspace, initialized with the editor name and the generated `EditorGuide.registry` and `EditorGuide.book`. Present `open()` from the Help menu and an accessible button. Put `.guidedHelp(session, document: currentID, flags: ready)` on the workspace. Give each actual control a `.guideTarget("name")`. Include the label in the target when it sits next to a slider.
+
+The SDK includes a local Rust reader. Once linked, the reader and step cards work without a running Hub. The native hosts can also compile without this SDK for older standalone build workflows. Those builds keep their existing help surfaces.
+
+### Tauri
+
+Register `guide_commands::guide_query` and `guide_commands::hub_help`. Vendor `neural-help` as a path dependency. The first command reads only the compiled book. Only the second uses the optional SDK and it accepts the bundled editor window only. Pin the [web guide](../bindings/web/guide.js) with the same command as the book. Use one `createGuide` instance per window. Provide the manual and Hub callbacks, call `update` on context changes, call `open` from a visible button, and `dispose` on teardown. Use `data-guide` or a host-supplied resolver for existing controls. Keep capture-phase keyboard shortcuts out of the help surface.
+
+Both hosts may reveal a panel in response to an explicit guide request. Keep the list fixed in code. Never click the destination, select media, change a setting, open a file chooser or run an edit from a guide. The reader shows at most eight turns. Opening a topic to read it keeps the first step available. A failed search can resume an active guide. A document change clears the conversation and invalidates pending lookups and model replies.
+
+### Checks for a shared change
+
+```sh
+scripts/sdk.sh
+scripts/check-guides-macos.sh
+# Use Node with playwright-core on its module path.
+python3 scripts/check-guides-web.py /path/to/chromium
+# Optional second engine when the matching WebKit runtime is available.
+python3 scripts/check-guides-web.py webkit
+```
+
+The Mac test uses the SwiftUI host and local Rust lookup. The browser fixture uses Rust-generated replies, an in-memory broker and a real browser. The tests cover no-match recovery, prerequisites, follow-ups, stale replies, document switches and card placement. Run each editor's guide check against its own source and verify its actual controls as well. Studio pins the library with `scripts/sync-help.py` and its web controls with `scripts/sync-web-help.py`.

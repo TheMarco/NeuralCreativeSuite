@@ -22,6 +22,8 @@ target = locations[0]
 if target.resolve() != target:
     parser.error("Unexpected symlink in editor")
 files = [source / "localHelp.js", source / "localHelp.d.ts"]
+if not (base / "crates/ovp-help").is_dir():
+    files.extend(source / name for name in ("guide.js", "guide.d.ts"))
 for file in files:
     copy = target / file.name
     if copy.is_symlink():
