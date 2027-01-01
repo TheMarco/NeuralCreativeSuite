@@ -1,7 +1,7 @@
 //! No shell, imported launch strings, workspace discovery, credential environment,
 //! inherited working directory, package downloads or background restarts.
 use super::*;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use net::{INVALID, LIMIT, TOO_LARGE};
 const BAD: Error = Error("UNTRUSTED_PROGRAM");
 
@@ -61,8 +61,13 @@ impl Program {
     }
 }
 
-#[cfg(unix)]
+#[cfg(windows)]
+mod win;
+
+#[cfg(any(unix, windows))]
 mod native {
+    #[cfg(windows)]
+    use super::win::{resolved, Child};
     use super::*;
     use bytes::BytesMut;
     use rmcp::transport::async_rw::JsonRpcMessageCodec;
@@ -71,16 +76,22 @@ mod native {
     use std::{
         fs,
         io::Read,
-        os::unix::fs::{OpenOptionsExt, PermissionsExt},
         path::{Path, PathBuf},
+    };
+    #[cfg(unix)]
+    use std::{
+        os::unix::fs::{OpenOptionsExt, PermissionsExt},
         process::Stdio,
     };
+    #[cfg(unix)]
+    use tokio::process::{Child, Command};
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
-        process::{Child, ChildStdin, ChildStdout, Command},
+        process::{ChildStdin, ChildStdout},
     };
     use tokio_util::codec::{Decoder, Encoder};
 
+    #[cfg(unix)]
     fn resolved(text: &str) -> Result<PathBuf> {
         let path = Path::new(text);
         if !path.is_absolute() {
@@ -93,11 +104,17 @@ mod native {
         {
             return Err(BAD);
         }
+        check_name(&p)?;
+        Ok(p)
+    }
+    pub(super) fn check_name(p: &Path) -> Result<()> {
         let name = p
             .file_name()
             .and_then(|s| s.to_str())
             .ok_or(BAD)?
             .to_ascii_lowercase();
+        #[cfg(windows)]
+        let name = name.strip_suffix(".exe").ok_or(BAD)?.to_owned();
         if [
             "sh",
             "zsh",
@@ -126,29 +143,64 @@ mod native {
             "sudo",
             "ssh",
             "lua",
+            "cmd",
+            "powershell",
+            "pwsh",
+            "wscript",
+            "cscript",
+            "mshta",
+            "rundll32",
+            "regsvr32",
+            "msiexec",
+            "wmic",
+            "wsl",
+            "dotnet",
+            "py",
+            "javaw",
+            "msbuild",
+            "explorer",
+            "conhost",
+            "reg",
+            "schtasks",
+            "installutil",
+            "winget",
+            "busybox",
         ]
         .contains(&name.as_str())
             || name.starts_with("python")
         {
             return Err(BAD);
         }
-        Ok(p)
+        Ok(())
     }
     // Hash a regular user-selected executable. Reject scripts and world-writable files.
     fn digest(p: &Path) -> Result<String> {
+        #[cfg(unix)]
         let mut f = fs::OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(p)
             .map_err(|_| BAD)?;
+        #[cfg(windows)]
+        let mut f = win::open_file(p)?;
         let m = f.metadata().map_err(|_| BAD)?;
+        #[cfg(unix)]
         let mode = m.permissions().mode();
         const MAX: u64 = 512 * 1024 * 1024;
-        if !m.is_file() || m.len() > MAX || mode & 0o111 == 0 || mode & 0o6002 != 0 {
+        if !m.is_file() || m.len() > MAX {
+            return Err(BAD);
+        }
+        #[cfg(unix)]
+        if mode & 0o111 == 0 || mode & 0o6002 != 0 {
             return Err(BAD);
         }
         let mut first = [0; 4];
         f.read_exact(&mut first).map_err(|_| BAD)?;
+        #[cfg(windows)]
+        if !first.starts_with(b"MZ") {
+            return Err(BAD);
+        }
+        #[cfg(unix)]
         if !matches!(
             u32::from_be_bytes(first),
             0xcffaedfe | 0xfeedfacf | 0xcafebabe | 0xcafebabf | 0x7f454c46
@@ -171,15 +223,20 @@ mod native {
     }
 
     pub struct Local {
+        #[cfg(unix)]
         child: Child,
+        #[cfg(windows)]
+        _child: Child,
         stdin: ChildStdin,
         stdout: ChildStdout,
         buffer: BytesMut,
         decoder: JsonRpcMessageCodec<Box<RawValue>>,
         total: usize,
         abandoned: Option<String>,
+        #[cfg(unix)]
         _dir: tempfile::TempDir,
     }
+    #[cfg(unix)]
     impl Drop for Local {
         fn drop(&mut self) {
             // The child is never reaped before its group is torn down. Never target
@@ -201,12 +258,17 @@ mod native {
         let dir = tempfile::Builder::new()
             .prefix("neuralhub-local-")
             .tempdir()?;
+        #[cfg(unix)]
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700))?;
         let executable = dir.path().join(path.file_name().ok_or(BAD)?);
+        #[cfg(unix)]
         fs::copy(path, &executable).map_err(|_| BAD)?;
+        #[cfg(windows)]
+        win::copy(&path, &executable)?;
         if digest(&executable)? != p.digest {
             return Err(Error("PROGRAM_CHANGED"));
         }
+        #[cfg(unix)]
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o500))?;
         Ok((dir, executable))
     }
@@ -217,49 +279,59 @@ mod native {
                 .await
                 .map_err(|_| BAD)??;
             policy.check()?;
-            let mut cmd = Command::new(path);
-            cmd.args(args)
-                .env_clear()
-                .env("PATH", "/usr/bin:/bin")
-                .env("HOME", dir.path())
-                .env("TMPDIR", dir.path())
-                .current_dir(dir.path())
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .process_group(0)
-                .kill_on_drop(true);
-            // Only async-signal-safe calls are permitted between fork and exec.
-            unsafe {
-                cmd.pre_exec(|| {
-                    let limit = libc::rlimit {
-                        rlim_cur: 0,
-                        rlim_max: 0,
-                    };
-                    if libc::setrlimit(libc::RLIMIT_CORE, &limit) != 0 {
-                        return Err(std::io::Error::last_os_error());
-                    }
-                    let limit = libc::rlimit {
-                        rlim_cur: 30,
-                        rlim_max: 30,
-                    };
-                    if libc::setrlimit(libc::RLIMIT_CPU, &limit) != 0 {
-                        return Err(std::io::Error::last_os_error());
-                    }
-                    Ok(())
-                });
-            }
-            let mut child = cmd.spawn().map_err(|_| Error("PROGRAM_FAILED"))?;
-            let stdin = child.stdin.take().ok_or(BAD)?;
-            let stdout = child.stdout.take().ok_or(BAD)?;
+            #[cfg(unix)]
+            let (child, stdin, stdout) = {
+                let mut cmd = Command::new(path);
+                cmd.args(args)
+                    .env_clear()
+                    .env("PATH", "/usr/bin:/bin")
+                    .env("HOME", dir.path())
+                    .env("TMPDIR", dir.path())
+                    .current_dir(dir.path())
+                    .stdin(Stdio::piped())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null())
+                    .process_group(0)
+                    .kill_on_drop(true);
+                // Only async-signal-safe calls are permitted between fork and exec.
+                unsafe {
+                    cmd.pre_exec(|| {
+                        let limit = libc::rlimit {
+                            rlim_cur: 0,
+                            rlim_max: 0,
+                        };
+                        if libc::setrlimit(libc::RLIMIT_CORE, &limit) != 0 {
+                            return Err(std::io::Error::last_os_error());
+                        }
+                        let limit = libc::rlimit {
+                            rlim_cur: 30,
+                            rlim_max: 30,
+                        };
+                        if libc::setrlimit(libc::RLIMIT_CPU, &limit) != 0 {
+                            return Err(std::io::Error::last_os_error());
+                        }
+                        Ok(())
+                    });
+                }
+                let mut child = cmd.spawn().map_err(|_| Error("PROGRAM_FAILED"))?;
+                let stdin = child.stdin.take().ok_or(BAD)?;
+                let stdout = child.stdout.take().ok_or(BAD)?;
+                (child, stdin, stdout)
+            };
+            #[cfg(windows)]
+            let (child, stdin, stdout) = win::launch(dir, &path, &args)?;
             Ok(Self {
+                #[cfg(unix)]
                 child,
+                #[cfg(windows)]
+                _child: child,
                 stdin,
                 stdout,
                 buffer: BytesMut::new(),
                 decoder: JsonRpcMessageCodec::new_with_max_length(LIMIT),
                 total: 0,
                 abandoned: None,
+                #[cfg(unix)]
                 _dir: dir,
             })
         }
@@ -304,7 +376,7 @@ mod native {
         }
     }
 }
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 mod native {
     use super::*;
     pub struct Local;

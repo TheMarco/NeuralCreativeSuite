@@ -2,7 +2,9 @@
 name = "hub-core"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+# ChildExt::main_thread_handle lets Windows assign a suspended local server
+# to a job before it executes. Matches the pinned workspace toolchain.
+rust-version = "1.100"
 publish = false
 
 [dependencies]
@@ -27,3 +29,13 @@ reqwest = {version="0.13",default-features=false,features=["rustls","json"]}
 keyring = {version="3.6", features=["apple-native","windows-native","sync-secret-service","crypto-rust"]}
 fs2 = "0.4"
 libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version="0.61", features=[
+    "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects",
+    "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_WindowsProgramming",
+] }
+
+[[test]]
+name = "local_program"
+harness = false
