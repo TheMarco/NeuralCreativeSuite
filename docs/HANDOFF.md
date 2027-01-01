@@ -21,6 +21,21 @@ Use a single set of installers built from the integrated revisions. The existing
 
 Run [the real-model client test](Shared%20Help.md#build-and-test-the-optional-helper) in a disposable profile with all four editor checkouts. It uses an existing file and makes no network requests. Live download interruption and an independent clean Mac still need hands-on checks. Current connections last for the Hub session, so account reuse across a Hub restart also remains open.
 
+### Repeating the shared help walkthrough
+
+Use a disposable Mac account with the four preview editors. Leave the network disconnected for these checks. Use **Open Demo** in OVP Studio, a new document in NeuralVektor, and an empty window in each of the other two editors. Open **Help → Ask…**, type the question, then choose **Show me**.
+
+| App | Question | What to check |
+| --- | --- | --- |
+| OVP Studio | How do I do color grading? | **White balance · Temp** explains which way to move the slider and when to leave it alone. |
+| NeuralChroma | How do I crop? | The guide points to the folder button to open a photo before asking you to choose Crop. |
+| NeuralVektor | How do I group shapes? | The guide explains how to select two shapes in Layers before using Group. |
+| Audacity Studio | How do I make a selection quieter? | **Get ready** directs you to **Import Audio** before the steps for selecting and adjusting a passage. |
+
+For the second pass, use a verified test installation of LFM3 in Hub. In each fresh editor, check that local AI starts off. Turn it on, repeat the question and wait for the reading highlight. Open **Neural Hub → Local AI**. All four editors should appear as enabled for one installation. Turn off Studio. The other three should stay on. Choose **Remove model…** and check that the warning names only those three editors. Cancel once and verify the model remains. In the disposable account, confirm removal and repeat the four questions. The guides must still work.
+
+**Local Mac build 7.** The installed editors passed the walkthrough with outgoing internet connections blocked. The test profile held one model file with all four editors enabled and none after removal. A search of the Hub database and its journal found none of the four question strings. The separate [concurrent client test](Shared%20Help.md#build-and-test-the-optional-helper) returned an eligible passage for each of 320 requests. Four controlled questions also returned their expected passage. These checks establish that the answers stay within the guide. They do not measure how often a beginner would choose the same highlight.
+
 ## Sources and build identity
 
 Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the Mac kit. Each editor started from `codex/neural-hub` and uses `codex/shared-help` for this kit. The base revisions identify the pre-integration source. These versions have no release tags.

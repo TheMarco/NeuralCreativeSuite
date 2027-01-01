@@ -54,8 +54,10 @@ Read [licenses and source requirements](../licenses/help/README.md) before packa
 
 ```sh
 cargo test --locked -p neural-hubd
-# Optional. Set HUB_TEST_GGUF and HUB_TEST_HELPER to an existing licensed
-# file and the newly built helper. The test never contacts the network.
+# Optional tests with a licensed file already on disk.
+# Build the helper above and point these commands at that file.
+export HUB_TEST_GGUF="/path/to/LFM3-1.7B-Q4_K_M.gguf"
+export HUB_TEST_HELPER="$PWD/target/help-runtime/neural-help-model"
 cargo test --locked -p neural-hubd -- --ignored
 # On macOS, exercise the Swift and C interfaces, cancellation and revocation
 # with separate enrolled processes in a disposable profile.
