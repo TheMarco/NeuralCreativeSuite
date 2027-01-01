@@ -1,15 +1,17 @@
 # Neural Hub changes
 
-## Shared help · local integration
+## 0.2.0 · Neural Creative Suite
+
+### Shared help
 
 - Ask in all four editors searches the installed lessons, explains prerequisites and can point to the next control. Help works offline and leaves the edit to you.
 - **Neural Hub → Local AI** manages a single optional Liquid AI LFM3-1.7B installation. Review the model terms before download or import from OVP Studio, then enable reading highlights separately per editor. The installers include the local helper and notices. Model weights stay out of the kit.
 
-## 0.2.0 · Neural Creative Suite
+### Installation, connections and manuals
 
 The four Mac editors now share the same **Manage Hub Connections…** command in the application menu. Choose **Help → Neural Hub Help** for the offline guide. Hub 0.2.0 works with NeuralChroma 1.8.0, NeuralVektor 1.2.0, Audacity Studio 4.2.0 and OVP Studio 0.10.0.
 
-- **Apps** in the Mac sidebar lets you install, open and update editors. Setup remembers the folder you used. **Check for Updates** checks that folder and, with networking enabled, the suite website. You decide which updates to install.
+- **Apps** in the Mac sidebar lets you install, open and update editors. Download editors directly in Hub or select a local kit. Setup remembers the folder you used. **Check for Updates** checks that folder and, with networking enabled, the suite website. You decide which updates to install.
 - Installer confirmations wait for other dialogs and stay available when you switch pages. If a newer kit adds a model helper, update Hub first and then return to Apps. Previously installed editors keep their registrations.
 - The five manuals share OVP Studio’s reading layout and search. The complete Mac kit includes one offline copy in Hub. The new NeuralChroma icon uses the aperture on its own.
 - An editor installer includes the SwiftUI Hub. If it is missing, setup installs both together or cancels both. A compatible existing copy can be reused. Later editor installations preserve previous registrations.
@@ -21,7 +23,7 @@ The four Mac editors now share the same **Manage Hub Connections…** command in
 
 ### Availability and limitations
 
-The installers are local only. Mac builds use development signatures. Credentials are kept for the active Hub session. Existing accounts and paid workflows stay in the editors. The [engineering notes](docs/HANDOFF.md) describe verification and the remaining work before public distribution.
+The [Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0) includes the signed, notarized Hub and four editor installers for Apple silicon, a complete kit and SHA-256 checksums. Windows and Linux editions continue to use their existing downloads. Credentials are kept for the active Hub session. Existing accounts and paid workflows stay in the editors. See the [engineering notes](docs/HANDOFF.md) for tested capabilities and remaining work.
 
 ## 0.1.0 · First integration
 

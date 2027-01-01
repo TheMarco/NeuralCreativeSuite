@@ -8,11 +8,26 @@ contents="$suite/Neural Hub.app/Contents"
 NEURAL_SUITE_GUIDES="$(python3 "$root/scripts/suite_guides.py" --preflight "$contents/Resources")"
 export NEURAL_SUITE_GUIDES
 cd "$root"
-scripts/sdk.sh
-cargo build --locked -p neural-hubd -p xtask
+release=0
+mode=debug
+sdk="$root/target/sdk"
+bins=(neural-hubd xtask)
+swift_flags=(-Onone)
+if [[ "${1:-}" == --distribution ]]; then
+  release=1
+  mode=release
+  sdk="$NEURAL_HUB_SDK"
+  bins=(neural-hubd)
+  swift_flags=(-O -DSUITE_DISTRIBUTION)
+  [[ "$#" == 1 && -n "$NEURAL_HUB_MAC_DIR" && ! -e "$contents" && -n "$NEURAL_SUITE_GUIDES" ]] ||
+    { echo "Use a new release directory and the full suite manuals." >&2; exit 1; }
+else
+  scripts/sdk.sh
+  cargo build --locked -p neural-hubd -p xtask
+fi
 mkdir -p "$contents/MacOS" "$contents/Resources"
-for bin in neural-hubd xtask; do
-  cp "target/debug/$bin" "$contents/MacOS/$bin.new"
+for bin in "${bins[@]}"; do
+  cp "target/$mode/$bin" "$contents/MacOS/$bin.new"
   mv "$contents/MacOS/$bin.new" "$contents/MacOS/$bin"
 done
 python3 scripts/help_runtime.py --install "$contents/MacOS" "$contents/Resources"
@@ -20,7 +35,7 @@ codesign --force --sign - "$contents/MacOS/neural-help-model"
 mkdir -p target/Hub.iconset
 swift scripts/Icon.swift target/Hub.iconset apps/manager/icons/hub.png
 iconutil -c icns target/Hub.iconset -o "$contents/Resources/Hub.icns"
-swiftc -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx14.0" -I target/sdk -L target/sdk -lhub_client -framework Security \
+swiftc "${swift_flags[@]}" -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macosx14.0" -I "$sdk" -L "$sdk" -lhub_client -framework Security \
   apps/installer/{Package,Installation,Recovery}.swift apps/macos/*.swift -o "$contents/MacOS/neural-manager.new"
 mv "$contents/MacOS/neural-manager.new" "$contents/MacOS/neural-manager"
 mkdir -p "$contents/Resources/Lucide"
@@ -50,6 +65,12 @@ cat > "$contents/Info.plist" <<'PLIST'
 PLIST
 cp catalog/LICENSE-lucide docs/NeuralHubHelp.html "$contents/Resources/"
 python3 scripts/suite_guides.py --stage "$contents/Resources"
+if (( release )); then
+  plutil -replace CFBundleIdentifier -string studio.neural.hub "$contents/Info.plist"
+  plutil -replace CFBundleVersion -string 11 "$contents/Info.plist"
+  # Developer ID signing happens inside-out once every resource is final.
+  exit 0
+fi
 codesign --force --sign - "$contents/.."
 codesign --verify --deep --strict "$contents/.."
 cp scripts/Register.command "$suite/Register.command"

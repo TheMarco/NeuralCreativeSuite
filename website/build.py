@@ -43,7 +43,21 @@ for key,(_,repo,*_) in PROJECTS.items():
     sites[key] = root/"dist" if key=="video" else root
 for filename in ("suite.png","styles.css","site.js","mark.png","favicon.png","hub.png","credits.js","credits.css"):
     copy(SOURCE/filename,"assets/"+filename)
-copy(SOURCE/"macos-updates.json","macos-updates.json")
+# The signed Mac archives contain the manuals. Their embedded copy links to
+# checksums online so the ZIPs never recursively contain their own hashes.
+embedded = os.getenv("SUITE_EMBEDDED") == "1"
+mac_index = json.loads((SOURCE/"macos-updates.json").read_text())
+if embedded: mac_index["releases"] = []
+write("macos-updates.json", json.dumps(mac_index,indent=2)+"\n")
+mac_entries = {entry["product"]: entry for entry in mac_index["releases"]}
+mac_products = {"video":("ovp","OVP-Studio","27.0"),"audio":("audacity","Audacity-Studio","14.0"),
+                "image":("chroma","NeuralChroma-Mac","15.0"),"vector":("vektor","NeuralVektor","27.0")}
+suite_release = "https://github.com/TheMarco/NeuralCreativeSuite/releases/"
+suite_tag = "v0.2.0"
+if not embedded:
+    assert set(mac_entries)=={"hub","ovp","audacity","chroma","vektor"}
+    assert mac_entries["hub"]["version"] == "0.2.0"
+    assert all(row["tag"] == suite_tag for row in mac_entries.values())
 copy(SOURCE/"connections.png","guides/hub/connections.png")
 copy(ROOT/"licenses/help/LFM-Open-License-v1.0.txt","assets/LFM-Open-License-v1.0.txt")
 copy(SOURCE/"apps.png","guides/hub/apps.png")
@@ -75,6 +89,18 @@ def index_headings(key,source):
 def releases(key,repo,version):
     data={}
     for system in ('mac','windows','linux'):
+        if system == "mac":
+            role, stem, minimum = mac_products[key]
+            row = mac_entries.get(role)
+            current = PROJECTS[key][3]
+            if row:
+                assert row["version"] == current and row["minimumMacOS"] == minimum
+            name = f"Install-{stem}-{current}-macOS-arm64.zip"
+            asset = dict(name=name,kind="zip",url=suite_release+"download/"+suite_tag+"/"+name,
+                         digest="sha256:"+row["sha256"] if row else None, size=row["bytes"] if row else None)
+            data[system] = dict(version=current,release=suite_release+"tag/"+suite_tag,files=[asset],
+                                minimum=minimum.removesuffix(".0"))
+            continue
         tag='desktop-v0.5.1' if key=='audio' and system!='mac' else 'v'+version
         release=json.loads((SOURCE/(repo+'-'+tag+'.json')).read_text())
         url="https://github.com/TheMarco/"+repo+"/releases/"
@@ -146,7 +172,7 @@ hub=reader.render("hub",(ROOT/"docs/NeuralHubHelp.html").read_text(),icons)
 hub=hub.replace('<!-- PROVIDERS -->',''.join('<li>'+html.escape(name)+'</li>' for name in names))
 write(reader.guide_path("hub"),hub)
 index_headings("hub",hub)
-data={"terms":terms,"apps":PROJECTS,"releases":downloads,"topics":topics,"providers":names}
+data={"hub":mac_entries.get("hub"),"terms":terms,"apps":PROJECTS,"releases":downloads,"topics":topics,"providers":names}
 write("assets/library.js","window.suite = "+json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+";\n")
 document=(SOURCE/"index.html").read_text()
 rows=[]
@@ -155,9 +181,9 @@ for key,(name,repo,*_) in PROJECTS.items():
     link=mac["files"][0]
     rows.append(f'''<article class="release" data-release="{key}" id="download-{key}">
   <div class="release-name"><img src="assets/{key}.png" width="44" height="44" alt=""><div>
-    <h3>{name}</h3><a class="version" href="{mac['release']}">v{mac['version']} · Release notes</a></div></div>
+    <h3>{name}</h3><a class="version" href="{mac['release']}">v{mac['version']} · macOS {mac['minimum']}+ · Release notes</a></div></div>
   <div class="release-links"><a class="manual" href="guides/{key}/manual/index.html">Manual</a>
-    <a class="package" href="{link['url']}" aria-label="Download {name} for Mac">Download .dmg</a>
+    <a class="package" href="{link['url']}" aria-label="Download {name} for Mac">Get ZIP</a>
     <details><summary aria-label="More options for {name}"><svg class="ico"><use href="#more"/></svg></summary>
       <div class="extras"><a href="{mac['release']}">All files and checksums</a></div></details></div>
 </article>''')

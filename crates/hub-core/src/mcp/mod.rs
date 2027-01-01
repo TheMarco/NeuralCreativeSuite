@@ -5,6 +5,8 @@ mod net;
 mod oauth;
 mod profiles;
 mod protocol;
+mod releases;
+pub use releases::MacDownload;
 #[cfg(test)]
 mod tests;
 use super::*;
@@ -66,7 +68,11 @@ pub async fn mac_updates(db: Db, app: &str, params: &Value) -> Result<Value> {
         }
         let data = net::bounded(response, 32_768).await?;
         policy.check()?;
-        hub_client::wire::parse(&data).map_err(|_| Error("INVALID_RESPONSE"))
+        let index = hub_client::wire::parse(&data).map_err(|_| Error("INVALID_RESPONSE"))?;
+        if cfg!(target_os = "macos") && !cfg!(debug_assertions) {
+            releases::validate_index(&index)?;
+        }
+        Ok(index)
     })
     .await
     .map_err(|_| Error("UNREACHABLE"))?

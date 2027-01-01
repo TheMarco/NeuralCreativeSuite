@@ -4,7 +4,7 @@ use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     net::{TcpListener, TcpStream},
 };
-fn database(online: bool) -> (tempfile::TempDir, Db) {
+pub(super) fn database(online: bool) -> (tempfile::TempDir, Db) {
     let d = tempfile::tempdir().unwrap();
     let mut hub = Hub::open(d.path()).unwrap();
     if online {

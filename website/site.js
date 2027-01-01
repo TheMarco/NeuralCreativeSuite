@@ -122,22 +122,29 @@
     const label=platforms[value];
     all(".switch button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.os===value)));
     $("#platform-label").textContent=({mac:"Apple silicon",windows:"Windows · x64",linux:"Linux · x86-64"})[value];
+    $("#mac-start").hidden=value!=="mac";
+    $("#install-note").textContent=value==="mac"?"Each editor includes Neural Hub. The Mac apps are Developer ID signed and Apple notarized.":"These editions install independently and use their own connections.";
+    if(data.hub) $("#get-hub").title="Neural Hub "+data.hub.version+" · "+size(data.hub.bytes);
     $("#platform-status").textContent="Showing downloads for "+label;
     for (const row of all("[data-release]")) {
       const key=row.dataset.release;
-      const {release,version,files}=data.releases[key][value];
+      const {release,version,files,minimum}=data.releases[key][value];
       const [asset,...other]=files;
       const link=row.querySelector(".package"), notes=row.querySelector(".version");
       notes.href=release;
-      notes.textContent="v"+version+" · Release notes";
+      notes.textContent="v"+version+(minimum?" · macOS "+minimum+"+":"")+" · Release notes";
       link.href=asset.url;
       link.title=title(key)+" "+version+" · "+label+" · "+formats[asset.kind];
-      link.setAttribute("aria-label","Download "+title(key)+" "+version+" for "+label+" ("+formats[asset.kind]+", "+size(asset.size)+")");
-      link.replaceChildren("Get "+formats[asset.kind],node("span",size(asset.size)));
+      link.setAttribute("aria-label","Download "+title(key)+" "+version+" for "+label+" ("+formats[asset.kind]+(asset.size?", "+size(asset.size):"")+")");
+      link.replaceChildren("Get "+formats[asset.kind],node("span",asset.size?size(asset.size):"Apple silicon"));
       const details=row.querySelector("details"), extras=row.querySelector(".extras");
       details.open=false;
       extras.replaceChildren(...other.map(file=>anchor("Download "+formats[file.kind]+" · "+size(file.size),file.url)));
       extras.append(anchor("All files and release notes",release),anchor("Open the manual",guide(key)));
+      if(!asset.digest) {
+        extras.append(anchor("Download SHA-256 checksums", "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/SHA256SUMS"));
+        continue;
+      }
       const hash=node("button","Show SHA-256 for "+formats[asset.kind]);
       hash.type="button"; hash.setAttribute("aria-expanded","false");
       const code=node("code",asset.digest.slice(7));

@@ -40,8 +40,9 @@ struct CheckInstaller {
     func location(_ name: String) -> InstallLocations {
       let base = root.appendingPathComponent(name)
       return InstallLocations(
-        applications: base.appendingPathComponent("Applications"),
-        profile: base.appendingPathComponent("Support"), otherHubFolders: [])
+        applications: base.appendingPathComponent("Applications/Neural Creative Suite"),
+        profile: base.appendingPathComponent("Library/Application Support/NeuralHub"),
+        otherHubFolders: [])
     }
     func resources(_ product: Product) -> URL {
       folder.appendingPathComponent("Install " + product.file).appendingPathComponent(
@@ -51,7 +52,8 @@ struct CheckInstaller {
     try require(available.first == .hub, "Missing standalone installer")
     for product in available {
       try SetupFiles.verify(
-        resources(product).deletingLastPathComponent().deletingLastPathComponent())
+        resources(product).deletingLastPathComponent().deletingLastPathComponent(),
+        identifier: product.installerIdentifier)
     }
     let standalone = try Installation(resources: resources(.hub), locations: location("Standalone"))
     let standalonePlan = try standalone.plan()
@@ -85,10 +87,22 @@ struct CheckInstaller {
       try require(try installer.plan().first?.action == .update, "Old Hub should upgrade")
       _ = try installer.install()
       let updated = try Enrollment.load(paths.enrollment)
-      try require(updated.builds.count == 3 && updated.builds.contains { $0.role == "help-runtime" },
+      try require(
+        updated.builds.count == 3 && updated.builds.contains { $0.role == "help-runtime" },
         "Upgrading Hub must register the helper")
       print("Upgraded registered pre-help Hub build \(identity.build) with two identities")
     }
+
+    #if SUITE_DISTRIBUTION
+      let receipt = standalone.locations.enrollment
+      let bytes = try Data(contentsOf: receipt)
+      var altered = try Enrollment.load(receipt)
+      altered.builds[0].proof = String(repeating: "0", count: 128)
+      try JSONEncoder().encode(altered).write(to: receipt, options: .atomic)
+      try mustFail("Accepted a forged role signature") { _ = try standalone.plan() }
+      try bytes.write(to: receipt, options: .atomic)
+      print("The stable registration rejected a changed signature")
+    #endif
 
     let home = standalone.locations
     if Product.hub.binaries["help-runtime"] == nil {
@@ -114,7 +128,8 @@ struct CheckInstaller {
       let candidate = try Package.read(next, listing: true)
       let plan = try Installation.hubUpdatePlan(
         resources: next, locations: home, expected: candidate)
-      try require(candidate.needsNewHubInstaller && plan.first?.action == .update,
+      try require(
+        candidate.needsNewHubInstaller && plan.first?.action == .update,
         "Missing update for the kit with a model runtime")
       try mustFail("Old setup can install unrecognized Hub components") {
         _ = try Installation(resources: next, locations: home)
@@ -150,12 +165,13 @@ struct CheckInstaller {
     let newer = try SuiteVersion("4.2.0", "10")
     try require(
       newer > current && newer < (try SuiteVersion("4.10.0", "1")), "Numeric version ordering")
+    let dummy = String(repeating: "a", count: 64)
     let index = """
       {"format":1,"hubProtocol":"1.0","releases":[
         {"product":"audacity","version":"4.2.0","build":"10","minimumMacOS":"14.0",
-         "architecture":"arm64","tag":"v4.2.0"},
+         "architecture":"arm64","hubVersion":"0.2.0","hubBuild":"10","bytes":123,"sha256":"\(dummy)","proof":"\(dummy + dummy)","tag":"v0.2.0"},
         {"product":"ovp","version":"1.0","build":"1","minimumMacOS":"999.0",
-         "architecture":"arm64","tag":"v1.0"}
+         "architecture":"arm64","hubVersion":"0.2.0","hubBuild":"10","bytes":123,"sha256":"\(dummy)","proof":"\(dummy + dummy)","tag":"v0.2.0"}
       ]}
       """
     #if arch(arm64)
@@ -164,11 +180,11 @@ struct CheckInstaller {
         updates.count == 1 && updates[.audacity]?.isNewer(than: current) == true
           && updates[.audacity]?.isNewer(than: newer) == false
           && updates[.audacity]?.page.absoluteString
-            == "https://github.com/TheMarco/Audacity-Studio/releases/tag/v4.2.0",
+            == "https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0",
         "Check for Updates selected an incompatible or older build")
     #endif
     try mustFail("The update list accepted an external destination") {
-      let malformed = index.replacingOccurrences(of: "v4.2.0", with: "https://example.com")
+      let malformed = index.replacingOccurrences(of: "v0.2.0", with: "https://example.com")
       _ = try JSONDecoder().decode(PublishedApps.self, from: Data(malformed.utf8)).available()
     }
     print("Apps found the local installers and filtered published updates")
@@ -321,6 +337,41 @@ struct CheckInstaller {
         ($0.installed != nil) == available.contains($0.product) && !$0.update && $0.issue == nil
       }, "Apps did not reflect the completed installs")
     print("Apps recognized the installed versions and offered no redundant update")
+    #if SUITE_DISTRIBUTION
+      // Run both sides under a disposable Mac home. Keep the real user profile,
+      // credentials, open editor windows and projects out of this check.
+      let isolated = root.appendingPathComponent("Shared")
+      let mac = shared.applications.appendingPathComponent("Neural Hub.app/Contents/MacOS")
+      let environment = [
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": isolated.path,
+        "CFFIXED_USER_HOME": isolated.path, "TMPDIR": isolated.path + "/",
+      ]
+      let broker = Process()
+      broker.executableURL = mac.appendingPathComponent("neural-hubd")
+      broker.environment = environment
+      try broker.run()
+      defer {
+        if broker.isRunning { broker.terminate() }
+        broker.waitUntilExit()
+      }
+      for _ in 0..<100 {
+        if fm.fileExists(atPath: shared.profile.appendingPathComponent("owner.lock").path) { break }
+        if !broker.isRunning {
+          throw SetupError("Couldn’t start the installed broker in the isolated profile.")
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+      }
+      let check = Process()
+      check.executableURL = mac.appendingPathComponent("neural-manager")
+      check.environment = environment
+      check.arguments = ["--verify-installation"]
+      try check.run()
+      check.waitUntilExit()
+      try require(
+        check.terminationStatus == 0 && broker.isRunning,
+        "Signed manager could not verify the installed broker and editors")
+      print("Authenticated the installed manager and broker in a temporary Mac account folder")
+    #endif
     let external = location("Reuse")
     let reuse = InstallLocations(
       applications: external.applications, profile: external.profile,

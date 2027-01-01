@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build local, self-contained SwiftUI installers. Never signs for distribution or uploads."""
+"""Build self-contained SwiftUI installers. Distribution requires stapled products and a release signer."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -132,7 +132,7 @@ def native_minimum(role, contents, declared):
     return min_version(versions)
 
 
-def payload(role, app, work):
+def payload(role, app, work, signer=None, sdk=None):
     name, bundle_id, executable = PRODUCTS[role]
     if app.name != name + ".app" or app.is_symlink():
         raise SystemExit(f"Expected {name}.app for {role}")
@@ -170,13 +170,23 @@ def payload(role, app, work):
     minimum = native_minimum(role, contents, info.get("LSMinimumSystemVersion", "14.0"))
     zipped = work / (role + ".zip")
     archive(app, zipped)
-    return {
+    entry = {
         "product": role, "version": str(info["CFBundleShortVersionString"]),
         "build": str(info["CFBundleVersion"]), "archiveSHA256": digest(zipped), "binaries": hashes,
-    }, minimum
+    }
+    if signer:
+        run("/usr/bin/xcrun", "stapler", "validate", app)
+        sdk = sdk or entry["version"] + "+" + entry["build"]
+        entry["authorizations"] = {
+            key: subprocess.check_output([signer, "authorize", key, sdk, app, digest], text=True).strip()
+            for key, digest in hashes.items()
+        }
+        if not all(re.fullmatch(r"[a-f0-9]{128}", proof) for proof in entry["authorizations"].values()):
+            raise SystemExit("Invalid release signature")
+    return entry, minimum
 
 
-def build_installer(work, output, hub, editor, minimum):
+def build_installer(work, output, hub, editor, minimum, identity=None):
     primary = editor or hub
     role = primary["product"]
     title = "Install " + PRODUCTS[role][0]
@@ -186,7 +196,7 @@ def build_installer(work, output, hub, editor, minimum):
     resources.mkdir(parents=True)
     (contents / "MacOS").mkdir()
     shutil.copy2(work / "neural-setup", contents / "MacOS" / "neural-setup")
-    manifest = {"format": 1, "channel": "development", "hubProtocol": "1.0", "hub": hub, "editor": editor}
+    manifest = {"format": 1, "channel": "stable" if identity else "development", "hubProtocol": "1.0", "hub": hub, "editor": editor}
     (resources / "Package.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for product in (["hub", role] if editor else ["hub"]):
         for ext in [".zip", ".icns"]:
@@ -194,13 +204,16 @@ def build_installer(work, output, hub, editor, minimum):
     with (contents / "Info.plist").open("wb") as f:
         plistlib.dump({
             "CFBundleName": title, "CFBundleDisplayName": title,
-            "CFBundleIdentifier": "studio.neural.setup." + role + ".development",
+            "CFBundleIdentifier": "studio.neural.setup." + role + ("" if identity else ".development"),
             "CFBundlePackageType": "APPL", "CFBundleExecutable": "neural-setup",
             "CFBundleVersion": hub["build"], "CFBundleShortVersionString": hub["version"],
             "CFBundleIconFile": role + ".icns", "LSMinimumSystemVersion": minimum,
             "NSHighResolutionCapable": True,
         }, f)
-    run("/usr/bin/codesign", "--force", "--sign", "-", app)
+    if identity:
+        run("/usr/bin/codesign", "--force", "--options", "runtime", "--timestamp", "--sign", identity, app)
+    else:
+        run("/usr/bin/codesign", "--force", "--sign", "-", app)
     verify(app)
     return app
 
@@ -229,13 +242,21 @@ def include_help_files(hub, installers):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hub", type=Path, required=True, help="Path to a built development Neural Hub.app")
+    parser.add_argument("--hub", type=Path, required=True, help="Path to a matching Neural Hub.app")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--editors", type=Path, help="Directory containing all four signed editors")
     group.add_argument("--editor", type=Path, help="Package one signed SDK-enabled editor")
     parser.add_argument("--output", type=Path, required=True, help="New installer directory")
     parser.add_argument("--archives", action="store_true", help="Also create local ZIPs and checksums")
+    parser.add_argument("--release-signer", type=Path, help="Developer ID-signed ReleaseSigner for distribution")
+    parser.add_argument("--identity", help="Developer ID Application signing identity for distribution")
     args = parser.parse_args()
+    if bool(args.identity) != bool(args.release_signer) or args.identity and args.archives:
+        parser.error("Distribution needs --identity and --release-signer. Archive only after notarization.")
+    if args.identity:
+        if platform.machine() != "arm64":
+            parser.error("This distribution is built for Apple silicon.")
+        PRODUCTS["hub"] = ("Neural Hub", "studio.neural.hub", "neural-manager")
     if platform.system() != "Darwin":
         parser.error("The native installer requires macOS.")
     output = args.output.absolute()
@@ -262,16 +283,18 @@ def main():
         installers = work / "Installers"
         installers.mkdir()
         machine = platform.machine()
-        run("swiftc", "-swift-version", "5", "-parse-as-library", "-target",
+        options = ["-O", "-DSUITE_DISTRIBUTION"] if args.identity else []
+        run("swiftc", *options, "-swift-version", "5", "-parse-as-library", "-target",
             machine + "-apple-macosx14.0", ROOT / "apps/macos/StudioStyle.swift",
             *sorted((ROOT / "apps/installer").glob("*.swift")), "-o", work / "neural-setup")
         checksums = []
         summary = []
-        hub, hub_min = payload("hub", args.hub.absolute(), work)
+        hub, hub_min = payload("hub", args.hub.absolute(), work, args.release_signer)
+        sdk = hub["version"] + "+" + hub["build"]
         for role, app in inputs.items():
-            editor, minimum = payload(role, app, work) if role != "hub" else (None, hub_min)
+            editor, minimum = payload(role, app, work, args.release_signer, sdk) if role != "hub" else (None, hub_min)
             minimum = min_version([hub_min, minimum, "14.0"])
-            result = build_installer(work, installers, hub, editor, minimum)
+            result = build_installer(work, installers, hub, editor, minimum, args.identity)
             summary.append({"product": role, "file": result.name, "minimumMacOS": minimum,
                             "version": (editor or hub)["version"], "hubRequired": role != "hub"})
             if args.archives:
@@ -279,7 +302,7 @@ def main():
                 archive(result, zip_path)
                 checksums.append(digest(zip_path) + "  " + zip_path.name)
             print(f"Verified {result.name} · macOS {minimum}+ · {machine}", flush=True)
-        compatibility = {"channel": "development", "arch": machine, "hub": hub,
+        compatibility = {"channel": "stable" if args.identity else "development", "arch": machine, "hub": hub,
                          "protocol": "1.0", "installers": summary}
         (installers / "Compatibility.json").write_text(json.dumps(compatibility, indent=2) + "\n")
         if checksums:

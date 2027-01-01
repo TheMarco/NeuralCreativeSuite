@@ -55,7 +55,7 @@ def vector(source):
         intro='Draw a shape, edit its curves and trace a bitmap. Start with <a href="#make-your-first-mark">your first mark</a> or open the sample artwork and move an anchor.',
         primary=('../assets/Afterglow.svg','Sample artwork','download'),
         extra='<a class="external" href="#agent-hub">Agent Hub '+icon('arrow-right')+'</a>',
-        version='NeuralVektor 1.1.0 · 1.2.0 with Neural Hub', content=content, article='guide')
+        version='NeuralVektor · Mac 1.2.0 · Windows and Linux 1.1.0', content=content, article='guide')
 
 
 ADAPTERS = dict(video=video, image=chroma, vector=vector, audio=audio, hub=hub)

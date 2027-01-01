@@ -1,0 +1,63 @@
+# Shipping Neural Creative Suite on Mac
+
+The public Apple silicon release lives in [TheMarco/NeuralCreativeSuite](https://github.com/TheMarco/NeuralCreativeSuite/releases). The website and Hub sources live here. Each editor has its own source repository, with the matching revision in [sources.json](../website/sources.json). Keep platform-specific tags and other public downloads intact when shipping the Mac suite.
+
+## Requirements
+
+Use an Apple silicon Mac with Xcode, the pinned Rust toolchain, Python 3.11+, CMake, Ninja and the four editor build environments. The signing Mac needs the suite's Developer ID Application identity, an Apple notarytool Keychain profile and the existing registration signing key. Never copy a private signing key into source, installer payloads, CI logs or a user's registration.
+
+The signed release helper reads an Ed25519 key from the login Keychain. It signs a domain-separated record for each approved executable and, separately, for each final ZIP. The public key in `apps/installer/Package.swift` must match. The SDK build passes that same public key and the Apple team ID to Cargo. The release command stops on a mismatch. Never initialize a different key to get past a failed lookup. Rotation needs a coordinated trust update.
+
+## Prepare inputs
+
+Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
+
+1. Build the four native runtimes using their own locked dependencies and the [Mac build notes](HANDOFF.md#rebuild-the-mac-suite). Put the four complete, locally signed editor bundles in `$NEURAL_RELEASE_WORK/RuntimeBases`. Use matching engine builds, icons, licenses and deployment targets. The release script makes its own copies and omits Vektor's optional Inkscape converter.
+2. Build OVP Studio's site in its checkout with `python3 website/build.py`. Regenerate the other editor manuals in their repositories if needed.
+3. Build the offline manuals from the suite repository. The embedded site links to the published checksums. It cannot contain the hashes of archives that contain the site itself.
+
+```sh
+export SUITE_OUT="$NEURAL_RELEASE_WORK/Manuals"
+SUITE_EMBEDDED=1 python3 website/build.py
+python3 website/verify.py
+```
+
+Confirm the app and installer version numbers, build numbers, deployment floors, signed key pin and the release tag before starting. Use a new build number for changed executables. For the next version, update the suite version and asset links in the release script, shell bundle metadata, website builder, site templates and download tests together.
+
+## Build, sign and notarize
+
+```sh
+./scripts/mac-release.py sdk
+./scripts/mac-release.py prepare
+./scripts/mac-release.py build
+./scripts/mac-release.py notarize-apps
+./scripts/mac-release.py package
+./scripts/mac-release.py notarize-installers
+./scripts/mac-release.py verify
+./scripts/mac-release.py archive
+```
+
+- The SDK command compiles the stable service, SDK, signing helper and isolated installation checker. Preparation signs the nested libraries, frameworks and workers and exercises the audio and vector workers. The build step links the SwiftUI editors, rebuilds OVP's native components and seals the applications.
+- The first Apple submission covers the actual apps. Only after acceptance, stapling and Gatekeeper assessment can the release signer approve the role digests. The five SwiftUI installers embed those registered payloads. The second submission covers the outer installers.
+- The script retains submission IDs and logs in `Notary`. After an interrupted wait, rerun the relevant notarization step on the same inputs. If Apple rejects a submission, inspect its log, correct the issue and submit a fresh build. Never publish a rejected or unstapled bundle.
+- Run the verification step against the exact installers. The checker uses temporary home folders, verifies first installs and rollback, and runs the signed manager against the installed broker. The archive step tests the extracted full kit and confirms the individual installer signatures and tickets.
+- Every single installer archive includes the helper's corresponding source and notices alongside the app. The separate model weights are never part of the release.
+
+## Publish and verify
+
+1. Tag the editor source commits with the suite Mac source tag and make them reachable on GitHub. Keep the original editor release workflows separate. Compare `website/sources.json` to those commits.
+2. Stage the six ZIP files and `SHA256SUMS` from `Archives` on a GitHub draft. Compare the six GitHub asset digests with the local file and verify that the correct tag points to the release commit.
+3. Copy the generated `macos-updates.json` into `website/`. Build the public site without `SUITE_EMBEDDED`, run the website checks and verify all links. Make the GitHub release public before switching the public site to its downloads.
+4. Fetch the public assets without a GitHub login. Check their sizes, SHA-256 and stapled Developer ID signatures. Confirm the public Pages index matches the signed records. Test **Apps → Install** and **Check for Updates** from a fresh account.
+
+## Trust and recovery
+
+The private profile is `~/Library/Application Support/NeuralHub`. Its registration selects a subset of publisher-signed roles. The release broker and SDK verify the fixed suite-relative paths under `~/Applications/Neural Creative Suite`, pinned digests and signing identifiers for both sides of a connection. Directly editing the JSON cannot authorize another executable. The standalone Hub installer can enroll the manager, broker and help runtime. Each editor installer reuses those roles and adds its own.
+
+To check an installed copy without accessing a provider, run the following command.
+
+```sh
+"$HOME/Applications/Neural Creative Suite/Neural Hub.app/Contents/MacOS/neural-manager" --verify-installation
+```
+
+If setup identifies a conflicting development build, quit it and move that copy aside in Finder before retrying. Keep project files and backups. Do not modify receipts or disable Gatekeeper to make a failed installation run.

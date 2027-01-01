@@ -23,10 +23,10 @@ def video(source):
     return dict(
         title='Your', accent='first cut.', example='voiceover', art='../assets/color.webp',
         alt='The OVP Studio color workspace with a three-way grade and video scopes',
-        intro='Try a 12-second edit with North Atlantic. This guide covers the <a href="#whats-new">Studio 0.10.0</a> for Mac, Windows and Ubuntu.',
+        intro='Try a 12-second edit with North Atlantic. Explore <a href="#whats-new">Studio 0.10.0 for Mac</a> or follow the Windows and Ubuntu instructions.',
         primary=('../assets/north-atlantic.zip', 'Sample project', 'download'),
         extra='<a class="external" href="https://themarco.github.io/OVP-Studio/format/index.html">OVP format ↗</a>',
-        version='OVP Studio 0.9.0 · 0.10.0 with Neural Hub',content=content)
+        version='OVP Studio · Mac 0.10.0 · Windows and Linux 0.9.0',content=content)
 
 
 def audio(source):
@@ -39,7 +39,7 @@ def audio(source):
         intro='Record a track, balance the levels and export your mix. Choose your editor below to follow the steps for Mac or Windows and Linux.',
         primary=('#first-session', 'First session', 'arrow-right'),
         extra='<a class="external" href="#shortcuts">Keyboard shortcuts →</a>',
-        version='Audacity Studio · Mac 4.1.1 · Windows and Linux 0.5.1 · 4.2.0 with Neural Hub',
+        version='Audacity Studio · Mac 4.2.0 · Windows and Linux 0.5.1',
         controls=controls, content=content, article='chapters')
 
 
@@ -120,7 +120,7 @@ def chroma(source):
         intro='Open a photo, make a selection and edit it in layers. Follow the <a href="#workday">Solstice walkthrough</a> or look up a tool in the <a href="#index-az">A–Z index</a>.',
         primary=('#workday','Edit a photo','arrow-right'),
         extra='<a class="external" href="#everyday">Everyday tasks →</a><a class="external" href="#photoshop-compatibility">Photoshop workflows →</a><a class="external" href="MANUAL.md" download>Markdown ↓</a>',
-        version='NeuralChroma 1.7.3 · 1.8.0 with Neural Hub', content='\n'.join(parts))
+        version='NeuralChroma · Mac 1.8.0 · Windows and Linux 1.7.3', content='\n'.join(parts))
 
 
 def hub(source):

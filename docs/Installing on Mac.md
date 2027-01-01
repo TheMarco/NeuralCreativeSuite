@@ -1,6 +1,8 @@
 # Install on this Mac
 
-The Mac installers use ad hoc signatures and have not been notarized. Keep your existing apps and work with copies of your projects.
+[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Neural-Creative-Suite-0.2.0-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0)
+
+Public installers from Neural Creative Suite are signed with Developer ID and notarized by Apple. Keep project backups when switching versions. A kit you compile yourself uses separate development signatures and a separate Hub profile.
 
 These builds require a Mac with Apple silicon. Check the macOS version in **Apple menu → About This Mac**.
 
@@ -14,12 +16,14 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 
 ## Start with Neural Hub
 
-1. Quit earlier versions of the suite. Keep the **Installers** folder together and open **Install Neural Hub**.
-2. Select **Open Neural Hub**. Click **Apps** in the sidebar, then **Install** beside the editor you want. Review its version and location and confirm. Installation works offline without a provider account.
+1. Quit earlier versions of the suite. Open the ZIP and run **Install Neural Hub** from the **Installers** folder.
+2. Select **Open Neural Hub**. Click **Apps** in the sidebar, then **Install** beside the editor you want. If asked, choose **Turn Off Offline Mode and Download**. Hub checks the download and shows its version. Choose **Install** to confirm.
 3. Choose **Open** in Apps. Installed apps also appear in **Finder → Go → Home → Applications → Neural Creative Suite**.
 4. In **Connections**, choose **Connect…** beside a provider, or **Add MCP Server** for your own server.
 
-You can also start with any editor’s installer. If it needs Hub, choose **Install Both** or **Cancel**. The other editors reuse the same Hub.
+**For an offline installation**, download the complete kit once and keep **Installers** together. If Hub can’t find it, choose **Choose Folder…** or **Change Folder…** in **Apps** and select that folder. No provider account is required.
+
+**To start with an editor**, run its own installer. If Hub is missing, choose **Install Both** or **Cancel**. The other editors reuse the same Hub.
 
 ## Check for updates
 
@@ -27,7 +31,7 @@ Choose **Neural Hub → Check for Updates…** or open **Apps** and click **Chec
 
 If Apps says **Update Hub first…**, choose it and review the Hub update. After setup, open Hub again and return to **Apps** to install or update the editors. If an older Hub can’t read the kit, run **Install Neural Hub** from the new folder.
 
-The check reads the selected folder. When Offline Mode is off, it also checks the suite website for compatible releases. Public downloads still run independently. The integrated installers are local. A Hub update opens its installer and quits Hub, ending the current provider sessions.
+When Offline Mode is off, the check includes releases published on the suite website. A check never installs anything automatically. Updating Hub opens its installer and quits Hub, ending the current provider sessions. You can return to **Settings → Offline Mode** at any time.
 
 ## What comes with the apps
 
@@ -35,7 +39,7 @@ The installers include the editing engines and their required libraries. You don
 
 ## Find help
 
-Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. The complete four-editor kit includes all five manuals in Neural Hub. If you see a `Manuals` folder, open `Manuals/index.html` before installing. A standalone build without this folder includes a Hub quick start. Some editor manuals may then open online. Choose **All guides** at the top of a manual to switch apps, or press **/** to search. Links to GitHub and online services need a network connection.
+Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. Every public Mac installer includes the five searchable manuals inside Neural Hub. The complete kit also has **Installers/Manuals/index.html**, which you can read before installation. Choose **All guides** to switch apps or press **/** to search. Links to GitHub and third-party services require a network connection.
 
 ### Ask for a walkthrough
 
@@ -47,6 +51,6 @@ For optional highlighting, open **Neural Hub → Local AI**. This kit includes t
 
 If the older Hub can’t read these installers or has no **Local AI** page, quit the suite and open **Install Neural Hub** directly from this kit. Then use **Apps** in the updated Hub to install the matching editors. If an editor has the same version number but different files, check the folder and choose **Reinstall**.
 
-The installer registers this Mac account’s apps automatically. It leaves existing editor releases in place. The suite apps can share editor preferences with other copies. Hub uses its development profile. Previously registered copies of the same editor will give way to the newly installed copy.
+Setup registers this Mac account’s apps automatically. It leaves other copies of the editors in place. Copies can share editor preferences. The public Hub stores its settings in **~/Library/Application Support/NeuralHub**. If an earlier development kit occupies **~/Applications/Neural Creative Suite**, quit those apps and move that folder to a backup location before installing the public suite.
 
 If setup asks you to close Hub, quit Hub and the editors and allow up to five minutes for the background service to exit. Run the installer again. If a file is damaged or unrecognized, move the affected copy aside before retrying. Setup won’t replace an unrecognized app. Keep the original installer to restore a removed Hub.

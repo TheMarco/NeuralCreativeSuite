@@ -356,3 +356,19 @@ footer{box-shadow:inset 0 1px var(--line);padding:48px 0 37px}
 .thanks-copy .textlink{color:var(--ice);white-space:normal}
 @media(max-width:800px){.thanks{grid-template-columns:1fr;gap:28px}.thanks h2{font-size:clamp(32px,8.6vw,58px)}}
 @media(forced-colors:active){.thanks em{color:CanvasText}}
+
+#mac-start:not([hidden]),.mac-hub,.mac-links{display:flex;align-items:center;gap:22px}
+#mac-start:not([hidden]){justify-content:space-between;padding:5px 14px 33px}
+.mac-hub img{flex:none}
+.mac-hub h3{font-size:clamp(21px,2vw,27px);letter-spacing:-.045em}
+.mac-hub p{line-height:1.55;margin:5px 0 8px;max-width:32em;font-size:15px}
+.mac-hub small{font-size:13px;color:var(--body)}
+.mac-links{flex-direction:column;gap:14px;flex:none}
+.mac-links .textlink{font-size:14px}
+@media(max-width:760px){
+  #mac-start:not([hidden]){padding:0 0 27px;flex-direction:column;align-items:flex-start}
+  .mac-hub{gap:14px;align-items:flex-start}
+  .mac-hub img{width:46px;height:46px}
+  .mac-links{align-items:flex-start;margin-left:60px}
+}
+@media(max-width:410px){.mac-links{margin-left:0;width:100%;align-items:center}}

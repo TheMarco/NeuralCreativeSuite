@@ -5,6 +5,9 @@ struct HubFailure: LocalizedError {
   let code: String
   var errorDescription: String? {
     switch code {
+    case "INVALID_RELEASE": return "Hub couldn’t verify the signed release. Check for updates again."
+    case "DOWNLOAD_UNAVAILABLE": return "Couldn’t download the installer. Check your network and try again."
+    case "STORAGE_UNAVAILABLE": return "Hub couldn’t save the file. Check your disk space and permissions."
     case "HELP_TERMS": return "The model license changed. Review the terms again."
     case "HELP_RECONFIRM": return "Editor access changed. Check the list before removing the model."
     case "HELP_BUSY": return "A model change is already in progress. Try again when it finishes."

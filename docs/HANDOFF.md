@@ -1,14 +1,14 @@
 # Neural Creative Suite engineering notes
 
-**Version 0.2.0 · local Mac installers**
+**Version 0.2.0 · Mac suite**
 
-The tested path uses native SwiftUI on Apple silicon and one local Rust broker. The four editor bundles keep their existing identifiers. Opening these apps may use the same preferences as installed editors. Use copies of projects. The Hub development profile is separate from stable Hub data. The repository includes no downloadable binaries, production enrollment, customer credential import or billed generation.
+The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0) uses a separate signed registry and profile from local development builds.
 
 ## Website, manuals and interactive help
 
 The [suite website](https://themarco.github.io/NeuralCreativeSuite/) and Neural Hub share this repository. The editor sources remain in the four repositories below. [The build manifest](../website/sources.json) pins the documentation and credits to the editor revisions used for this set of Mac builds. See [the website build instructions](../website/README.md) for the portable export.
 
-The complete Mac kit includes five searchable offline manuals. The public source on this branch builds Hub 0.2.0 (7) with Apps and Connections. A separate local kit, 0.2.0 (9), adds Local AI, contextual Ask and an optional shared model. The public website links to the existing independent releases. The suite update list is empty until compatible packages are published.
+Every Mac installer includes the five searchable manuals, Apps, Connections, Local AI and contextual Ask. GitHub Releases hosts the signed and stapled downloads. GitHub Pages publishes the site and [signed records for updates](../website/macos-updates.json). See [Releasing on Mac](Releasing%20on%20Mac.md) for the two notarization steps, signing key and archive checks.
 
 ### How to verify the combined build
 
@@ -42,7 +42,7 @@ For the second pass, use a verified test installation of LFM3 in Hub. In each fr
 
 **Local Mac builds 7 and 8.** The installed editors passed the walkthrough with outgoing internet connections blocked. The test profile held one model file with all four editors enabled and none after removal. A search of the Hub database and its journal found none of the four question strings. The separate build 7 [concurrent client test](Shared%20Help.md#build-and-test-the-optional-helper) returned an eligible passage for each of 320 requests. Four controlled questions also returned their expected passage. These checks establish that the answers stay within the guide. They do not measure how often a beginner would choose the same highlight.
 
-**Upgrading to build 8.** Two development builds of Hub 0.2.0 used the number 7. Only the shared help build had a registered model helper. Setup upgraded both variants and the earlier build 6 in temporary profiles. The upgrade from the three-role preview preserved all four editor registrations. To repeat the older two-role check, set `NEURAL_HUB_PRE_HELP_APP` to the path of a signed build 6 or 7 without the helper before running `scripts/check-installers-macos.sh`. The check copies that app into a temporary folder. It first verifies refusal without enrollment, then registers the copy and checks the upgrade.
+**Upgrading to build 8.** Two development builds of Hub 0.2.0 used the number 7. Only the shared help build had a registered model helper. Setup upgraded both variants and the earlier build 6 in temporary profiles. The upgrade from the three-role build preserved all four editor registrations. To repeat the older two-role check, set `NEURAL_HUB_PRE_HELP_APP` to the path of a signed build 6 or 7 without the helper before running `scripts/check-installers-macos.sh`. The check copies that app into a temporary folder. It first verifies refusal without enrollment, then registers the copy and checks the upgrade.
 
 **Upgrade results.** In a temporary Mac profile, the build 7 manager recognized all five setup packages from build 9. Selecting any editor first brought up the Hub upgrade. Canceling preserved the two Hub entries and the four editor registrations. Running the new installer preserved the installer folder, kept those editors and registered the model helper. All four editors in this kit had new executables under their existing version numbers. Choosing **Reinstall** in Apps replaced them. On relaunch, the seven executable registrations matched and no updates were offered.
 
@@ -50,7 +50,7 @@ For the second pass, use a verified test installation of LFM3 in Hub. In each fr
 
 ## Sources and build identity
 
-Hub, client and Swift module are development version 0.2.0. The wire version is 1.0 and the database is version 2. Enrollment records the integration build version and hashes the exact local executables. The following table identifies the source checkouts for the Mac kit. Each editor started from `codex/neural-hub` and uses `codex/shared-help` for this kit. The base revisions identify the pre-integration source. These versions have no release tags.
+Hub, its client and the Swift module are version 0.2.0. The wire version is 1.0 and the database is version 2. Each stable registration binds a role, suite-relative path, hash, SDK build and signing identifier. The table records the historical bases for integration. [sources.json](../website/sources.json) records the exact editor commits.
 
 | Product | Development bundle ID | Base revision |
 |---|---|---|
@@ -108,15 +108,15 @@ Each installer verifies the packages before changing any app, stages Hub before 
 
 ### Managing apps from Hub
 
-Setup remembers its local installer folder in the development profile. The **Apps** view reads that folder and the enrolled app identities. Keep the original installer names. Point **Change Folder…** at a newer kit to test updates without changing a public release. The manager reuses the same installation engine as standalone setup. It checks the active Hub under the setup lock before changing an editor. To replace Hub itself, use its separate installer after quitting Hub.
+Setup remembers a local installer folder in the current profile. **Apps** reads that folder and the enrolled identities. Keep the original installer names. A moved folder can be selected again with **Change Folder…**.
 
-On **Check for Updates**, the manager requests the [Mac update list](../website/macos-updates.json) from the broker. The broker accepts only an authenticated manager with no request parameters, enforces Offline Mode and reads at most 32 KiB from the fixed HTTPS endpoint. It rejects redirects and uses no account credentials. Public records can point to a release page under the product’s GitHub repository. They cannot choose an arbitrary host or launch a package. Keep the list empty until compatible releases exist. A local installer’s ad hoc signature checks integrity. Only choose packages from a trusted source.
+On **Check for Updates**, the Mac manager can ask the broker for at most 32 KiB from the fixed [update list](../website/macos-updates.json). Online checks and downloads respect Offline Mode. Only the manager can request a download. The stable broker checks the publisher’s signature, constructs a fixed GitHub path, permits only the GitHub release asset redirect and verifies the size and SHA-256. The manager verifies the staged archive, the Developer ID requirement, Gatekeeper and the selected product before installation.
 
 Hub 0.2.0 build 7 can list later kits that keep the same installer format and add the shared model runtime from build 9. Apps hands these updates to the new standalone Hub installer. The current installation engine refuses to unpack unfamiliar components. Earlier build 8 lacks the Apps view, so it is excluded from this upgrade path.
 
 For isolated tests set `NEURAL_HUB_DEV_ROOT` to a new private absolute directory before launching the manager and installer. Setup will use an Applications subfolder there. Never put this environment variable in the global login environment.
 
-These checks apply to the development profile only. Ad hoc signatures and local enrollment cannot establish a public publisher’s identity. The distribution build needs its own trust chain and stable signed registration.
+Only development builds honor the profile override or accept development packages. Distribution packages require an Apple Developer ID signature and publisher-signed role records for the stable profile.
 
 ## Verification and evidence
 
@@ -172,18 +172,18 @@ Run `python3 scripts/measure-idle-macos.py` against an assembled kit for a five-
 
 The host has substantially more memory than the 8 GiB reference Mac. These measurements leave the reference-machine, Windows, Linux, editor-startup, 1,000-operation catalog, whole-tree RSS, transfer-memory and recording benchmarks open.
 
-## Release decision
+## Scope of this release
 
-**Hub is a required dependency for the Mac suite installers.** They reuse a compatible installed Hub. Canceling installation of a required Hub cancels editor installation. Standalone development builds and existing releases retain their behavior. No compatibility sunset is scheduled. The 26 scenario groups in the design require evidence on shipping variants. The current checks cover individual behaviors within those groups. The release gate remains open.
+**Hub is required for the four Mac suite installers.** Each reuses a compatible Hub. Canceling the installation of a required Hub cancels the editor installation. Standalone builds outside the suite retain their own behavior. The following table tracks additional design scenarios and portability work.
 
-| Scope | Evidence still required for release |
+| Scope | Additional coverage and future work |
 |---|---|
-| All platforms | Signed installer and SDK packages, pinned release dependencies, production identity and vault validation, catalog signing and recovery, install and upgrade tests, independent inbound-agent smoke tests, simultaneous restart and mixed-version testing |
+| All platforms | Extend platform signing and installation beyond Mac, verify vault migration, test mixed-version restarts, catalog recovery and independent inbound-agent connections. |
 | Provider accounts | Certify each provider with real test accounts, exercise session expiry and tenant selection, test ownership transfer and reconnect across restarts, verify uploads and paid adapters, end-to-end billing reconciliation and fair scheduling under load |
 | Chroma | Reconcile real configuration variants, disabled and custom records, aliases, masks, old recipes and chain steps. Exercise crash recovery at every vault and journal boundary. |
 | Vektor | Certify a constrained paid vector operation and the complete hostile-response matrix. Existing chat, native tracing and inbound tools stay local. |
 | Audacity | Verify both storage contracts, guided provider coverage, sample-aligned multi-stem imports, rename and undo behavior, live recording stress and matched dropout measurements. |
 | OVP | Exercise project switches and branch changes during import, interrupted project commits, agent pause and revocation, and licensed externally generated media on each shell. Keep approval and placement inside OVP. |
-| Platform QA | The Hub source checks passed on macOS, Windows and Linux. Run native editor and installer tests on each platform. Exercise Mac distribution signing and clean installs on each supported target. Check accessibility and supported deployment versions. |
+| Platform QA | Run the clean install and upgrade checks on the remaining supported Mac versions and test native Windows and Linux integrations. Check accessibility and deployment targets. |
 
-The bundled catalog does not provide live dispatch for Recraft, the historical Chroma services or paid audio services. The local font index is a small selection. Signed font pack installation and Material Symbols asset resolution are outstanding. The SDK path used here is a development override. Do not point a production editor at the debug broker.
+The bundled catalog does not provide live dispatch for Recraft, the historical Chroma services or paid audio services. The local font index is a small selection. Signed font pack installation and Material Symbols asset resolution are outstanding. The release SDK is compiled separately from the debug SDK. Keep their profiles and registrations separate.

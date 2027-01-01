@@ -90,6 +90,7 @@ impl Server {
         let mut ids = HashSet::new();
         let mut hello = false;
         let mut directory = hub_core::mcp::DirectorySession::default();
+        let mut download = hub_core::mcp::MacDownload::default();
         loop {
             let v = timeout(
                 Duration::from_secs(if hello { 315 } else { 5 }),
@@ -138,6 +139,10 @@ impl Server {
                 help.request(req.method, req.params).await?
             } else if req.method == "updates.check" {
                 hub_core::mcp::mac_updates(this.db.clone(), app, p).await
+            } else if req.method.starts_with("updates.") {
+                download
+                    .request(this.db.clone(), app, &this.root, &req.method, p)
+                    .await
             } else if req.method == "editors.locate" && app == "manager" {
                 // Native UI only. The caller may select an enrolled editor role,
                 // never a path, launch option, project, command or custom scheme.

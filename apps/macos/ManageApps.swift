@@ -7,6 +7,7 @@ import SwiftUI
     let installer: SuiteInstaller
     let installed: SuiteVersion?
     let newLocation: URL?
+    var download: DownloadedInstaller?
     var id: Product { installer.product }
     var action: String {
       installed == nil ? "Install" : installed == installer.version ? "Reinstall" : "Update"
@@ -25,11 +26,13 @@ import SwiftUI
   private(set) var problem = false
   var review: Review?
   @ObservationIgnored private var worker: Task<[InstallItem], Error>?
+  @ObservationIgnored private var transfer: Task<Void, Never>?
   @ObservationIgnored private var lastEnrollment: Enrollment?
   @ObservationIgnored private var pendingCheck: Bool?
   var busy: Bool { checking || installing != nil }
   var canCancel: Bool {
-    worker != nil && progress != "Finishing installation…" && progress != "Canceling…"
+    (worker != nil || transfer != nil) && progress != "Finishing installation…"
+      && progress != "Canceling…"
   }
 
   init(
@@ -39,6 +42,9 @@ import SwiftUI
     self.locations = locations
     self.hub = hub
     self.loadUpdates = loadUpdates
+    #if SUITE_DISTRIBUTION
+      DownloadedInstaller.cleanHandoffs()
+    #endif
   }
 
   var startWithApps: Bool {
@@ -75,7 +81,7 @@ import SwiftUI
   }
 
   /// Opening Apps and returning to the window only inspect local files.
-  /// Only Check for Updates requests a published list, and only when online.
+  /// Network access requires Check for Updates or an explicit app download.
   func refresh(online: Bool? = nil) async {
     guard installing == nil, review == nil else { return }
     if checking {
@@ -97,25 +103,35 @@ import SwiftUI
       guard let online else { return }
       published = [:]
       if online {
-        do { published = try await loadUpdates().available() } catch {
+        do { published = try await loadUpdates().available(includingUnsupported: true) } catch {
           status(
             "Checked this Mac. Couldn’t reach the suite update list. Try again later.", failed: true
           )
           return
         }
       }
-      let updates = latest.entries.filter {
-        $0.installed != nil
-          && ($0.update || published[$0.product]?.isNewer(than: $0.installed) == true)
+      let unavailable = latest.entries.filter {
+        guard let installed = $0.installed, let remote = published[$0.product] else { return false }
+        return !SuiteInstaller.supported(remote.minimumMacOS) && remote.isNewer(than: installed)
+      }
+      let updates = latest.entries.filter { row in
+        row.installed != nil
+          && (row.update
+            || (published[row.product]?.isNewer(than: row.installed) == true
+              && !unavailable.contains(where: { $0.product == row.product })))
       }.count
       if latest.entries.contains(where: { $0.issue != nil }) {
         status("Some apps need attention. See the details below.", failed: true)
       } else if updates > 0 {
         status(updates == 1 ? "1 update available." : "\(updates) updates available.")
+      } else if !unavailable.isEmpty {
+        let names = unavailable.map { $0.product.name }.joined(separator: ", ")
+        status("A newer version of macOS is needed for updates to " + names + ".")
       } else if online {
         status(
           latest.hasPackages
-            ? "No newer versions found in the kit or online." : "No compatible updates published.")
+            ? "No newer versions found in the kit or online."
+            : "Your installed apps are up to date.")
       } else {
         status(
           latest.hasPackages
@@ -167,7 +183,7 @@ import SwiftUI
     } catch { status(error.localizedDescription, failed: true) }
   }
 
-  func prepare(_ row: LibraryEntry) {
+  func prepare(_ row: LibraryEntry, download: DownloadedInstaller? = nil) {
     guard let installer = row.installer else {
       chooseFolder(for: row.product)
       return
@@ -182,7 +198,8 @@ import SwiftUI
       {
         prepare(hub)
       } else {
-        status("Choose the complete kit or run Install Neural Hub from this kit first.", failed: true)
+        status(
+          "Choose the complete kit or run Install Neural Hub from this kit first.", failed: true)
       }
       return
     }
@@ -200,13 +217,63 @@ import SwiftUI
     let different =
       catalog?.enrollment.registeredApp(row.product).map { $0.path != target.path } ?? false
     review = Review(
-      installer: installer, installed: row.installed, newLocation: different ? target : nil)
+      installer: installer, installed: row.installed, newLocation: different ? target : nil,
+      download: download)
+  }
+
+  func downloadInstaller(_ row: LibraryEntry) {
+    guard !busy, review == nil else { return }
+    installing = row.product
+    progress = "Checking release…"
+    status(nil)
+    transfer = Task {
+      defer {
+        installing = nil
+        progress = ""
+        transfer = nil
+      }
+      do {
+        let available = try await loadUpdates().available(includingUnsupported: true)
+        try Task.checkCancellation()
+        published = available
+        guard let release = available[row.product] else {
+          throw SetupError("No Mac installer is available for \(row.product.name) yet.")
+        }
+        guard SuiteInstaller.supported(release.minimumMacOS) else {
+          throw SetupError("\(row.product.name) needs macOS \(release.minimumMacOS) or later.")
+        }
+        guard release.isNewer(than: row.installed) else {
+          status("\(row.product.name) is up to date.")
+          return
+        }
+        if row.product != .hub {
+          guard let required = release.hubVersion, let build = release.hubBuild,
+            let current = catalog?.entries.first(where: { $0.product == .hub })?.installed
+          else { throw PublishedApps.invalid }
+          if current < (try SuiteVersion(required, build)) {
+            throw SetupError("Update Neural Hub in Apps before downloading \(row.product.name).")
+          }
+        }
+        let download = try await DownloadedInstaller.downloadInstaller(
+          release, profile: locations.profile
+        ) { text in
+          if self.progress != "Canceling…" { self.progress = text }
+        }
+        try Task.checkCancellation()
+        var ready = row
+        ready.installer = download.installer
+        prepare(ready, download: download)
+      } catch is CancellationError { status("Download canceled.") } catch {
+        status(error.localizedDescription, failed: true)
+      }
+    }
   }
 
   func cancel() {
     guard canCancel else { return }
     progress = "Canceling…"
     worker?.cancel()
+    transfer?.cancel()
   }
 
   func confirm(_ choice: Review) {
@@ -253,6 +320,7 @@ import SwiftUI
           options.createsNewApplicationInstance = true
           _ = try await NSWorkspace.shared.openApplication(
             at: installer.url, configuration: options)
+          choice.download?.keepUntilQuit()
           installing = nil
           NSApp.terminate(nil)
           return

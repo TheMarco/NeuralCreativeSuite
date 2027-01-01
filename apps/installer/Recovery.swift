@@ -53,7 +53,7 @@ struct InstallTransaction: Codable {
     let data = try Data(contentsOf: work.appendingPathComponent(filename))
     let transaction = try JSONDecoder().decode(Self.self, from: data)
     guard Set(transaction.changes.map(\.product)).count == transaction.changes.count,
-      transaction.previous.domain == "development", transaction.next.domain == "development"
+      transaction.previous.domain == SetupChannel.domain, transaction.next.domain == SetupChannel.domain
     else {
       throw interrupted
     }

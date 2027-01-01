@@ -91,16 +91,26 @@ pub fn endpoint(root: &Path) -> io::Result<PathBuf> {
         .into())
     }
 }
+#[cfg(any(target_os = "macos", test))]
+mod mac_release;
 impl Registry {
     pub fn load(root: &Path) -> io::Result<Self> {
         let bytes = fs::read(root.join("enrollment.json"))?;
         if !cfg!(debug_assertions) {
             let key = hex::decode(option_env!("HUB_RELEASE_KEY").ok_or_else(denied)?)
                 .map_err(|_| denied())?;
-            let signature = fs::read(root.join("enrollment.sig"))?;
             let verifying =
                 ed25519_dalek::VerifyingKey::from_bytes(&key.try_into().map_err(|_| denied())?)
                     .map_err(|_| denied())?;
+            let signature = match fs::read(root.join("enrollment.sig")) {
+                Ok(bytes) => bytes,
+                #[cfg(target_os = "macos")]
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                    let home = dirs::home_dir().ok_or_else(denied)?.canonicalize()?;
+                    return mac_release::load(&bytes, &verifying, &home);
+                }
+                Err(err) => return Err(err),
+            };
             verifying
                 .verify_strict(
                     &bytes,

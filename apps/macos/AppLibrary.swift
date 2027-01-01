@@ -68,7 +68,7 @@ struct SuiteInstaller: Equatable {
     }
     guard let plist = NSDictionary(contentsOf: contents.appendingPathComponent("Info.plist")),
       plist["CFBundleIdentifier"] as? String
-        == "studio.neural.setup.\(product.rawValue).development",
+        == product.installerIdentifier,
       plist["CFBundleExecutable"] as? String == "neural-setup",
       let minimum = plist["LSMinimumSystemVersion"] as? String, SuiteVersion.valid(minimum),
       Bundle(url: url)?.executableArchitectures?.contains(NSNumber(value: architecture)) == true,
@@ -87,11 +87,11 @@ struct SuiteInstaller: Equatable {
 
   /// Review and installation are separate user actions. Never proceed if the
   /// package changed in between. Setup also checks every staged archive and app.
-  private func verifyForUse() throws {
+  func verifyForUse() throws {
     guard Self.supported(minimum) else {
       throw SetupError("\(product.name) needs macOS \(minimum) or later.")
     }
-    try SetupFiles.verify(url)
+    try SetupFiles.verify(url, identifier: product.installerIdentifier)
     guard try Self.read(product, from: url.deletingLastPathComponent()) == self else {
       throw SetupError("The installer changed. Check for updates again.")
     }

@@ -10,16 +10,18 @@ Each editor lives in its own repository. This keeps its project files, release h
 
 | Editor | What you can make | Manual | Mac source with Hub |
 | --- | --- | --- | --- |
-| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub) |
-| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/codex/neural-hub) |
-| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/codex/neural-hub) |
-| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub) |
+| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.0) |
+| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.0) |
+| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.0) |
+| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.0) |
 
-**What can I download?** The website links to the editors’ current public releases. Those versions run independently. The versions in the last column use Neural Hub 0.2.0 on Mac. Their source is public, and their installers are currently local builds. The first integrated editor installs Hub if needed. Later editors reuse it.
+[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Neural-Creative-Suite-0.2.0-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0)
+
+The Apple silicon installers are Developer ID signed and notarized by Apple. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires 15 or later, and NeuralVektor and OVP Studio require 27 or later. Each editor installer includes Hub. Windows and Linux downloads remain independent.
 
 ## Neural Hub
 
-On Mac, start with **Install Neural Hub** in the kit, then open **Apps** in the sidebar. Choose **Install**, **Open** or **Update** beside an editor. **Check for Updates** reads the installer folder and, when networking is enabled, the suite’s published release list. The [Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps) shows the controls.
+Open the ZIP and run **Install Neural Hub**. Choose **Open Neural Hub**, then **Apps → Install** beside the editor you want. Hub starts offline. Allow it to go online to download the installer, or use **Choose Folder…** to select the complete kit’s **Installers** folder. You can open editors and check for updates from the same page. [Read the Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps).
 
 Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.
 
@@ -47,7 +49,7 @@ Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rus
 
 ### Ask in any editor
 
-In this shared help build, open **Help → Ask…** in your editor or use its Ask button. Try “How do I crop?” in NeuralChroma, “How do I group shapes?” in NeuralVektor, “How do I make a selection quieter?” in Audacity Studio or “How do I do color grading?” in OVP Studio. Choose **Show me** for steps beside the controls. Steps stay available offline. You decide what to change.
+Open **Help → Ask…** in your editor or use its Ask button. Try “How do I crop?” in NeuralChroma, “How do I group shapes?” in NeuralVektor, “How do I make a selection quieter?” in Audacity Studio or “How do I do color grading?” in OVP Studio. Choose **Show me** for steps beside the controls. Steps stay available offline. You decide what to change.
 
 For an optional reading highlight, open **Neural Hub → Local AI**. Review the [separate model terms](licenses/help/README.md) and install Liquid AI LFM3-1.7B once. Enable **Use local AI** in each editor you choose. The model selects from the current answer and can be wrong. [Setup and removal](docs/Using%20Neural%20Hub.md) · [Shared help architecture and tests](docs/Shared%20Help.md) · [Combined verification checklist](docs/HANDOFF.md#how-to-verify-the-combined-build)
 
@@ -107,4 +109,4 @@ Only use a new output directory. The package builder creates local, ad hoc signe
 - `catalog`, `fixtures` and `tools/catalog` hold bundled assets, redacted examples and deterministic catalog extraction. See the [Lucide notice](catalog/LICENSE-lucide).
 - `xtask` checks generated schemas, catalog parity, formatting, lints, tests and the temporary-profile demo.
 
-The development registry is local and replaceable by its user. Keep real secrets out of it. Signed distribution, provider certification and production account migration remain release gates.
+Development builds have a separate profile and replaceable local registry. Use the [Mac release procedure](docs/Releasing%20on%20Mac.md) for signed registrations, notarized installers and published update records. Provider certification and production account migration are separate work.

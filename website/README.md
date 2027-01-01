@@ -31,9 +31,11 @@ The [Mac library credits](mac-libraries.json) record projects found in the packa
 
 ## Release links
 
-The Mac app’s **Check for Updates** command reads [macos-updates.json](macos-updates.json) only when the user requests a check with networking enabled. Keep the list empty until compatible signed packages are published. Do not list the older standalone builds here. Include one entry per product and architecture, with the version, build number and minimum macOS as strings. The release tag must belong to that product’s GitHub repository. The app constructs the release link itself. It never runs code from the index.
+The Mac app reads [macos-updates.json](macos-updates.json) on a requested update check or download with networking enabled. The [Mac release process](../docs/Releasing%20on%20Mac.md) generates one signed record per installer. Copy the generated file without editing it. The broker verifies the signature and constructs the GitHub URL from the suite release tag, editor name and version. It also checks the signed size and SHA-256 before handing an archive to the installer. The site reads the same metadata for download links, sizes and checksums.
 
-Public downloads come from the per-release JSON records beside this file. The website does not host app binaries. When a release changes, refresh the corresponding public GitHub release record with `gh release view TAG --repo TheMarco/REPOSITORY --json url,isDraft,assets` and keep the manifest format used by [build.py](build.py). Record each asset’s exact public URL, filename, digest, state and byte count. Check every platform before changing the public version. Audacity Studio publishes separate versions for Mac and Windows/Linux. Keep existing asset URLs intact.
+The signed downloads live on GitHub Releases. To build the manuals that go inside them, set `SUITE_EMBEDDED=1`. That export links to the published checksums. Build the public site without that variable after the release artifacts are final.
+
+Windows and Linux downloads come from their existing per-release JSON records beside this file. Refresh those from the matching public GitHub release. Record each asset's exact public URL, filename, digest, state and byte count. Verify all platforms before changing the public version. Audacity Studio has separate Mac and Windows/Linux versions.
 
 ## Verification and publication
 

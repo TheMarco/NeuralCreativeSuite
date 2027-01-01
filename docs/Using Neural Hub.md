@@ -2,7 +2,7 @@
 
 ## Manage your apps
 
-In the Mac kit, open **Install Neural Hub**, then select **Open Neural Hub**. In **Apps**, use **Install** beside any of the four editors. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor also has its own installer that includes Hub.
+Open the ZIP, run **Install Neural Hub**, then select **Open Neural Hub**. In **Apps**, select **Install** beside an editor. Hub starts offline. Turn off Offline Mode when prompted to download the editor, or choose the complete kit’s **Installers** folder to stay offline. Review the package and confirm. The button changes to **Open** when the editor is ready. Each editor installer includes Hub.
 
 **Check for Updates** looks in the selected installers folder and, when network access is enabled, on the suite website. Use **Change Folder…** to switch to a newer kit. If you see **Update Hub first…**, finish that step and reopen **Apps**. Save your work and quit the editor before updating it. The Mac kit’s **Read Me** covers system requirements and recovery.
 
@@ -32,7 +32,7 @@ If the model is unavailable, keep using the manual. For a missing helper, reinst
 
 For your own server use **Add MCP Server** (⌘N). Choose **Custom URL** for a remote HTTPS endpoint or an approved local address. Choose **Local program** for a standalone MCP executable. Review the resolved path, arguments and SHA-256 fingerprint. A program runs with your Mac user permissions. Use only software you trust. The Local ComfyUI preset needs a running MCP bridge.
 
-This development build keeps provider sign-ins only while Hub is open. Never paste a key into a URL, a program argument, a chat or a connection name. If a provider requires its own OAuth client registration, Hub shows the callback and asks for a public client ID. If you do not have one, choose another available sign-in method. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
+Neural Hub keeps provider sign-ins only while Hub is open. Never paste a key into a URL, a program argument, a chat or a connection name. If a provider requires its own OAuth client registration, Hub shows the callback and asks for a public client ID. If you do not have one, choose another available sign-in method. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
 
 ## Use an editor
 
@@ -61,4 +61,4 @@ The other providers currently support connecting and inspecting their tools in H
 
 If Hub cannot reach a provider, check **Settings → Offline Mode** and the exact MCP address. If a server rejects a credential, use the account for that server. Click **?** for help. If two editors are waiting, choose the intended one under **Waiting for you**.
 
-Rerun the editor’s installer to repair a missing Hub. The separate raw development kit includes **Register.command** for registering that kit as a whole. Keep the original editor installations and project backups when switching versions.
+Rerun an editor’s installer to repair a missing Hub. If setup finds an unrecognized copy, move that copy to a backup folder before trying again. Keep project backups when switching versions.

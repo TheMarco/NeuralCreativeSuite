@@ -14,12 +14,15 @@ def check_update_index():
     assert index["format"] == 1 and index["hubProtocol"] == "1.0" and isinstance(index["releases"], list)
     seen = set()
     for entry in index["releases"]:
-        assert set(entry) == {"product", "architecture", "version", "build", "minimumMacOS", "tag"}
+        assert set(entry) == {"product", "architecture", "version", "build", "minimumMacOS", "tag",
+                              "hubVersion", "hubBuild", "sha256", "bytes", "proof"}
+        assert re.fullmatch(r"[a-f0-9]{64}",entry["sha256"]) and re.fullmatch(r"[a-f0-9]{128}",entry["proof"])
+        assert type(entry["bytes"]) is int and 0 < entry["bytes"] <= 1_500_000_000
         key = (entry["product"], entry["architecture"])
         assert key[0] in {"hub", "chroma", "vektor", "audacity", "ovp"}
         assert key[1] in {"arm64", "x86_64"} and key not in seen
         seen.add(key)
-        for name in ("version", "build", "minimumMacOS"):
+        for name in ("version", "build", "minimumMacOS", "hubVersion", "hubBuild"):
             assert re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,2}", entry[name])
         assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", entry["tag"])
 
@@ -115,7 +118,8 @@ for key,channels in data['releases'].items():
     assert set(channels)=={"mac","windows","linux"}
     for osname,channel in channels.items():
         for item in channel["files"]:
-            if str(item["url"]).find('/'+data["apps"][key][1]+'/releases/download/')<0:
+            repo="NeuralCreativeSuite" if osname=="mac" else data["apps"][key][1]
+            if not str(item["url"]).startswith("https://github.com/TheMarco/"+repo+"/releases/download/"):
                 errors.append((key,osname,item["name"]))
 for error in errors:print(error)
 print(f"{len(documents)} pages, {sum(len(d.targets) for d in documents.values())} distinct references, {len(data['topics'])} searchable anchors, {len(errors)} errors")

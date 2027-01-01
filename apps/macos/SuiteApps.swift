@@ -4,12 +4,26 @@ import SwiftUI
 struct SuiteApps: View {
   let model: Model
   @Bindable var apps: ManageApps
+  @State private var offlineDownload: LibraryEntry?
 
   var body: some View {
     GeometryReader { frame in
       content(compact: frame.size.height < 595)
     }
     .task { await apps.refresh() }
+    .alert(item: $offlineDownload) { row in
+      Alert(
+        title: Text("Download \(row.product.name)?"),
+        message: Text(
+          "Turn off Offline Mode to download this installer from GitHub. Hub will stay online until you turn Offline Mode back on in Settings. You can also use a local kit from Choose Folder."
+        ),
+        primaryButton: .default(Text("Turn Off Offline Mode and Download")) {
+          Task {
+            await model.write("settings.set", ["offline": false])
+            if model.connected && !model.snapshot.offline { apps.downloadInstaller(row) }
+          }
+        }, secondaryButton: .cancel())
+    }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in
       apps.refreshIfChanged()
@@ -54,7 +68,7 @@ struct SuiteApps: View {
     HStack(spacing: 12) {
       Image(systemName: "folder").font(.system(size: 19)).foregroundStyle(StudioTheme.secondary)
       VStack(alignment: .leading, spacing: 4) {
-        Text("Installers").font(StudioTheme.titleFont)
+        Text("Offline installers").font(StudioTheme.titleFont)
         if let folder = apps.catalog?.folder, apps.catalog?.hasPackages == true {
           Button {
             NSWorkspace.shared.open(folder)
@@ -69,7 +83,7 @@ struct SuiteApps: View {
         } else {
           Text(
             apps.catalog?.folder == nil
-              ? "Choose the Installers folder from your Mac kit."
+              ? "If you have the complete kit, choose its Installers folder."
               : "The installers have moved. Choose their new folder."
           )
           .font(.callout).foregroundStyle(StudioTheme.secondary)
@@ -81,6 +95,10 @@ struct SuiteApps: View {
         apps.chooseFolder()
       }.buttonStyle(StudioAction()).disabled(apps.busy).accessibilityIdentifier("apps.folder")
     }.padding(.horizontal, 13).padding(.vertical, 3)
+  }
+
+  private func get(_ row: LibraryEntry) {
+    if model.snapshot.offline { offlineDownload = row } else { apps.downloadInstaller(row) }
   }
 
   private func summary(_ editor: Editor) -> String {
@@ -153,12 +171,25 @@ struct SuiteApps: View {
       Text(local.version.version).font(StudioTheme.controlFont)
         .monospacedDigit().foregroundStyle(StudioTheme.secondary)
     }
-    if let remote, onlineNewer {
+    if let remote, onlineNewer && remote.proof == nil {
       Link(destination: remote.page) {
         Label("View \(remote.version)", systemImage: "arrow.up.right")
       }.help("Open this release on GitHub").buttonStyle(StudioAction())
     }
-    if row.installed != nil && editor != .manager && (row.issue != nil || incompatible) {
+    if let remote, onlineNewer, !SuiteInstaller.supported(remote.minimumMacOS), local == nil {
+      Text("Needs macOS \(remote.minimumMacOS)").font(StudioTheme.controlFont)
+        .foregroundStyle(StudioTheme.pending)
+      if row.installed != nil && editor != .manager {
+        OpenEditorButton(model: model, editor: editor, compact: true)
+      }
+    } else if onlineNewer && remote?.proof != nil && SetupChannel.domain == "stable"
+      && row.issue == nil
+      && remote.map({ SuiteInstaller.supported($0.minimumMacOS) }) == true
+    {
+      Button(row.installed == nil ? "Install…" : "Update…") { get(row) }
+        .buttonStyle(StudioAction(primary: true))
+        .accessibilityIdentifier("apps.install." + editor.id)
+    } else if row.installed != nil && editor != .manager && (row.issue != nil || incompatible) {
       OpenEditorButton(model: model, editor: editor, compact: true)
     } else if row.issue != nil {
       Button("Choose Kit…") { apps.chooseFolder(for: row.product) }
@@ -171,7 +202,11 @@ struct SuiteApps: View {
         .buttonStyle(StudioAction()).help("Update Neural Hub before installing this editor.")
     } else if needsInstall && (editor != .manager || local != nil) {
       Button {
-        apps.prepare(row)
+        #if SUITE_DISTRIBUTION
+          if local == nil { get(row) } else { apps.prepare(row) }
+        #else
+          apps.prepare(row)
+        #endif
       } label: {
         Text(
           row.rebuild ? "Reinstall" : row.update ? "Update" : local == nil ? "Install…" : "Install"
@@ -221,21 +256,27 @@ struct AppReview: View {
           "Version \(review.installer.version.version) · Build \(review.installer.version.build)"
         )
         .font(StudioTheme.titleFont)
-        Text((review.installer.url.path as NSString).abbreviatingWithTildeInPath)
-          .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-          .foregroundStyle(StudioTheme.secondary).font(.callout)
+        Text(
+          review.download == nil
+            ? (review.installer.url.path as NSString).abbreviatingWithTildeInPath
+            : "Downloaded from TheMarco/NeuralCreativeSuite on GitHub"
+        )
+        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(StudioTheme.secondary).font(.callout)
       }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(StudioTheme.well, in: RoundedRectangle(cornerRadius: 6))
-      Text("This local installer is ad hoc signed. Continue only if you trust its source.")
+      Text(SetupChannel.review)
         .font(.callout).foregroundStyle(StudioTheme.secondary).fixedSize(
           horizontal: false, vertical: true)
       HStack {
         Spacer()
         Button("Cancel") { model.installerReview = nil }.keyboardShortcut(.cancelAction)
           .buttonStyle(StudioAction())
-        Button(isHub ? "Open Installer and Quit Hub" : review.action) { model.confirmInstall(review) }
-          .buttonStyle(StudioAction(primary: true)).keyboardShortcut(.defaultAction)
-          .accessibilityIdentifier("apps.confirm")
+        Button(isHub ? "Open Installer and Quit Hub" : review.action) {
+          model.confirmInstall(review)
+        }
+        .buttonStyle(StudioAction(primary: true)).keyboardShortcut(.defaultAction)
+        .accessibilityIdentifier("apps.confirm")
       }
     }.padding(24).frame(width: 460)
   }

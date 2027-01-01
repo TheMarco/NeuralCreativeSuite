@@ -88,7 +88,12 @@ const check=async(engine,browser)=>{
       await page.click("[data-os="+os+"]");
       let list=await page.locator(".release .package").evaluateAll(links=>links.map(l=>l.href));
       assert.equal(list.length,4);
-      assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="mac"?/\.dmg$/:os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));
+      assert.equal(await page.isVisible("#mac-start"),os==="mac");
+      if(os==="mac"){
+        assert((await page.getAttribute("#get-hub","href")).endsWith("/Install-Neural-Hub-0.2.0-macOS-arm64.zip"));
+        assert((await page.getAttribute("#get-kit","href")).endsWith("/Neural-Creative-Suite-0.2.0-macOS-arm64.zip"));
+      }
+      assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="mac"?/\/NeuralCreativeSuite\/releases\/download\/v0\.2\.0\/Install-.+-macOS-arm64\.zip$/:os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));
       if(engine==="chrome"&&os==="mac"){
         for(const id of ["hub","downloads","guides","faq"]){
           await page.evaluate(id=>document.getElementById(id).scrollIntoView(),id);

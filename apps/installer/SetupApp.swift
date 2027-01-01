@@ -136,7 +136,7 @@ private struct SetupView: View {
           ProgressView().controlSize(.small)
           Text(canceling ? "Canceling…" : status)
         } else {
-          Text("For this Mac account only   ·   Ad hoc signed")
+          Text(SetupChannel.notice)
         }
       }.font(.callout).foregroundStyle(StudioTheme.secondary).frame(minHeight: 42)
     }
@@ -177,7 +177,8 @@ private struct SetupView: View {
           throw SetupError("Missing installer files.")
         }
         let setup = try Installation(resources: resources)
-        try SetupFiles.verify(Bundle.main.bundleURL)
+        try SetupFiles.verify(
+          Bundle.main.bundleURL, identifier: setup.package.primary.product.installerIdentifier)
         let pending = try setup.needsRecovery()
         return (setup, pending ? [] : try setup.plan(), pending)
       }.value

@@ -6,6 +6,51 @@ struct SetupError: LocalizedError {
   init(_ message: String) { errorDescription = message }
 }
 
+enum SetupChannel {
+  #if SUITE_DISTRIBUTION
+    static let domain = "stable"
+    static let suffix = ""
+    static let notice = "For this Mac account only   ·   Developer ID signed"
+    static let review = "Hub checks the developer signature and the contents of this installer."
+    static let publicKey = "f45a7c2223ac2486cc72556ebb01d00472bcc5960ca945877388145273360afc"
+    static let requirement =
+      #"anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "3ML6V62AF5""#
+
+    private static func bytes(_ hex: String, count: Int) -> Data? {
+      guard hex.utf8.count == count * 2, hex.utf8.allSatisfy({ $0 < 128 }) else { return nil }
+      var result = Data()
+      var rest = hex[...]
+      while !rest.isEmpty {
+        guard let byte = UInt8(rest.prefix(2), radix: 16) else { return nil }
+        result.append(byte)
+        rest = rest.dropFirst(2)
+      }
+      return result
+    }
+
+    static func authorized(_ entry: Enrollment.Build, in directory: URL) -> Bool {
+      guard let product = Product.allCases.first(where: { $0.binaries[entry.role] != nil }),
+        let name = product.binaries[entry.role],
+        let pin = bytes(publicKey, count: 32),
+        let key = try? Curve25519.Signing.PublicKey(rawRepresentation: pin),
+        let proof = bytes(entry.proof ?? "", count: 64),
+        entry.version.hasSuffix("@" + product.identifier(for: entry.role))
+      else { return false }
+      let relative = product.file + "/Contents/MacOS/" + name
+      guard entry.path == directory.appendingPathComponent(relative).path else { return false }
+      let message =
+        "NeuralHub-Role-v1\n\(entry.role)\n\(relative)\n\(entry.sha256)\n\(entry.version)\n"
+      return key.isValidSignature(proof, for: Data(message.utf8))
+    }
+  #else
+    static let domain = "development"
+    static let suffix = ".development"
+    static let notice = "For this Mac account only   ·   Ad hoc signed"
+    static let review =
+      "This local installer is ad hoc signed. Continue only if you trust its source."
+  #endif
+}
+
 enum Product: String, Codable, CaseIterable {
   case hub, chroma, vektor, audacity, ovp
 
@@ -22,11 +67,21 @@ enum Product: String, Codable, CaseIterable {
   var file: String { name + ".app" }
   var identifier: String {
     switch self {
-    case .hub: "studio.neural.hub.development"
+    case .hub: "studio.neural.hub" + SetupChannel.suffix
     case .chroma: "org.neuralchroma.studio.swiftui"
     case .vektor: "com.aianddesign.neuralvektor"
     case .audacity: "org.audacityteam.audacity-studio"
     case .ovp: "org.ovp.studio.macos"
+    }
+  }
+
+  var installerIdentifier: String { "studio.neural.setup." + rawValue + SetupChannel.suffix }
+
+  func identifier(for role: String) -> String {
+    switch role {
+    case "broker": "studio.neural.hub.broker"
+    case "help-runtime": "studio.neural.hub.help"
+    default: identifier
     }
   }
 
@@ -41,7 +96,9 @@ enum Product: String, Codable, CaseIterable {
   }
 
   var binaries: [String: String] {
-    self == .hub ? ["manager": executable, "broker": "neural-hubd", "help-runtime": "neural-help-model"] : [rawValue: executable]
+    self == .hub
+      ? ["manager": executable, "broker": "neural-hubd", "help-runtime": "neural-help-model"]
+      : [rawValue: executable]
   }
 }
 
@@ -51,15 +108,17 @@ struct Enrollment: Codable, Equatable {
     let path: String
     let sha256: String
     let version: String
+    var proof: String?
   }
-  var domain = "development"
+  var domain = SetupChannel.domain
   var builds: [Build] = []
 
   static func load(_ file: URL) throws -> Self {
     if try !SetupFiles.present(file) { return Self() }
     let data = try Data(contentsOf: file)
     guard let state = try? JSONDecoder().decode(Self.self, from: data),
-      state.domain == "development", Set(state.builds.map(\.role)).count == state.builds.count,
+      state.domain == SetupChannel.domain,
+      Set(state.builds.map(\.role)).count == state.builds.count,
       Set(state.builds.map(\.path)).count == state.builds.count,
       state.builds.allSatisfy({ build in
         Product.allCases.contains { $0.binaries[build.role] != nil }
@@ -68,6 +127,17 @@ struct Enrollment: Codable, Equatable {
     else {
       throw SetupError("The existing Hub registration is unreadable. It has been left in place.")
     }
+    #if SUITE_DISTRIBUTION
+      let home = (0..<4).reduce(file) { value, _ in value.deletingLastPathComponent() }
+      let apps = home.appendingPathComponent("Applications/Neural Creative Suite")
+      let core = state.builds.filter { Product.hub.binaries[$0.role] != nil }
+      guard core.count == Product.hub.binaries.count,
+        Set(core.map { $0.version.split(separator: "@").first }).count == 1,
+        state.builds.allSatisfy({ SetupChannel.authorized($0, in: apps) })
+      else {
+        throw SetupError("Hub couldn’t verify the installed apps. Check your installation folder.")
+      }
+    #endif
     return state
   }
 
@@ -109,6 +179,7 @@ struct Payload: Decodable, Equatable {
   let build: String
   let archiveSHA256: String
   let binaries: [String: String]
+  let authorizations: [String: String]?
 }
 
 struct Package: Decodable, Equatable {
@@ -117,6 +188,14 @@ struct Package: Decodable, Equatable {
   let hubProtocol: String
   let hub: Payload
   let editor: Payload?
+
+  var sdk: String {
+    #if SUITE_DISTRIBUTION
+      hub.version + "+" + hub.build
+    #else
+      hub.version
+    #endif
+  }
 
   var primary: Payload { editor ?? hub }
   var payloads: [Payload] { [hub] + [editor].compactMap { $0 } }
@@ -131,13 +210,18 @@ struct Package: Decodable, Equatable {
   static func read(_ resources: URL, listing: Bool = false) throws -> Self {
     let data = try Data(contentsOf: resources.appendingPathComponent("Package.json"))
     let package = try JSONDecoder().decode(Self.self, from: data)
-    guard package.format == 1, package.channel == "development", package.hubProtocol == "1.0",
+    guard package.format == 1, package.channel == SetupChannel.domain, package.hubProtocol == "1.0",
       package.hub.product == .hub, package.editor?.product != .hub,
       package.payloads.allSatisfy({ payload in
         guard payload.archiveSHA256.count == 64,
           payload.binaries.values.allSatisfy({ $0.count == 64 })
         else { return false }
         let roles = Set(payload.binaries.keys)
+        #if SUITE_DISTRIBUTION
+          guard let signed = payload.authorizations, Set(signed.keys) == roles,
+            signed.values.allSatisfy({ $0.utf8.count == 128 })
+          else { return false }
+        #endif
         if roles == Set(payload.product.binaries.keys) { return true }
         return listing && payload.product == .hub && payload.version == "0.2.0"
           && (Int(payload.build) ?? 0) >= 9 && roles == ["manager", "broker", "help-runtime"]
@@ -206,9 +290,13 @@ enum SetupFiles {
     }
   }
 
-  static func verify(_ bundle: URL, cancellable: Bool = true) throws {
+  static func verify(_ bundle: URL, identifier: String, cancellable: Bool = true) throws {
+    var arguments = ["--verify", "--strict", "--deep"]
+    #if SUITE_DISTRIBUTION
+      arguments.append("-R=" + SetupChannel.requirement + " and identifier \"\(identifier)\"")
+    #endif
     try run(
-      "/usr/bin/codesign", ["--verify", "--strict", "--deep", bundle.path],
+      "/usr/bin/codesign", arguments + [bundle.path],
       failure:
         "\(bundle.lastPathComponent) failed verification. Get a fresh copy of the installer.",
       cancellable: cancellable
@@ -232,7 +320,7 @@ struct AppIdentity {
       let version = info["CFBundleShortVersionString"] as? String,
       let build = info["CFBundleVersion"] as? String
     else { throw changed }
-    try SetupFiles.verify(url, cancellable: cancellable)
+    try SetupFiles.verify(url, identifier: product.identifier, cancellable: cancellable)
     self.version = version
     self.build = build
     hubProtocol = info["NeuralHubProtocol"] as? String
@@ -240,7 +328,9 @@ struct AppIdentity {
     // former lacks a helper. Verify its signed, registered manager and broker.
     var binaries = product.binaries
     if product == .hub && version == "0.2.0", let number = Int(build), number < 8,
-      !FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/MacOS/neural-help-model").path) {
+      !FileManager.default.fileExists(
+        atPath: url.appendingPathComponent("Contents/MacOS/neural-help-model").path)
+    {
       binaries.removeValue(forKey: "help-runtime")
     }
     entries = try binaries.sorted(by: { $0.key < $1.key }).map { role, name in
@@ -249,9 +339,14 @@ struct AppIdentity {
       guard SetupFiles.canonical(file)?.path == file.path,
         FileManager.default.isExecutableFile(atPath: file.path)
       else { throw changed }
+      #if SUITE_DISTRIBUTION
+        let version = sdk + "@" + product.identifier(for: role)
+      #else
+        let version = sdk
+      #endif
       return Enrollment.Build(
         role: role, path: destination.appendingPathComponent(path).path,
-        sha256: try SetupFiles.digest(file, cancellable: cancellable), version: sdk)
+        sha256: try SetupFiles.digest(file, cancellable: cancellable), version: version)
     }
   }
 

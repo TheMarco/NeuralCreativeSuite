@@ -9,31 +9,43 @@ struct InstallLocations {
 
   static var current: InstallLocations {
     let fm = FileManager.default
-    // Match the development broker's isolated profile. A test manager must
-    // never install into the real Applications folder.
-    if let path = ProcessInfo.processInfo.environment["NEURAL_HUB_DEV_ROOT"],
-      path.hasPrefix("/"), path != "/"
-    {
-      let root = URL(fileURLWithPath: path, isDirectory: true)
-      let profile = SetupFiles.canonical(root) ?? root
-      return InstallLocations(
-        applications: profile.appendingPathComponent("Applications", isDirectory: true),
-        profile: profile, otherHubFolders: [])
-    }
+    #if !SUITE_DISTRIBUTION
+      // Match the development broker's isolated profile. A test manager must
+      // never install into the real Applications folder.
+      if let path = ProcessInfo.processInfo.environment["NEURAL_HUB_DEV_ROOT"],
+        path.hasPrefix("/"), path != "/"
+      {
+        let root = URL(fileURLWithPath: path, isDirectory: true)
+        let profile = SetupFiles.canonical(root) ?? root
+        return InstallLocations(
+          applications: profile.appendingPathComponent("Applications", isDirectory: true),
+          profile: profile, otherHubFolders: [])
+      }
+    #endif
     let home =
       SetupFiles.canonical(fm.homeDirectoryForCurrentUser) ?? fm.homeDirectoryForCurrentUser
     let apps = home.appendingPathComponent("Applications", isDirectory: true)
-    let suite = apps.appendingPathComponent("Neural Creative Suite", isDirectory: true)
-    // Upgrade existing installations in place. Only fresh installations use the new folder.
-    let previous = apps.appendingPathComponent("Neural Hub Pilot", isDirectory: true)
-    let usePrevious =
-      !fm.fileExists(atPath: suite.path)
-      && fm.fileExists(atPath: previous.appendingPathComponent(Product.hub.file).path)
-    return InstallLocations(
-      applications: usePrevious ? previous : suite,
-      profile: home.appendingPathComponent(
-        "Library/Application Support/NeuralHub-development", isDirectory: true),
-      otherHubFolders: [apps, URL(fileURLWithPath: "/Applications", isDirectory: true)])
+    #if SUITE_DISTRIBUTION
+      let suite = apps.appendingPathComponent("Neural Creative Suite", isDirectory: true)
+      return InstallLocations(
+        applications: suite,
+        profile: home.appendingPathComponent(
+          "Library/Application Support/NeuralHub", isDirectory: true),
+        otherHubFolders: [])
+    #else
+      let suite = apps.appendingPathComponent(
+        "Neural Creative Suite Development", isDirectory: true)
+      // Preserve old developer installations without sharing the distribution directory.
+      let previous = apps.appendingPathComponent("Neural Hub Pilot", isDirectory: true)
+      let usePrevious =
+        !fm.fileExists(atPath: suite.path)
+        && fm.fileExists(atPath: previous.appendingPathComponent(Product.hub.file).path)
+      return InstallLocations(
+        applications: usePrevious ? previous : suite,
+        profile: home.appendingPathComponent(
+          "Library/Application Support/NeuralHub-development", isDirectory: true),
+        otherHubFolders: [apps, URL(fileURLWithPath: "/Applications", isDirectory: true)])
+    #endif
   }
 
   var enrollment: URL { profile.appendingPathComponent("enrollment.json") }
@@ -50,6 +62,9 @@ struct InstallLocations {
     // A standalone installer copied to Downloads must not replace a complete
     // kit. An explicit choice in Apps always wins.
     if automatic {
+      guard !folder.pathComponents.contains(where: { $0.hasPrefix(".suite-download-") }) else {
+        return
+      }
       let count = Self.packageCount(in: folder)
       guard count > 0 else { return }
       if let saved = installerFolder, saved.path != folder.path,
@@ -183,9 +198,17 @@ struct Installation {
       // outside the managed suite folder must never be overwritten by setup.
       let app: AppIdentity
       do {
-        app = try AppIdentity(url, product: product, destination: url, sdk: package.hub.version)
+        app = try AppIdentity(url, product: product, destination: url, sdk: package.sdk)
       } catch is CancellationError { throw CancellationError() } catch {
-        if managed { throw error }
+        if managed {
+          #if SUITE_DISTRIBUTION
+            throw SetupError(
+              "A different or damaged copy is already at \(url.path). Quit the suite, move the existing copy to a backup folder in Finder and try again."
+            )
+          #else
+            throw error
+          #endif
+        }
         continue
       }
       let known = previous.contains(app.entries)
@@ -228,7 +251,7 @@ struct Installation {
       failure: "Couldn’t unpack \(item.product.name). Check available space and try again.")
     let app = stage.appendingPathComponent(item.product.file)
     let identity = try AppIdentity(
-      app, product: item.product, destination: item.target, sdk: package.hub.version)
+      app, product: item.product, destination: item.target, sdk: package.sdk)
     guard identity.matches(item.payload),
       item.product != .hub || identity.hubProtocol == package.hubProtocol
     else {
@@ -313,7 +336,21 @@ struct Installation {
         }
         changes.append(.init(product: item.product, old: old, staged: number))
       }
-      if !original.contains(identity.entries) { try next.register(identity.entries) }
+      if !original.contains(identity.entries) {
+        #if SUITE_DISTRIBUTION
+          var entries = identity.entries
+          for index in entries.indices {
+            let role = entries[index].role
+            entries[index].proof = item.payload.authorizations?[role]
+            guard SetupChannel.authorized(entries[index], in: locations.applications) else {
+              throw SetupError("Hub couldn’t verify the registration for \(item.product.name).")
+            }
+          }
+          try next.register(entries)
+        #else
+          try next.register(identity.entries)
+        #endif
+      }
     }
 
     var brokerLock: InstallLock?
@@ -340,7 +377,7 @@ struct Installation {
           if item.action == .update {
             let current = try AppIdentity(
               item.target, product: item.product, destination: item.target,
-              sdk: package.hub.version,
+              sdk: package.sdk,
               cancellable: false
             )
             guard current.entries == item.existing?.entries else {
@@ -356,7 +393,7 @@ struct Installation {
           try fm.moveItem(at: staged, to: item.target)
         }
         let final = try AppIdentity(
-          item.target, product: item.product, destination: item.target, sdk: package.hub.version,
+          item.target, product: item.product, destination: item.target, sdk: package.sdk,
           cancellable: false)
         guard next.contains(final.entries) else {
           throw SetupError("The installed app changed. Try again.")

@@ -26,7 +26,49 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
-@main struct NeuralHubApp: App {
+@main enum HubEntry {
+  @MainActor static func main() {
+    if CommandLine.arguments == [CommandLine.arguments[0], "--verify-installation"] {
+      Task {
+        do { try await checkInstallation() } catch {
+          FileHandle.standardError.write(Data(("Installation check failed. " + error.localizedDescription + "\n").utf8))
+          exit(1)
+        }
+        exit(0)
+      }
+      dispatchMain()
+    }
+    NeuralHubApp.main()
+  }
+
+  // For troubleshooting, use the installed manager and the normal peer
+  // handshake. Never open a document, contact a provider, or log account data.
+  @MainActor private static func checkInstallation() async throws {
+    struct Diagnostics: Decodable { let domain: String }
+    struct Located: Decodable { let binary: String }
+    let locations = InstallLocations.current
+    let state = try Enrollment.load(locations.enrollment)
+    guard let hub = state.registeredApp(.hub),
+      hub.path == SetupFiles.canonical(Bundle.main.bundleURL)?.path
+    else { throw SetupError("Run the installed copy of Neural Hub.") }
+    let client = Broker()
+    let diagnostics: Diagnostics = try await client.call("diagnostics.export")
+    guard diagnostics.domain == SetupChannel.domain else { throw SetupError("Unexpected Hub profile.") }
+    for product in Product.allCases {
+      guard let app = state.registeredApp(product) else { continue }
+      let identity = try AppIdentity(app, product: product, destination: app, sdk: "")
+      guard state.contains(identity.entries) else { throw SetupError("An installed app changed.") }
+      if product != .hub {
+        let located: Located = try await client.call("editors.locate", ["editor": product.rawValue])
+        guard located.binary == identity.entries.first?.path else { throw SetupError("Unexpected editor path.") }
+      }
+      print("\(product.name) \(identity.version) verified")
+    }
+    print("Authenticated \(diagnostics.domain) broker and \(state.builds.count) registered executables.")
+  }
+}
+
+struct NeuralHubApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   @State private var model = Model()
   @AppStorage("studioAppearance") private var appearance = "Dark"
