@@ -187,6 +187,18 @@ impl Config {
             }
         };
         let credential = match mode {
+            "key" if p.id == "chroma.scenario" => {
+                use base64::{engine::general_purpose::STANDARD, Engine};
+                if secret.len() > 12_288
+                    || !secret.split_once(':').is_some_and(|(key, value)| {
+                        Credential::valid_part(key) && Credential::valid_part(value)
+                    })
+                {
+                    return Err(Error("INVALID_KEY"));
+                }
+                let encoded = Zeroizing::new(STANDARD.encode(secret.as_bytes()));
+                Some(Credential::new("authorization", "Basic ", &encoded)?)
+            }
             "key" => {
                 let (name, prefix) = p.header.ok_or(BAD)?;
                 Some(Credential::new(name, prefix, &secret)?)
@@ -387,8 +399,19 @@ impl DirectorySession {
                     .map_err(|_| BAD)?
             }
             "servers.start" => {
-                let c = Config::parse(p)?;
-                let account = if c.profile.id == "google.design" {
+                let mut args = p;
+                let replace = args.as_object_mut().ok_or(BAD)?.remove("replaceAccount");
+                let c = Config::parse(args)?;
+                // An explicit reconnect updates only this session's selected
+                // account. A cancelled or failed check retains the prior list.
+                let account = if let Some(previous) = replace {
+                    let previous = previous.as_str().ok_or(BAD)?;
+                    let account = self.accounts.get(previous).ok_or(MISSING)?;
+                    if account.config.profile.id != c.profile.id {
+                        return Err(BAD);
+                    }
+                    previous.to_owned()
+                } else if c.profile.id == "google.design" {
                     String::from("google.design")
                 } else {
                     id()

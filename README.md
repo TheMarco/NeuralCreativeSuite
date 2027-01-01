@@ -36,6 +36,8 @@ Configure a Model Context Protocol (MCP) server in one place and choose which co
 3. For **Browser sign-in**, choose **Sign In with Browser** and approve access on the provider’s own site. Hub build 12 and later handle registration automatically. Use build 14 or later for Magnific and Suno. The advanced client ID option is for developers who registered their own app.
 4. Select an editor in the sidebar to check its access. In the editor, choose **Create in Neural Hub…** to start a compatible task.
 
+Provider sign-ins last until Hub quits or the provider expires access. You can restart an editor while Hub stays open. Starting with Mac build 15, **Reconnect…** updates the selected entry after the server returns a new tool list. For Scenario’s manual setup, use **Key and secret**. Browser sign-in remains the simplest option.
+
 [Hub manual](https://themarco.github.io/NeuralCreativeSuite/guides/hub/) · [Install on Mac](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Release notes](CHANGELOG.md) · [Build and verification notes](docs/HANDOFF.md)
 
 ### What works through Hub 0.2.0

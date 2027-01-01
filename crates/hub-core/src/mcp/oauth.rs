@@ -340,11 +340,12 @@ fn parse_token(
     exchange: &Exchange,
     mut object: Value,
 ) -> Result<(Credential, i64)> {
-    if let Value::String(mut secret) = object["refresh_token"].take() {
+    let fields = object.as_object_mut().ok_or(LOGIN)?;
+    if let Some(Value::String(mut secret)) = fields.remove("refresh_token") {
         use zeroize::Zeroize;
         secret.zeroize()
     }
-    let Value::String(s) = object["access_token"].take() else {
+    let Some(Value::String(s)) = fields.remove("access_token") else {
         return Err(LOGIN);
     };
     let s = Zeroizing::new(s);
@@ -355,13 +356,16 @@ fn parse_token(
         return Err(LOGIN);
     }
     validate_scopes(profile, exchange, &object)?;
-    let seconds = object["expires_in"]
-        .as_i64()
-        .unwrap_or(3600)
-        .clamp(0, 86400);
-    if seconds == 0 {
-        return Err(LOGIN);
+    // Some issuers serialize the lifetime as a decimal string. An absent
+    // lifetime uses our session limit. Never extend an invalid or zero one.
+    let seconds = match object.get("expires_in") {
+        None => Some(3600),
+        Some(Value::String(s)) if s.bytes().all(|b| b.is_ascii_digit()) => s.parse::<u64>().ok(),
+        Some(value) => value.as_u64(),
     }
+    .filter(|&seconds| seconds > 0)
+    .ok_or(LOGIN)?
+    .min(86400) as i64;
     Ok((
         Credential::new("authorization", "Bearer ", &s)?,
         now() + seconds * 1000,
@@ -403,7 +407,7 @@ pub(super) async fn sign_in(
     token(profile, exchange, policy).await
 }
 #[cfg(test)]
-mod sign_in_tests;
+pub(super) mod sign_in_tests;
 
 #[cfg(test)]
 mod tests {

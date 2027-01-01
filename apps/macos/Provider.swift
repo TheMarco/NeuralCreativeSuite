@@ -42,7 +42,9 @@ struct Provider: Identifiable, Decodable, Hashable {
   }
   func modeName(_ mode: String) -> String {
     switch mode {
-    case "key": return id == "chroma.huggingface" ? "Access token" : "API key"
+    case "key":
+      if id == "chroma.scenario" { return "Key and secret" }
+      return id == "chroma.huggingface" ? "Access token" : "API key"
     case "token": return "MCP token"
     case "oauth": return "Browser sign-in"
     case "stdio": return "Local program"
@@ -69,6 +71,8 @@ struct ServerAccount: Identifiable, Decodable {
       date: .abbreviated, time: .shortened)
   }
   var toolCount: String { count == 1 ? "1 tool" : "\(count) tools" }
+  var canRecheck: Bool { !local && !expired }
+  var canReconnect: Bool { !canRecheck || error != nil }
   var status: String { expired ? "Sign in again" : error == nil ? toolCount : "Check failed" }
 }
 struct SetupRoute: Identifiable {

@@ -100,14 +100,16 @@ struct ServerSetup: View {
               .keyboardShortcut(.defaultAction).disabled(flow.clientID.isEmpty)
           }
         } else if let item = flow.account, let p = flow.profile {
-          if item.expired || item.local || item.error != nil {
-            Button(item.local ? "Review Again…" : "Sign In Again…") { flow.select(p) }.buttonStyle(
-              StudioAction())
-          } else {
+          if item.canReconnect {
+            Button(item.local ? "Review Again…" : "Reconnect…") {
+              flow.select(p, replacing: item)
+            }.buttonStyle(StudioAction())
+          }
+          if item.canRecheck {
             Button("Check Again") { flow.connect() }.buttonStyle(StudioAction()).disabled(
               !flow.valid)
           }
-          if !p.google && !item.local && !item.expired && item.error == nil {
+          if !p.google && !item.canReconnect {
             Button("Add Account…") { flow.select(p) }.buttonStyle(StudioAction())
           }
           Button("Done") { dismiss() }.buttonStyle(StudioAction(primary: true)).keyboardShortcut(
@@ -215,7 +217,7 @@ private struct ProviderForm: View {
           ForEach(profile.modes, id: \.self) { mode in Text(profile.modeName(mode)).tag(mode) }
         }.pickerStyle(.segmented)
           .onChange(of: flow.mode) { _, _ in
-            flow.secret = ""
+            flow.clearCredentials()
             flow.manual = false
             flow.message = nil
           }
@@ -225,10 +227,21 @@ private struct ProviderForm: View {
           .toggleStyle(.checkbox)
       } else if flow.needsSecret {
         VStack(alignment: .leading, spacing: 6) {
-          SecureField(profile.modeName(flow.mode), text: $flow.secret).textFieldStyle(
-            .roundedBorder
-          )
-          .accessibilityLabel(profile.modeName(flow.mode))
+          let keyLabel = flow.needsPair ? "Scenario API key" : profile.modeName(flow.mode)
+          SecureField(keyLabel, text: $flow.secret).textFieldStyle(.roundedBorder)
+            .accessibilityLabel(keyLabel)
+          if flow.needsPair {
+            SecureField("Scenario API secret", text: $flow.keySecret)
+              .textFieldStyle(.roundedBorder).accessibilityLabel("Scenario API secret")
+            if flow.secret.contains(":") {
+              Label("Paste only the API key in the first field. Put the secret in the second.",
+                    systemImage: "exclamationmark.triangle")
+                .font(.callout).foregroundStyle(StudioTheme.secondary)
+            } else {
+              Text("Paste the key and secret from the same Scenario team. Hub combines them for you.")
+                .font(.callout).foregroundStyle(StudioTheme.secondary)
+            }
+          }
           if flow.mode == "key", let address = profile.keys, let url = URL(string: address),
             url.scheme == "https"
           {
@@ -245,7 +258,11 @@ private struct ProviderForm: View {
           Text(
             "Choose Sign In with Browser, sign in to \(profile.name) and review the permissions. Return here to see the tools available to your account."
           )
-          if profile.id == "audio.suno" {
+          if profile.id == "chroma.higgsfield" {
+            Text("Use your Higgsfield account here. Developer API keys are for a separate service.")
+          } else if profile.id == "chroma.replicate" {
+            Text("Replicate may ask for your API token on its own page. Return to Hub after you approve access.")
+          } else if profile.id == "audio.suno" {
             Text("Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.")
           } else if profile.id == "chroma.magnific" {
             Text("Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in.")

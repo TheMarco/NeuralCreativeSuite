@@ -71,7 +71,11 @@ fn catalog_profiles_cover_every_server_and_pin_destinations() {
             let mut p = json!({"provider":id,"mode":mode});
             if mode == "key" || mode == "token" {
                 assert!(Config::parse(p.clone()).is_err());
-                p["secret"] = json!("fake-test");
+                p["secret"] = if id == "chroma.scenario" && mode == "key" {
+                    json!("fixture:secret")
+                } else {
+                    json!("fake-test")
+                };
             }
             assert!(Config::parse(p).is_ok(), "{id} {mode}")
         }
@@ -150,7 +154,7 @@ fn private_hosts_and_changed_legacy_targets_are_rejected() {
     })
     .is_err());
 }
-async fn read(listener: &TcpListener) -> (TcpStream, String, Value) {
+pub(super) async fn read(listener: &TcpListener) -> (TcpStream, String, Value) {
     let (mut conn, _) = listener.accept().await.unwrap();
     let mut reader = BufReader::new(&mut conn);
     let mut header = String::new();
@@ -171,9 +175,9 @@ async fn read(listener: &TcpListener) -> (TcpStream, String, Value) {
     } else {
         serde_json::from_slice(&b).unwrap()
     };
-    (conn, lower, json)
+    (conn, header, json)
 }
-async fn send(mut s: TcpStream, code: u16, extra: &str, body: &str) {
+pub(super) async fn send(mut s: TcpStream, code: u16, extra: &str, body: &str) {
     let data = format!(
         "HTTP/1.1 {code} Reply\r\nConnection: close\r\n{extra}Content-Length: {}\r\n\r\n{body}",
         body.len()
@@ -317,7 +321,7 @@ async fn legacy_initialization_negotiates_and_closes_session() {
                     .await
                 }
                 _ => {
-                    assert!(h.starts_with("delete /mcp "));
+                    assert!(h.starts_with("DELETE /mcp "));
                     send(s, 204, "", "").await
                 }
             }
@@ -413,3 +417,5 @@ async fn offline_cancel_and_revoke_are_enforced() {
         .request("chroma", "s", "servers.start", &json!({}))
         .is_err());
 }
+
+mod providers;

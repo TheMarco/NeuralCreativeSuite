@@ -1,6 +1,12 @@
 # Neural Hub changes
 
-## Unreleased · Hub 0.2.0 build 14
+## Unreleased · Hub 0.2.0 build 15
+
+- Scenario accepts a matching API key and secret in two masked fields. Browser sign-in remains the default. Higgsfield uses its MCP sign-in and no longer offers developer API keys.
+- Reconnect or review a local server again in the same entry. A failed or cancelled attempt keeps the last verified tool list.
+- Hub handles malformed sign-in replies, rejects expired grants, and distinguishes a permissions problem from a missing login.
+
+### Builds 12–14
 
 - On Mac, Hub checks for new builds of itself and installed editors at launch and every six hours. A banner takes you to Apps. Choose **Remind Me Tomorrow** for the builds you’ve seen or turn automatic checks off in Settings.
 - Offline Mode keeps the check in your selected installer folder. When online, Hub also checks the signed release list. You still approve each download and installation.

@@ -148,23 +148,25 @@ cargo test -p hub-core google::tests::live -- --ignored --nocapture
 
 ### Live provider record
 
-Before shipping provider changes, run these checks from the Hub checkout. The first uses synthetic token responses. The second contacts public endpoints only, without a browser, account or provider action. A mandatory login is a successful discovery check only.
+Before shipping provider changes, run these checks from the Hub checkout. The first runs the real callback listener, authenticated requests against local fixtures, pagination and reconnect tests. The second launches an isolated broker with a local speech and custom program fixture. The third contacts public endpoints only, without a browser, account or provider action. A mandatory login is a successful discovery check only.
 
 ```sh
-cargo test --locked -p hub-core --lib mcp::oauth
+cargo test --locked -p hub-core --lib mcp::
+cargo xtask demo
 cargo test --locked -p hub-core --lib public_provider_checks -- --ignored --nocapture
 ```
 
-On 1 January 2027 the following checks covered build 14’s provider changes.
+On 1 January 2027 these checks covered the provider changes through build 15. Eleven browser profiles had working metadata and automatic client setup. The synthetic checks exercise Hub’s handling of responses. Only a consenting account holder can verify a provider’s real grant.
 
 | Connection | Observed evidence | Remaining check |
 |---|---|---|
 | Magnific and Suno | A consenting account holder completed browser sign-in in a local test of Hub’s OAuth and directory flow. Magnific listed 334 tools and Suno 42. The two grant shapes are now regression cases. | Repeat in the packaged app when these flows change. Tool counts can vary. |
 | Google Design and Hugging Face Spaces | Public discovery listed 5 and 3 tools respectively. | Test Hugging Face account sign-in separately. |
-| Scenario, ElevenLabs, fal.ai, Replicate, Hedra, Higgsfield, Black Forest Labs and Recraft | OAuth discovery and a sign-in challenge. | Account holder sign-in and tool listing. |
+| Scenario and ElevenLabs | The installed Mac Hub showed 33 and 292 tools respectively before upgrading from build 13. | Test Scenario’s separate key and secret path with a valid pair if available. |
+| fal.ai, Replicate, Hedra, Higgsfield, Black Forest Labs and Recraft | OAuth discovery and a sign-in challenge. The Replicate event stream was also exercised with a loopback fixture. | Account holder sign-in and tool listing. |
 | Local speech server and ComfyUI | Isolated program and HTTP fixtures. | Test with the actual executable or bridge being distributed. |
 
-For the last check, a tester with their own account opens **Connections → Connect**, leaves the advanced client option off and approves the provider’s page. Confirm that **Manage** lists named tools, refresh the list, disconnect and verify the entry disappears. Record only the build, platform, date, provider, stage and result. A sign-in page alone does not verify access. Never collect tokens, authorization URLs, callback codes, project files or account identifiers. No paid tool needs to run.
+For remaining account checks, a tester with their own account opens **Connections → Connect**, leaves the advanced client option off and approves the provider’s page. Confirm that **Manage** lists named tools, refresh the list, disconnect and verify the entry disappears. For an expired sign-in choose **Reconnect** and check there is still only one entry with the same name. Verify a second account is unchanged. Record only the build, platform, date, provider, stage and result. A sign-in page alone does not verify access. Never collect tokens, authorization URLs, callback codes, project files or account identifiers. No paid tool needs to run.
 
 On 31 December 2026, `design.googleapis.com/mcp` answered all three tests without an account, API key or supplied credential. The discovery probe returned method-not-found and the initialized protocol was 2025-11-25. No region was selected. The tests requested no billed generation. No provider billing account was consulted.
 

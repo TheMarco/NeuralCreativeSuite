@@ -34,6 +34,10 @@ If the model is unavailable, keep using the manual. For a missing helper, reinst
 3. Choose the sign-in method shown. Use the browser for an account or enter a key in the masked field. For Google Design, just click **Connect**. Hugging Face also offers a public connection.
 4. **Connected** means the server returned a tool list. Open **Manage** to inspect the list, check it again or disconnect. A provider may offer more tools than an editor can use.
 
+Use **Browser sign-in** first. If you manage Scenario API credentials, Mac build 15 adds **Key and secret**. Copy the two values from the same team into separate masked fields. Leave encoding to Hub. For Higgsfield, use browser sign-in. If Replicate asks for an API token, enter it on Replicate’s own page.
+
+**Do I have to reconnect every time?** You can close and reopen any editor while Hub stays open. After you quit Hub, open **Connections** and sign in again. If access expires during a session, open **Manage → Reconnect…** in Mac build 15 or later. The last verified list stays in place until the new one arrives. **Add Account…** creates a separate entry. For local servers, choose **Review Again…** to give fresh approval.
+
 For your own server use **Add MCP Server** (⌘N). Choose **Custom URL** for a remote HTTPS endpoint or an approved local address. Choose **Local program** for a standalone MCP executable. Review the resolved path, arguments and SHA-256 fingerprint. A program runs with your Mac user permissions. Use only software you trust. The Local ComfyUI preset needs a running MCP bridge.
 
 Neural Hub keeps provider sign-ins only while Hub is open. Never paste a key into a URL, a program argument, a chat or a connection name. For regular sign-in, leave **Use my own registered client ID** off. Choose **Sign In with Browser**, approve the requested access on the service’s own page and return to Hub. If you opened the developer form by mistake, choose **Cancel** and start browser sign-in again. A client ID identifies an app. Never paste a password, API key or token there. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.

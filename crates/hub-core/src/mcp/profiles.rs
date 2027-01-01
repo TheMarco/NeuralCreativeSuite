@@ -60,11 +60,14 @@ impl Profile {
             }
             "chroma.scenario" => {
                 oauth("https://mcp.scenario.com", "");
-                p.header = Some(("authorization", "Bearer "));
+                // This MCP endpoint uses a key AND a secret with HTTP Basic.
+                // The editor's older catalog describes a single bearer token.
+                p.modes = &["oauth", "key", "token"];
+                p.keys = Some("https://app.scenario.com/team");
                 (
                     "chroma.scenario",
                     "Images, game assets and audio",
-                    "https://docs.scenario.com/get-started/mcp/mcp/",
+                    "https://mcp.scenario.com/docs",
                 )
             }
             "chroma.magnific" => {
@@ -98,8 +101,8 @@ impl Profile {
                 )
             }
             "chroma.higgsfield" => {
+                // Higgsfield API keys belong to its separate developer API.
                 oauth("https://higgsfield.ai/_clerk", "openid");
-                p.header = Some(("authorization", "Bearer "));
                 ("chroma.higgsfield","Images, video and camera motion","https://higgsfield.ai/creator-hub/help-center/integrations/what-is-higgsfield-mcp")
             }
             "chroma.huggingface" => {
@@ -189,6 +192,9 @@ impl Profile {
                 .ok_or(Error("CONFIGURATION_ERROR"))?;
             p.name = r["name"].as_str().ok_or(Error("CONFIGURATION_ERROR"))?;
             p.address = r["url"].as_str().ok_or(Error("CONFIGURATION_ERROR"))?;
+            if id == "chroma.scenario" && p.address != "https://mcp.scenario.com/mcp" {
+                return Err(Error("CONFIGURATION_ERROR"));
+            }
             if id == "chroma.bfl" {
                 // The legacy /mcp API-key service has closed. Never forward
                 // its X-Key credentials to the new OAuth resource.
