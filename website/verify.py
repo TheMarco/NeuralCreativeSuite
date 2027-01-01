@@ -125,6 +125,22 @@ assert len(re.findall(r'<dt><a href="#',manual))>=283
 assert "hub/local-ai" in data["terms"] and "lfm3" in data["terms"]["hub/local-ai"]
 assert len(set(re.findall(r'src="images/([^"]+)"',manual)))==27
 main=documents[root/"index.html"]
+# The offline manual has no signed feed. Compare its direct links with the
+# download page too, so an earlier installer cannot linger in embedded help.
+mac_prefix="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/"
+def mac_installers(document):
+    return {url for url in document.targets if url.startswith(mac_prefix) and url.endswith("-macOS-arm64.zip")}
+mac_urls=mac_installers(main)
+hub_urls=mac_installers(documents[root/"guides/hub/index.html"])
+assert len(hub_urls)==2 and hub_urls <= mac_urls, ("Hub guide download mismatch",hub_urls-mac_urls)
+kit,=[url for url in mac_urls if "/Neural-Creative-Suite-" in url]
+suite_tag=kit.removeprefix(mac_prefix).split("/")[0]
+assert re.fullmatch(r"v[0-9]+[.][0-9]+[.][0-9]+",suite_tag)
+assert kit.endswith("/Neural-Creative-Suite-"+suite_tag[1:]+"-macOS-arm64.zip") and kit in hub_urls
+assert any("/Install-Neural-Hub-" in url for url in hub_urls)
+assert all(url.startswith(mac_prefix+suite_tag+"/") for url in mac_urls)
+if public:
+    assert {row["tag"] for row in json.loads((root/"macos-updates.json").read_text())["releases"]}=={suite_tag}
 if public:
     check_desktop_index()
     client=json.loads((root/"neural-hub.json").read_text())

@@ -1,8 +1,8 @@
 # Neural Creative Suite engineering notes
 
-**Version 0.2.0 · Mac suite**
+**Mac suite 0.2.2 · Hub 0.2.0 build 16**
 
-The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0) uses a separate signed registry and profile from local development builds.
+The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.2) uses a separate signed registry and profile from local development builds.
 
 ## Website, manuals and interactive help
 
@@ -160,10 +160,11 @@ On 1 January 2027 these checks covered the provider changes through build 15. El
 
 | Connection | Observed evidence | Remaining check |
 |---|---|---|
-| Magnific and Suno | A consenting account holder completed browser sign-in in a local test of Hub’s OAuth and directory flow. Magnific listed 334 tools and Suno 42. The two grant shapes are now regression cases. | Repeat in the packaged app when these flows change. Tool counts can vary. |
+| Magnific and Suno | The installed Mac build 14 listed 334 Magnific tools and 42 Suno tools with user-approved accounts. Both grant shapes have regression tests. | Repeat when grants change. Tool counts can vary. |
 | Google Design and Hugging Face Spaces | Public discovery listed 5 and 3 tools respectively. | Test Hugging Face account sign-in separately. |
-| Scenario and ElevenLabs | The installed Mac Hub showed 33 and 292 tools respectively before upgrading from build 13. | Test Scenario’s separate key and secret path with a valid pair if available. |
-| fal.ai, Replicate, Hedra, Higgsfield, Black Forest Labs and Recraft | OAuth discovery and a sign-in challenge. The Replicate event stream was also exercised with a loopback fixture. | Account holder sign-in and tool listing. |
+| Scenario and ElevenLabs | The installed Mac Hub showed 33 and 292 tools respectively on builds 13 and 14. Build 15 cleared both masked Scenario fields on switching methods. | Test Scenario’s separate key and secret path with a valid pair if available. |
+| Hedra | The installed Mac build 14 listed 23 tools. Hedra and Suno requested sign-in again within about 19 minutes in one session. | Recheck expiry with a longer session. This is not a fixed lifetime. |
+| fal.ai, Replicate, Higgsfield, Black Forest Labs and Recraft | OAuth discovery and a sign-in challenge. The Replicate event stream was also exercised with a loopback fixture. | Account holder sign-in and tool listing. |
 | Local speech server and ComfyUI | Isolated program and HTTP fixtures. | Test with the actual executable or bridge being distributed. |
 
 For remaining account checks, a tester with their own account opens **Connections → Connect**, leaves the advanced client option off and approves the provider’s page. Confirm that **Manage** lists named tools, refresh the list, disconnect and verify the entry disappears. For an expired sign-in choose **Reconnect** and check there is still only one entry with the same name. Verify a second account is unchanged. Record only the build, platform, date, provider, stage and result. A sign-in page alone does not verify access. Never collect tokens, authorization URLs, callback codes, project files or account identifiers. No paid tool needs to run.
