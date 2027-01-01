@@ -28,9 +28,12 @@ PACK = runpy.run_path(str(TOOLS / "package-installers-macos.py"))
 PRODUCTS = PACK["PRODUCTS"]
 PRODUCTS["hub"] = ("Neural Hub", "studio.neural.hub", "neural-manager")
 REPOS = dict(chroma="NeuralChroma", vektor="Neural-Vektor", audacity="Audacity-Studio", ovp="OVP-Studio")
-RELEASE = "0.2.0"
+RELEASE = "0.2.1"
+# The help library is linked into each editor. Keep the existing, compatible
+# Hub and OVP builds, and make the three patched binaries visible as updates.
+EDITOR_BUILDS = {"vektor": ("1.2.0", "13"), "chroma": ("1.8.0", "1.8.1"), "audacity": ("4.2.0", "16")}
 TEAM = "3ML6V62AF5"
-WORK = Path(os.environ.get("NEURAL_RELEASE_WORK", ROOT / "target/public-mac")).resolve()
+WORK = Path(os.environ.get("NEURAL_RELEASE_WORK", ROOT / f"target/public-mac-{RELEASE}")).resolve()
 SDK = WORK / "sdk"
 BASES = WORK / "RuntimeBases"
 PRODUCT = WORK / "Products"
@@ -286,6 +289,11 @@ def editor(role):
             for exe in ["ffmpeg", "ffprobe"]:
                 run(mac / exe, "-version", env={"PATH": "/usr/bin:/bin"}, stdout=subprocess.DEVNULL)
     plist = info(app)
+    if role in EDITOR_BUILDS:
+        version, build_number = EDITOR_BUILDS[role]
+        if plist["CFBundleShortVersionString"] != version:
+            raise SystemExit(f"Wrong runtime version for {role}. Expected {version}.")
+        plist["CFBundleVersion"] = build_number
     plist["LSMinimumSystemVersion"] = PACK["native_minimum"](role, app / "Contents", plist["LSMinimumSystemVersion"])
     (app / "Contents/Info.plist").write_bytes(plistlib.dumps(plist))
     sign(app, *entitlements)
@@ -414,7 +422,7 @@ if __name__ == "__main__":
     if args.step == "package":
         run(sys.executable, TOOLS / "package-installers-macos.py", "--hub", app_for("hub"),
             "--editors", PRODUCT / "Editors", "--output", SETUPS, "--identity", SIGNING,
-            "--release-signer", SIGNER)
+            "--release-signer", SIGNER, "--manuals", GUIDES)
     if args.step == "notarize-installers":
         notarize("Installers", [installer(role) for role in PRODUCTS], args.keychain_profile)
     if args.step == "verify":

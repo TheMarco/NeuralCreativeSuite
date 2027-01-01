@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'scripts/manual_sections.py'
       - 'docs/NeuralHubHelp.html'
       - 'catalog/chroma.json'
       - 'Cargo.lock'
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - 'website/**'
+      - 'scripts/manual_sections.py'
       - 'docs/NeuralHubHelp.html'
       - 'catalog/chroma.json'
       - 'Cargo.lock'

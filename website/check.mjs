@@ -91,9 +91,9 @@ const check=async(engine,browser)=>{
       assert.equal(await page.isVisible("#mac-start"),os==="mac");
       if(os==="mac"){
         assert((await page.getAttribute("#get-hub","href")).endsWith("/Install-Neural-Hub-0.2.0-macOS-arm64.zip"));
-        assert((await page.getAttribute("#get-kit","href")).endsWith("/Neural-Creative-Suite-0.2.0-macOS-arm64.zip"));
+        assert((await page.getAttribute("#get-kit","href")).endsWith("/Neural-Creative-Suite-0.2.1-macOS-arm64.zip"));
       }
-      assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="mac"?/\/NeuralCreativeSuite\/releases\/download\/v0\.2\.0\/Install-.+-macOS-arm64\.zip$/:os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));
+      assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="mac"?/\/NeuralCreativeSuite\/releases\/download\/v0\.2\.1\/Install-.+-macOS-arm64\.zip$/:os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));
       if(engine==="chrome"&&os==="mac"){
         for(const id of ["hub","downloads","guides","faq"]){
           await page.evaluate(id=>document.getElementById(id).scrollIntoView(),id);
@@ -110,6 +110,10 @@ const check=async(engine,browser)=>{
       assert(await page.locator("#topic-list li").count()>0,term);
     }
     if(engine==="chrome")await img("find");
+    for (const [text,id] of [["how do I draw curves?","pen"],["how do I do a gradient","gradient"]]) {
+      await page.fill("#search-guides",text);
+      assert(await page.locator('#topic-list a[href$="/vector/manual/index.html#mac-ask-'+id+'"]').isVisible(),text);
+    }
     await page.fill("#search-guides","LFM3");
     const localHelp = page.locator('#topic-list a[href$="/hub/index.html#local-ai"]');
     assert(await localHelp.isVisible());

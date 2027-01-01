@@ -52,6 +52,15 @@ export async function checkGuides({page,url,open,img,widthCheck,engine}){
     assert(await page.evaluate(()=>document.activeElement.id==='manual-query'));
     await page.fill('#manual-query','abracadabra-nothing-matches-qq');
     assert.equal(await page.locator('#matches a').count(),0);
+    const questions = {
+      vector: [['how do I draw curves?', 'pen'], ['how do I do a gradient', 'gradient']],
+      image: [['How do I rotate an image?', 'rotate']],
+      audio: [['How do I fade out?', 'fade']]
+    };
+    for (const [question, id] of questions[key] || []) {
+      await page.fill('#manual-query',question);
+      assert.equal(await page.locator('#matches a').first().getAttribute('href'),'#mac-ask-'+id);
+    }
     await page.fill('#manual-query',term);
     assert.equal(await page.locator('#matches a').first().getAttribute('href'),'#'+result);
     await page.keyboard.press("Enter");

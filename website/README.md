@@ -4,6 +4,8 @@
 
 This directory contains the shared website for Neural Hub and four creative editors. It builds static files that work over HTTPS, inside the Mac kit and directly from Finder. Searches stay on the device. Opening a download, project website or license link on another site requires a network connection.
 
+The Mac walkthroughs and quick reference in the vector, photo and audio manuals come directly from each pinned editor’s authored guide files. The same text is packed into Ask for offline use. When updating a guide, regenerate the editor’s books before advancing its source pin here.
+
 ## Build from the suite repository
 
 Run these commands from the repository root with Git and Python 3.11 or newer. The builder uses the Python standard library.

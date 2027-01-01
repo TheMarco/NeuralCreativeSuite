@@ -17,16 +17,19 @@ BASE = Path(os.environ.get("SUITE_INPUTS", ROOT / "target/site-inputs")).resolve
 # generates its manual from templates and references its own SDK in that step.
 SELECTION = {
     "NeuralChroma": [
+        "guides/mac-manual.md", "guides/lessons.json",
         "website", "authors.xml", "po/*.po", "modernization/packaging/THIRD_PARTY_NOTICES.md",
         "modernization/desktop/pnpm-lock.yaml", "modernization/desktop/src-tauri/Cargo.lock",
     ],
     "Neural-Vektor": [
+        "guides/mac-manual.md", "guides/lessons.json",
         "website", "AUTHORS", "TRANSLATORS", "NOTICE.md", "studio/release/mac-deps.json",
         "studio/desktop/package-lock.json", "studio/engine/package-lock.json",
         "studio/release/site/package-lock.json", "studio/vectorize/Cargo.lock",
         "studio/desktop/src-tauri/Cargo.lock",
     ],
     "Audacity-Studio": [
+        "guides/mac-manual.md", "guides/lessons.json",
         "website", "LICENSE.txt", "au3/src/AboutDialog.cpp", "au3/locale/*.po", "desktop/stems/models.json",
         "desktop/package-lock.json", "desktop/src-tauri/Cargo.lock", "desktop/stems/requirements.txt",
         "swiftui/app/Package.resolved",

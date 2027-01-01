@@ -1,6 +1,6 @@
 # Install on this Mac
 
-[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.0/Neural-Creative-Suite-0.2.0-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.0)
+[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.1/Neural-Creative-Suite-0.2.1-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.1)
 
 Public installers from Neural Creative Suite are signed with Developer ID and notarized by Apple. Keep project backups when switching versions. A kit you compile yourself uses separate development signatures and a separate Hub profile.
 
@@ -41,9 +41,11 @@ The installers include the editing engines and their required libraries. You don
 
 Choose **Help** in the editor to read its manual or **Neural Hub Help** for setup. Every public Mac installer includes the five searchable manuals inside Neural Hub. The complete kit also has **Installers/Manuals/index.html**, which you can read before installation. Choose **All guides** to switch apps or press **/** to search. Links to GitHub and third-party services require a network connection.
 
-### Ask for a walkthrough
+### Ask a question
 
-Open **Help → Ask…** in an editor, describe the task, then choose **Show me**. Try “How do I do color grading?” in OVP Studio. The guide points out the controls while you make the changes. It works offline.
+Choose **Help → Ask…** in the editor. Try “How do I draw curves?” or “How do I do a gradient?” in NeuralVektor, “How do I rotate an image?” in NeuralChroma, “How do I fade out?” in Audacity Studio or “How do I do color grading?” in OVP Studio.
+
+For a walkthrough, choose **Show me** to find the controls. For other questions, Ask can show text directly from the manual. Both work offline. If you installed the first suite release, open **Neural Hub → Apps** and check for updates. The Ask changes are included in NeuralVektor build 13, NeuralChroma build 1.8.1 and Audacity Studio build 16.
 
 For optional highlighting, open **Neural Hub → Local AI**. This kit includes the helper. Keep the `Help Source` folder with the installers for the helper’s source and license notices. The model is a separate 1.1 GB download or a verified copy of your old Studio model. Review its terms, then enable **Use local AI** in each editor you choose. See [model setup and removal](Using%20Neural%20Hub.md#find-the-right-step-with-local-ai).
 
