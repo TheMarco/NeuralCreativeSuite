@@ -26,7 +26,9 @@ def check_update_index():
             assert re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,2}", entry[name])
         assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", entry["tag"])
 
-check_update_index()
+    return bool(index["releases"])
+
+public=check_update_index()
 
 class Document(HTMLParser):
     def __init__(self):
@@ -52,6 +54,7 @@ class Document(HTMLParser):
 documents={}
 errors=[]
 samples={"guides/video/assets/Afterglow.zip","guides/video/assets/north-atlantic.zip"}
+film={"assets/film/inside-the-edit.mp4","assets/film/inside-the-edit-portrait.mp4","assets/film/inside-the-edit.en.vtt"}
 assets={".css",".js",".jpg",".png",".webp",".svg",".txt",".md",".woff2",".json",".html"}
 for path in root.rglob("*"):
     rel=path.relative_to(root).as_posix()
@@ -64,6 +67,11 @@ for path in root.rglob("*"):
                 entry=Path(item.filename)
                 if entry.is_absolute() or ".." in entry.parts or (not item.is_dir() and entry.suffix not in {".json",".mp4",".wav"}):
                     errors.append((rel,"unexpected project content",item.filename))
+    elif public and rel in film:
+        with path.open("rb") as media:
+            head=media.read(32)
+        valid=head.startswith(b"WEBVTT") if path.suffix==".vtt" else head[4:8]==b"ftyp"
+        if not valid:errors.append((rel,"invalid media header"))
     elif path.suffix not in assets:
         errors.append((rel,"unexpected file in the website output"))
 for page in root.rglob("*.html"):
@@ -97,6 +105,14 @@ assert len(re.findall(r'<dt><a href="#',manual))>=283
 assert "hub/local-ai" in data["terms"] and "lfm3" in data["terms"]["hub/local-ai"]
 assert len(set(re.findall(r'src="images/([^"]+)"',manual)))==27
 main=documents[root/"index.html"]
+if public:
+    assert "film.html" in main.targets and "film-dialog" in main.ids
+    for page in (main,documents[root/"film.html"]):
+        assert film <= page.targets
+    assert (root/"assets/film/portrait.jpg").is_file()
+else:
+    assert not any((root/path).exists() for path in ("film.html","assets/film","assets/film.css","assets/film.js"))
+    assert "film-dialog" not in main.ids and "film.html" not in main.targets
 main.ids.update("app-"+key for key in data["apps"])
 for key,fragment,name,_ in data["topics"]:
     page=root/"guides"/key/("" if key=="hub" else "manual")/"index.html"

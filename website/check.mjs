@@ -43,9 +43,16 @@ const check=async(engine,browser)=>{
     await ready();
     await img("cover");
     await widthCheck("desktop");
+    const film = await page.locator("#film-dialog").count();
+    if (film) {
+      assert.equal(await page.locator("video").count(),0,"No player until the visitor presses Play");
+      assert.equal(await page.locator(".watch").getAttribute("href"),"film.html");
+      assert(await page.evaluate(()=>document.querySelector("#film-dialog template").content.querySelector("video").controls));
+    }
     for (const w of [1280,1024,833,768,430,390,375,320]){
       await page.setViewportSize({width:w,height:w>750?850:844});
       await widthCheck("viewport "+w);
+      if (film) await page.locator(".lens").click({trial:true});
       if ([1024,833,390].includes(w)&&engine==="chrome")await img("width-"+w);
       if(w===390){
         await page.click(".navtoggle");

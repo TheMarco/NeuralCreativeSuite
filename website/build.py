@@ -201,6 +201,18 @@ index_headings("hub",hub)
 data={"hub":mac_entries.get("hub"),"terms":terms,"apps":PROJECTS,"releases":downloads,"topics":topics,"providers":names}
 write("assets/library.js","window.suite = "+json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')+";\n")
 document=(SOURCE/"index.html").read_text()
+# Keep both large encodes and the player out of the offline manual bundle.
+if embedded:
+    document=re.sub(r"<!-- WEB -->.*?<!-- /WEB -->","",document,flags=re.S)
+else:
+    player=(SOURCE/"player.html").read_text().strip()
+    # Firefox's speculative loader also fetches posters inside templates.
+    document=document.replace("<!-- PLAYER -->",player.replace(" poster="," data-poster="))
+    write("film.html",(SOURCE/"film.html").read_text().replace("<!-- PLAYER -->",player))
+    for filename in ("film.css","film.js"):
+        copy(SOURCE/filename,"assets/"+filename)
+    for filename in ("cover.jpg","portrait.jpg","inside-the-edit.mp4","inside-the-edit-portrait.mp4","inside-the-edit.en.vtt"):
+        copy(SOURCE/"film"/filename,"assets/film/"+filename)
 rows=[]
 for key,(name,repo,*_) in PROJECTS.items():
     mac=downloads[key]["mac"]

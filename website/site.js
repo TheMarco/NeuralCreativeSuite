@@ -101,7 +101,7 @@
     gallery.querySelector("b").textContent=title(current)+" · "+tours[current].views[frame][0];
   }
   $("#enlarge").addEventListener("click",()=>{displayLarge();gallery.showModal()});
-  $(".gallery-head button").addEventListener("click",()=>gallery.close());
+  gallery.querySelector("button").addEventListener("click",()=>gallery.close());
   gallery.addEventListener("click",e=>{
     const rect=gallery.getBoundingClientRect();
     if (e.target===gallery && (e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)) gallery.close();
@@ -220,7 +220,7 @@
     closeMenus(e.target);
   });
   document.addEventListener("keydown",e=>{
-    if (gallery.open||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+    if ($("dialog[open]")||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
     if (e.key==="/" && !e.target.matches("input,textarea")) {
       e.preventDefault();search.focus();search.scrollIntoView({block:"center"});
     }
