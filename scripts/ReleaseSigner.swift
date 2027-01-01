@@ -102,6 +102,11 @@ enum ReleaseSigner {
 
   static func main() throws {
     let args = CommandLine.arguments
+    #if SUITE_DESKTOP_PUBLISHER
+      if args.count == 4, args[1] == "desktop" {
+        return try signDesktop(os: args[2], directory: URL(fileURLWithPath: args[3]))
+      }
+    #endif
     if args.count == 2, ["init", "public-key"].contains(args[1]) {
       print(try hex(key(bootstrap: args[1] == "init").publicKey.rawRepresentation))
       return

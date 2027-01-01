@@ -1,0 +1,129 @@
+name: Signed desktop installation
+on:
+  push:
+    branches: [codex/publish-desktop]
+    paths:
+      - 'scripts/desktop-candidate.json'
+      - '.github/workflows/desktop-acceptance.yml'
+      - 'scripts/test_desktop_release.py'
+      - 'scripts/desktop_windows.ps1'
+      - 'scripts/desktop_kit.py'
+      - 'scripts/desktop_editor.py'
+      - 'scripts/desktop-sources.json'
+      - 'scripts/ubuntu-runtime.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # GitHub restricts unpublished assets to users with push access. Only this
+  # job can read a draft. Never check out or execute candidate code here.
+  fetch:
+    if: github.repository == 'TheMarco/NeuralCreativeSuite' && (github.ref == 'refs/heads/codex/publish-desktop' || github.ref == 'refs/heads/main')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [Windows, Linux]
+    steps:
+      - name: Retrieve the release asset and compare the reviewed digest
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYSTEM: ${{ matrix.os }}
+        run: |
+          import hashlib, json, os, pathlib, subprocess
+          repo = "repos/TheMarco/NeuralCreativeSuite"
+          ref = os.environ["GITHUB_SHA"]
+          raw = subprocess.check_output(["gh", "api", "-H", "Accept: application/vnd.github.raw+json",
+                                         f"{repo}/contents/scripts/desktop-candidate.json?ref={ref}"])
+          record = json.loads(raw)[os.environ["SYSTEM"].lower()]
+          asset = int(record["asset"])
+          file = pathlib.Path("distribution")
+          with file.open("xb") as dest:
+              subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream",
+                              f"{repo}/releases/assets/{asset}"], stdout=dest, check=True)
+          with file.open("rb") as src:
+              if hashlib.file_digest(src, "sha256").hexdigest() != record["sha256"]:
+                  raise ValueError("The downloaded kit differs from the pinned build")
+          print("Verified the release archive", file.stat().st_size, "bytes")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kit-${{ matrix.os }}
+          path: distribution
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  install:
+    needs: fetch
+    permissions:
+      contents: read
+    name: Install and run all four editors on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    env:
+      SUITE_DISPOSABLE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: kit-${{ runner.os }}
+          path: ${{ runner.temp }}
+      - name: Recheck the archive on the target OS
+        shell: python
+        run: |
+          import hashlib, json, os, pathlib
+          system = os.environ["RUNNER_OS"].lower()
+          record = json.loads(pathlib.Path("scripts/desktop-candidate.json").read_bytes())[system]
+          with (pathlib.Path(os.environ["RUNNER_TEMP"]) / "distribution").open("rb") as src:
+              if hashlib.file_digest(src, "sha256").hexdigest() != record["sha256"]:
+                  raise ValueError("Refusing to extract a different build")
+      - name: Install published runtime dependencies and AT-SPI test tools
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          mapfile -t deps < scripts/ubuntu-runtime.txt
+          sudo apt-get install -y --no-install-recommends "${deps[@]}" xvfb xauth dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0
+      - name: Extract with native executable permissions on Linux
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$RUNNER_TEMP/Suite Test"
+          tar -xzf "$RUNNER_TEMP/distribution" --no-same-owner -C "$RUNNER_TEMP/Suite Test"
+      - name: Exercise Linux setup, manager and installed editors
+        if: runner.os == 'Linux'
+        env:
+          WEBKIT_DISABLE_DMABUF_RENDERER: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          NO_AT_BRIDGE: '0'
+          OVP_COMPOSITOR: cpu
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$RUNNER_TEMP/Suite profile"
+          xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- bash -euc '
+            /usr/bin/python3 -u scripts/test_desktop_release.py linux "$RUNNER_TEMP/Suite Test"
+            python -u scripts/test_desktop_release.py installed "$RUNNER_TEMP/Suite Test"
+          '
+      - name: Exercise Windows setup, manager and installed editors
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $work = Join-Path $env:RUNNER_TEMP "Suite Test"
+          New-Item -ItemType Directory $work | Out-Null
+          tar.exe -xf "$env:RUNNER_TEMP\distribution" -C $work
+          if ($LASTEXITCODE) { throw "Could not extract the kit." }
+          .\scripts\desktop_windows.ps1 -Work $work -Distribution
+          python -u scripts/test_desktop_release.py installed $work
+          if ($LASTEXITCODE) { throw "Installed editor checks failed." }
