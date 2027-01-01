@@ -123,8 +123,10 @@ def build(work, sdk_only=False):
 
 
 def add_editor(work, role, version, src):
-    if not (src / (BINS[role] + SUFFIX)).is_file():
-        raise ValueError(f"Missing {role} executable in the package root")
+    name = BINS[role] + SUFFIX
+    flat, nested = (src / name).is_file(), (src / "bin" / name).is_file()
+    if flat == nested or (WIN and nested):
+        raise ValueError(f"Expected one {name} at the package root or, on Linux, in bin/")
     if src == work or src in work.parents or work in src.parents and not src.is_relative_to(work / "staged"):
         raise ValueError("Use a dedicated editor payload outside the kit, or in staged/<editor>.")
     package = work / "Installer/Packages" / role
@@ -150,8 +152,12 @@ def binary(root, role="hub"):
     manifest = data["manifest"].encode()
     name = "neural-manager" if role == "hub" else BINS[role]
     folder = root / "packages" / (role + "-" + sha256(manifest).hexdigest()[:24])
-    exe = folder / (name + SUFFIX)
-    if digest(exe) != json.loads(manifest)["files"][exe.name]:
+    files = json.loads(manifest)["files"]
+    relative = name + SUFFIX
+    if not WIN and role != "hub" and f"bin/{relative}" in files:
+        relative = f"bin/{relative}"
+    exe = folder / relative
+    if digest(exe) != files[relative]:
         raise ValueError(f"Hash mismatch for {role}")
     return exe
 

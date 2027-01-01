@@ -118,6 +118,19 @@ fn safe_name(relative: &str) -> bool {
         })
 }
 
+// Linux application packages can preserve their normal bin/ and lib/<app>/
+// layout so Tauri resolves engines within this exact installation. The
+// package chooses neither the executable name nor an arbitrary launch path.
+fn executable(m: &Manifest, stem: &str) -> io::Result<String> {
+    let flat = format!("{stem}{EXE_SUFFIX}");
+    let nested = format!("bin/{flat}");
+    match (m.files.contains_key(&flat), m.files.contains_key(&nested)) {
+        (true, false) => Ok(flat),
+        (false, true) if cfg!(target_os = "linux") && m.package != "hub" => Ok(nested),
+        _ => Err(denied()),
+    }
+}
+
 fn manifest(r: &Receipt, package: &str, key: &VerifyingKey) -> io::Result<Manifest> {
     let sig = hex::decode(&r.signature).map_err(|_| denied())?;
     let raw = r.manifest.as_bytes();
@@ -145,7 +158,7 @@ fn manifest(r: &Receipt, package: &str, key: &VerifyingKey) -> io::Result<Manife
         })
         || !binaries(package)?
             .iter()
-            .all(|(_, exe)| m.files.contains_key(&format!("{exe}{EXE_SUFFIX}")))
+            .all(|(_, stem)| executable(&m, stem).is_ok())
     {
         return Err(denied());
     }
@@ -167,7 +180,7 @@ fn from_index(root: &Path, rows: &Index, key: &VerifyingKey) -> io::Result<Regis
         let m = manifest(r, name, key)?;
         let dir = location(root, name, r);
         for (role, stem) in binaries(name)? {
-            let exe = format!("{stem}{EXE_SUFFIX}");
+            let exe = executable(&m, stem)?;
             builds.push(Build {
                 role: role.to_string(),
                 path: dir.join(&exe),
@@ -251,7 +264,8 @@ fn stage(root: &Path, src: &Path, m: &Manifest, receipt: &Receipt) -> io::Result
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let exe = binaries(&m.package)?.iter().any(|(_, s)| *s == relative)
+            let stem = relative.strip_prefix("bin/").unwrap_or(relative);
+            let exe = binaries(&m.package)?.iter().any(|(_, s)| *s == stem)
                 || reader.metadata()?.permissions().mode() & 0o111 != 0;
             writer.set_permissions(fs::Permissions::from_mode(if exe { 0o700 } else { 0o600 }))?;
         }
@@ -402,10 +416,12 @@ pub fn launch_editor(editor: &str) -> io::Result<()> {
         let index = read_index(&root)?;
         let r = index.get(editor).ok_or_else(denied)?;
         let m = manifest(r, editor, &super::release_key()?)?;
-        if path.parent() != Some(location(&root, editor, r).as_path()) {
+        let dir = location(&root, editor, r);
+        let (_, stem) = binaries(editor)?.first().ok_or_else(denied)?;
+        if *path != dir.join(executable(&m, stem)?) {
             return Err(denied());
         }
-        verify_files(path.parent().ok_or_else(denied)?, &m)?;
+        verify_files(&dir, &m)?;
     }
     super::spawn(path)
 }
@@ -434,6 +450,47 @@ mod tests {
         .unwrap();
         fs::write(dir.join("manifest.json"), &manifest).unwrap();
         fs::write(dir.join("manifest.sig"), key.sign(&manifest).to_bytes()).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_packages_keep_their_private_engine_and_one_entry_point() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let k = SigningKey::from_bytes(&[13; 32]);
+        let pk = k.verifying_key();
+        let kit = root.join("kit");
+        sign(&kit, &k, "hub", "1");
+        sign(&kit, &k, "vektor", "1");
+        let dir = kit.join("vektor");
+        let payload = dir.join("payload");
+        let entry = "bin/neuralvektor";
+        let engine = "lib/NeuralVektor/resources/node";
+        fs::create_dir_all(payload.join("bin")).unwrap();
+        fs::create_dir_all(payload.join(engine).parent().unwrap()).unwrap();
+        fs::rename(payload.join("neuralvektor"), payload.join(entry)).unwrap();
+        fs::write(payload.join(engine), "test runtime").unwrap();
+        let mut m: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.join("manifest.json")).unwrap()).unwrap();
+        let publish = |value: &serde_json::Value| {
+            let body = serde_json::to_vec(value).unwrap();
+            fs::write(dir.join("manifest.json"), &body).unwrap();
+            fs::write(dir.join("manifest.sig"), k.sign(&body).to_bytes()).unwrap();
+        };
+        m["files"][entry] = json!(digest(&payload.join(entry)).unwrap());
+        m["files"][engine] = json!(digest(&payload.join(engine)).unwrap());
+        publish(&m);
+        assert!(incoming(&kit, &pk).is_err());
+        m["files"].as_object_mut().unwrap().remove("neuralvektor");
+        publish(&m);
+        let (reg, _) = activate(&root, &kit, &pk).unwrap();
+        let app = reg.builds.iter().find(|b| b.role == "vektor").unwrap();
+        assert!(app.path.ends_with(entry));
+        let base = app.path.parent().unwrap().parent().unwrap();
+        let manifest = manifest(&read_index(&root).unwrap()["vektor"], "vektor", &pk).unwrap();
+        verify_files(base, &manifest).unwrap();
+        fs::write(base.join(engine), "changed").unwrap();
+        assert!(verify_files(base, &manifest).is_err());
     }
 
     #[test]

@@ -31,13 +31,13 @@ python scripts/desktop_kit.py check ../desktop-test
 python scripts/desktop_kit.py locate ../desktop-test
 ```
 
-The first command builds the manager, broker, help runtime and native SDK. The check command runs the per-user setup on this machine. For editor testing, set `NEURAL_HUB_SDK` to the absolute path of `../desktop-test/SDK` when compiling the editor. Stage its complete runnable directory, including native dependencies and license notices. Before running the installer, add the directory to the kit with its actual version.
+The first command builds the manager, broker, help runtime and native SDK. The check command runs the per-user setup on this machine. For editor testing, set `NEURAL_HUB_SDK` to the absolute path of `../desktop-test/SDK` when compiling the editor. Match the compiler and target in `SDK/rustc.txt`. OVP on Windows builds a matching GNU SDK in UCRT64. Stage the editor’s complete runnable directory, including native dependencies and license notices. Keep the executable at the package root on Windows. Linux also accepts the contents of the app’s `usr/` directory, with the executable in `bin/` and its private resources in `lib/<product name>/`. Include just one copy of the executable. Before running the installer, add the directory to the kit with its actual version.
 
 ```sh
 python scripts/desktop_kit.py add ../desktop-test --editor ovp --version 0.10.0 --payload ../ovp-payload
 ```
 
-The editor test branches pin the Hub revision in their workflows. Each runner builds the native desktop UI and executable, runs the test installer, then calls `--check-neural-hub` from the installed executable and an identical copy outside the installation. Only the enrolled copy should succeed. The check reads help availability without downloading the model. It exercises the bridge and enrollment only. Check each editor’s native engines and notices separately before distributing any complete kit.
+The editor test branches pin the Hub revision in their workflows. Each runner builds the native desktop UI and executable, runs the test installer, then calls `--check-neural-hub` from the installed executable and an identical copy outside the installation. Only the enrolled copy should succeed. The check reads help availability without downloading the model. NeuralVektor also starts its installed Node engine and creates a blank document to check the resource paths. Check each editor’s native engines and notices separately before distributing any complete kit.
 
 Only copy the **Installer** directory to another test machine of the same OS and architecture. Never include `desktop.pem`, the build directory, your Hub data or model weights. The kit uses its own ephemeral test key. Its signature checks bind package identity, version, target architecture, OS, test channel and file digests. This does not sign or notarize a public installer. No release or website deployment runs in the desktop test workflow.
 

@@ -46,7 +46,9 @@ runs:
             pnpm install --frozen-lockfile
             pnpm run build
             exit 0 ;;
-          vektor) cd editor/studio/desktop ;;
+          vektor)
+            (cd editor/studio/engine && npm ci --no-audit --no-fund)
+            cd editor/studio/desktop ;;
           ovp) cd editor/apps/desktop ;;
           *) exit 2 ;;
         esac

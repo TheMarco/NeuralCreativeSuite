@@ -1,7 +1,7 @@
 """Check the real editor executable against a private kit. No release output.
 
-This stages just the desktop executable for an enrollment test. Native engines,
-DLLs, license notices and any sidecars still belong in the editor's release kit.
+Stages the executable and its startup dependencies. Each release kit also
+needs the full media engines, associated libraries and license notices.
 """
 import argparse
 import json
@@ -18,6 +18,17 @@ import desktop_kit as kit
 
 UI = {"audacity": "desktop", "chroma": "modernization/desktop",
       "vektor": "studio/desktop", "ovp": "apps/desktop"}
+
+
+def check_vektor(installed, temp):
+    base = (installed.parent if kit.WIN else installed.parent.parent / "lib/NeuralVektor") / "resources"
+    env = dict(os.environ, NV_SESSION_DIR=str(temp / "session"), CODEX_HOME=str(temp / "codex"))
+    env.pop("NODE_PATH", None)
+    reply = sp.check_output([base / ("node" + kit.SUFFIX), base / "engine/host.mjs"],
+                            input=b'{"op":"new","requestId":1}\n', cwd=base, env=env, timeout=45)
+    data = json.loads(reply)
+    if data.get("requestId") != 1 or not data.get("result", {}).get("document"):
+        raise ValueError("The installed NeuralVektor engine could not create a document.")
 
 
 def run(work, role, checkout):
@@ -52,8 +63,17 @@ def run(work, role, checkout):
     with tempfile.TemporaryDirectory(dir=work.parent) as temp:
         stage = Path(temp)
         exe = name + kit.SUFFIX
-        copy = stage / exe
+        copy = (stage if kit.WIN else stage / "bin") / exe
+        copy.parent.mkdir(exist_ok=True)
         shutil.copy2(target / "release" / exe, copy)
+        if role == "vektor":
+            # The release shell starts the engine before opening its window.
+            base = (stage if kit.WIN else stage / "lib/NeuralVektor") / "resources"
+            base.mkdir(parents=True)
+            node = sp.check_output(["node", "-p", "process.execPath"], text=True).strip()
+            shutil.copy2(node, base / ("node" + kit.SUFFIX))
+            shutil.copytree(checkout / "studio/engine", base / "engine", symlinks=True,
+                            ignore=shutil.ignore_patterns(".bin", "test", "bench"))
         if kit.WIN and role == "ovp":
             # GNU imports the WebView2 loader at startup. Stage it exactly
             # as OVP's own package_windows.sh does, including in the receipt.
@@ -62,6 +82,8 @@ def run(work, role, checkout):
         kit.invoke([work / "Installer" / kit.SETUP, "--test-install"], timeout=120)
         installed = kit.binary(kit.installed_root(work), role)
         kit.invoke([installed, "--check-neural-hub"], timeout=45)
+        if role == "vektor":
+            check_vektor(installed, stage)
         wrong = sp.run([copy, "--check-neural-hub"], timeout=45)
         if wrong.returncode != 1:
             raise ValueError(f"Expected an explicit refusal for the unenrolled copy, got {wrong.returncode}.")
