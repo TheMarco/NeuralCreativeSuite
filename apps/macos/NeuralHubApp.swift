@@ -3,6 +3,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 private final class AppDelegate: NSObject, NSApplicationDelegate {
+  weak var apps: ManageApps?
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    apps?.installing == nil ? .terminateNow : .terminateCancel
+  }
   func applicationWillFinishLaunching(_ notification: Notification) {
     let this = NSRunningApplication.current
     if let bundle = this.bundleIdentifier,
@@ -29,6 +33,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
   var body: some Scene {
     Window("Neural Hub", id: "manager") {
       RootView(model: model).frame(minWidth: 850, minHeight: 570)
+        .onAppear { delegate.apps = model.apps }
         .preferredColorScheme(
           appearance == "System" ? nil : (appearance == "Light" ? .light : .dark))
     }
@@ -36,14 +41,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
     .windowStyle(.hiddenTitleBar)
     .windowResizability(.contentMinSize)
     .commands {
+      CommandGroup(after: .appInfo) {
+        Button("Check for Updates…") { model.checkForUpdates() }
+          .disabled(model.apps.busy || model.modalPresented)
+      }
       CommandGroup(replacing: .newItem) {
         Button("Add MCP Server…") { model.addServer() }.keyboardShortcut("n")
           .disabled(!model.canAdd)
-        Button("Refresh") { Task { await model.refresh() } }.keyboardShortcut("r")
+        Button("Refresh") {
+          Task {
+            if model.page == .apps { await model.apps.refresh() } else { await model.refresh() }
+          }
+        }.keyboardShortcut("r")
       }
       CommandGroup(replacing: .help) {
         Button("Getting Started with Neural Hub") { model.showHelp = true }
-          .keyboardShortcut("?", modifiers: [.command]).disabled(model.serverSheet != nil)
+          .keyboardShortcut("?", modifiers: [.command]).disabled(model.modalPresented)
         if let guide = Bundle.main.url(
           forResource: "index", withExtension: "html", subdirectory: "SuiteGuides/guides/hub")
           ?? Bundle.main.url(forResource: "NeuralHubHelp", withExtension: "html")
@@ -55,6 +68,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
         ForEach(Array(Page.allCases.enumerated()), id: \.element.id) { i, page in
           Button(page.rawValue) { model.go(page) }.keyboardShortcut(
             KeyEquivalent(Character(String(i + 1))))
+            .disabled(model.modalPresented)
         }
       }
     }
@@ -79,6 +93,7 @@ struct RootView: View {
             }.padding(12).background(.orange.opacity(0.1))
           }
           switch model.page {
+          case .apps: SuiteApps(model: model, apps: model.apps)
           case .discover: Discover(model: model)
           case .connections: Connections(model: model)
           case .activity: Activity(model: model)
@@ -101,6 +116,12 @@ struct RootView: View {
     .sheet(item: $model.disclosure) { s in Consent(model: model, submission: s) }
     .sheet(item: $model.serverSheet) { route in ServerSetup(model: model, route: route) }
     .sheet(isPresented: $model.showHelp) { HubGuide(model: model) }
+    .sheet(item: $model.installerReview) { review in
+      AppReview(review: review, model: model)
+    }
+    .onChange(of: model.apps.installing) { _, product in
+      NSApp.mainWindow?.standardWindowButton(.closeButton)?.isEnabled = product == nil
+    }
     .tint(StudioTheme.accent)
   }
 
@@ -120,12 +141,22 @@ struct RootView: View {
         Image(systemName: "questionmark.circle").font(.system(size: 15))
           .frame(width: 26, height: 28).contentShape(Rectangle())
       }.buttonStyle(.plain).accessibilityLabel("Getting started").help("Getting started")
-      Button {
-        Task { await model.refresh() }
-      } label: {
-        Image(systemName: "arrow.clockwise").frame(width: 28, height: 28).contentShape(Rectangle())
-      }.buttonStyle(.plain).help("Refresh (⌘R)").accessibilityLabel("Refresh")
-      if model.page != .localHelp {
+      if model.page == .apps {
+        Button {
+          model.checkForUpdates()
+        } label: {
+          Label("Check for Updates", systemImage: "arrow.clockwise")
+        }.buttonStyle(StudioAction()).disabled(model.apps.busy)
+          .accessibilityIdentifier("apps.updates")
+      } else {
+        Button {
+          Task { await model.refresh() }
+        } label: {
+          Image(systemName: "arrow.clockwise").frame(width: 28, height: 28).contentShape(
+            Rectangle())
+        }.buttonStyle(.plain).help("Refresh (⌘R)").accessibilityLabel("Refresh")
+      }
+      if model.page != .apps && model.page != .localHelp {
         Button {
           model.addServer()
         } label: {

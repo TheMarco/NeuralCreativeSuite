@@ -59,7 +59,11 @@ struct CheckInstaller {
     try require(
       !fm.fileExists(atPath: standalone.locations.profile.path),
       "Checking the installation plan changed the profile")
-    let first = try standalone.install()
+    let first = try await Task.detached {
+      try standalone.install { message in
+        if message == "Finishing installation…" { withUnsafeCurrentTask { $0?.cancel() } }
+      }
+    }.value
     try require(try standalone.plan().allSatisfy { $0.action == .keep }, "Hub should be reused")
     try require(
       try Enrollment.load(standalone.locations.enrollment).builds.count == 3, "Missing identities")
@@ -85,6 +89,53 @@ struct CheckInstaller {
         "Upgrading Hub must register the helper")
       print("Upgraded registered pre-help Hub build \(identity.build) with two identities")
     }
+
+    let home = standalone.locations
+    try home.rememberInstallers(folder, automatic: true)
+    try require(
+      home.installerFolder?.path == SetupFiles.canonical(folder)?.path, "Lost installer folder")
+    let library = try AppLibrary.read(
+      locations: home, folder: home.installerFolder, hub: first[0].target)
+    try require(
+      library.entries.count == 5
+        && library.entries.allSatisfy { row in
+          row.issue == nil && (row.installed != nil) == (row.product == .hub)
+            && (row.installer != nil) == available.contains(row.product) && !row.update
+        }, "Apps must show Hub, installed editors and absent editors separately")
+    var rebuilt = library.entries[0]
+    rebuilt.installedHashes["manager"] = String(repeating: "0", count: 64)
+    try require(rebuilt.rebuild, "An updated executable with the same build number was missed")
+    let moved = root.appendingPathComponent("AppTranslocation")
+    try fm.createDirectory(at: moved, withIntermediateDirectories: true)
+    try mustFail("A temporary Gatekeeper location was saved") {
+      try home.rememberInstallers(moved)
+    }
+    let current = try SuiteVersion("4.2.0", "9")
+    let newer = try SuiteVersion("4.2.0", "10")
+    try require(
+      newer > current && newer < (try SuiteVersion("4.10.0", "1")), "Numeric version ordering")
+    let index = """
+      {"format":1,"hubProtocol":"1.0","releases":[
+        {"product":"audacity","version":"4.2.0","build":"10","minimumMacOS":"14.0",
+         "architecture":"arm64","tag":"v4.2.0"},
+        {"product":"ovp","version":"1.0","build":"1","minimumMacOS":"999.0",
+         "architecture":"arm64","tag":"v1.0"}
+      ]}
+      """
+    #if arch(arm64)
+      let updates = try PublishedApps.available(Data(index.utf8))
+      try require(
+        updates.count == 1 && updates[.audacity]?.isNewer(than: current) == true
+          && updates[.audacity]?.isNewer(than: newer) == false
+          && updates[.audacity]?.page.absoluteString
+            == "https://github.com/TheMarco/Audacity-Studio/releases/tag/v4.2.0",
+        "Check for Updates selected an incompatible or older build")
+    #endif
+    try mustFail("The update list accepted an external destination") {
+      _ = try PublishedApps.available(
+        Data(index.replacingOccurrences(of: "v4.2.0", with: "https://example.com").utf8))
+    }
+    print("Apps found the local installers and filtered published updates")
 
     // Simulate a force quit after moving the previous Hub out, before publishing
     // its replacement. Setup must restore that exact app before inspecting it.
@@ -113,6 +164,18 @@ struct CheckInstaller {
     print("Interrupted update recovered and concurrent installation blocked")
 
     guard let editor = available.dropFirst().first else { return }
+    let downloads = root.appendingPathComponent("Downloads")
+    try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
+    let single = downloads.appendingPathComponent("Install " + Product.hub.file)
+    try fm.copyItem(
+      at: resources(.hub).deletingLastPathComponent().deletingLastPathComponent(), to: single)
+    try home.rememberInstallers(downloads, automatic: true)
+    try require(
+      home.installerFolder?.path == SetupFiles.canonical(folder)?.path,
+      "Opening a single installer displaced a complete kit")
+    try home.rememberInstallers(downloads)
+    try require(
+      home.installerFolder?.path == downloads.path, "An explicit change of source was ignored")
     // A cancelled or damaged editor installer cannot install a partial pair.
     let cancelled = try Installation(
       resources: resources(editor), locations: location("Cancellation"))
@@ -182,7 +245,10 @@ struct CheckInstaller {
           "\(product.name) first installation didn't register both apps")
         print("\(product.name) installed first with its own copy of Hub in an empty profile")
       }
-      let setup = try Installation(resources: resources(product), locations: shared)
+      guard let offer = library.entries.first(where: { $0.product == product })?.installer else {
+        throw SetupError("The Apps list missed \(product.name).")
+      }
+      let setup = try offer.verifiedSetup(locations: shared)
       try require(
         setup.package.hub.archiveSHA256 == standalone.package.hub.archiveSHA256,
         "Different bundled Hub archive")
@@ -191,7 +257,12 @@ struct CheckInstaller {
         plan.count == 2 && plan[0].product == .hub && plan[1].product == product
           && plan[0].action == (originalHubID == nil ? .add : .keep) && plan[1].action == .add,
         "Wrong plan")
-      let items = try setup.install()
+      if originalHubID == nil {
+        try mustFail("The running manager was allowed to replace itself") {
+          _ = try setup.install(keepingHub: first[0].target)
+        }
+      }
+      let items = try setup.install(keepingHub: originalHubID == nil ? nil : plan[0].target)
       let hubID =
         try fm.attributesOfItem(atPath: items[0].target.path)[.systemFileNumber] as? UInt64
       try require(hubID != nil && (originalHubID == nil || originalHubID == hubID), "Hub replaced")
@@ -206,6 +277,14 @@ struct CheckInstaller {
       try require(try setup.plan().allSatisfy { $0.action == .keep }, "Repeat install should reuse")
       print("\(product.name) · \(roles.count) active registrations · shared Hub verified")
     }
+    let refreshed = try AppLibrary.read(
+      locations: shared, folder: folder,
+      hub: shared.applications.appendingPathComponent(Product.hub.file))
+    try require(
+      refreshed.entries.allSatisfy {
+        ($0.installed != nil) == available.contains($0.product) && !$0.update && $0.issue == nil
+      }, "Apps did not reflect the completed installs")
+    print("Apps recognized the installed versions and offered no redundant update")
     let external = location("Reuse")
     let reuse = InstallLocations(
       applications: external.applications, profile: external.profile,

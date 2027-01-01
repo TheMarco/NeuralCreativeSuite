@@ -126,13 +126,16 @@ def hub(source):
     intro = excerpt(body,r'<h1>.*?</h1>\s*<p>(.*?)</p>')
     original = re.split(r'<h2 id="([^"]+)"[^>]*>(.*?)</h2>',body,flags=re.S)
     chapters = {key: content for key,_,content in zip(original[1::3],original[2::3],original[3::3])}
-    assert list(chapters) == ['connect','local-ai','editors','send','repair']
+    assert list(chapters) == ['apps','connect','local-ai','editors','send','repair']
     steps = excerpt(chapters['connect'],r'(<ol>.*?</ol>)')
     details = chapters["editors"]
     for name,key,anchor in [('NeuralChroma','image','neural-hub'),('NeuralVektor','vector','neural-hub'),
                             ('Audacity Studio','audio','neural-hub'),('OVP Studio','video','neural-hub')]:
         details = details.replace('<dt>'+name+'</dt>',f'<dt><a href="../{key}/manual/index.html#{anchor}">{name}</a></dt>')
-    content = f'''<section id="connect"><h2>Connect a service</h2>
+    content = f'''<section id="apps"><h2>Install and update your apps</h2>
+{chapters["apps"]}
+<figure><img src="apps.png" alt="Apps in Neural Hub showing installed versions, Install and Open buttons, and Check for Updates" width="2100" height="1400" loading="lazy"><figcaption>Install only the editors you want. Installed editors open from the same list.</figcaption></figure></section>
+<section id="connect"><h2>Connect a service</h2>
 <p>{intro}</p>
 {steps}
 <p>For a first connection without a key, choose <strong>Google Design</strong>. Click <strong>Enable Network</strong> if prompted, then <strong>Connect</strong>. Use <strong>Manage</strong> to see which tools the service returned.</p>
@@ -152,8 +155,8 @@ def hub(source):
 <section id="repair"><h2>Repair setup</h2>
 <p>If a provider is unavailable, check <strong>Settings → Offline Mode</strong> and the MCP address. If two editors are waiting, choose the correct one under <strong>Waiting for you</strong>.</p>{chapters['repair']}</section>'''
     return dict(
-        title='Connect',accent='once.',example='MCP server',art='connections.png',
-        alt='Neural Hub on Mac showing the Connections sidebar and the list of MCP providers',
-        intro='Choose a service in Connections and use it from compatible editors. On Mac, sign-ins last until you quit Hub.',
-        primary=('#connect','Connect a service','arrow-right'),
+        title='One',accent='Hub.',example='MCP server',art='apps.png',
+        alt='Apps in Neural Hub on Mac with all four suite editors and their versions',
+        intro='Install your editors in Apps. Set up a service in Connections and use it from compatible editors. Sign-ins last until you quit Hub.',
+        primary=('#apps','Manage your apps','arrow-right'),
         version='Neural Hub 0.2.0 · Mac',content=content)

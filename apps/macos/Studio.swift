@@ -45,9 +45,11 @@ extension Editor {
       .chroma: "image", .vektor: "vector", .audacity: "audio", .ovp: "video",
     ]
     return names.compactMapValues { name in
-      guard let url = Bundle.main.url(
-        forResource: name, withExtension: "png", subdirectory: "SuiteGuides/assets"
-      ) else { return nil }
+      guard
+        let url = Bundle.main.url(
+          forResource: name, withExtension: "png", subdirectory: "SuiteGuides/assets"
+        )
+      else { return nil }
       return NSImage(contentsOf: url)
     }
   }()
@@ -86,6 +88,10 @@ struct StudioSidebar: View {
     VStack(alignment: .leading, spacing: 0) {
       ScrollView {
         VStack(alignment: .leading, spacing: 3) {
+          RailItem(
+            title: Page.apps.rawValue, symbol: Page.apps.symbol, selected: model.page == .apps
+          ) { model.go(.apps) }
+          .accessibilityIdentifier("go.apps")
           ForEach([Page.connections, .discover, .activity, .localHelp, .settings]) { page in
             RailItem(
               title: page.rawValue, symbol: page.symbol,
@@ -110,7 +116,7 @@ struct StudioSidebar: View {
               }
             }
           }
-          header("Editors")
+          header("Editor access")
           ForEach(Editor.suite) { app in
             RailItem(
               title: app.name, symbol: app.symbol,

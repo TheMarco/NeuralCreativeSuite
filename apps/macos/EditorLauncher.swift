@@ -4,21 +4,23 @@ import SwiftUI
 private struct InstalledEditor: Decodable { let binary: String }
 
 extension Editor {
-  var bundleID: String {
+  var product: Product {
     switch self {
-    case .audacity: "org.audacityteam.audacity-studio"
-    case .chroma: "org.neuralchroma.studio.swiftui"
-    case .ovp: "org.ovp.studio.macos"
-    case .vektor: "com.aianddesign.neuralvektor"
-    case .manager: ""
+    case .audacity: .audacity
+    case .chroma: .chroma
+    case .ovp: .ovp
+    case .vektor: .vektor
+    case .manager: .hub
     }
   }
+  var bundleID: String { product.identifier }
 }
 
 struct OpenEditorButton: View {
   let model: Model
   let editor: Editor
   var primary = false
+  var compact = false
   @State private var opening = false
   @State private var failure: String?
   var body: some View {
@@ -50,8 +52,13 @@ struct OpenEditorButton: View {
         } catch { failure = error.localizedDescription }
       }
     } label: {
-      Label("Open " + editor.name, systemImage: "arrow.up.right.square")
+      if compact {
+        Text("Open").frame(minWidth: 55)
+      } else {
+        Label("Open " + editor.name, systemImage: "arrow.up.right.square")
+      }
     }.buttonStyle(StudioAction(primary: primary)).disabled(opening)
+      .accessibilityLabel("Open " + editor.name)
       .accessibilityIdentifier("open." + editor.id)
       .alert(
         "Couldn’t open " + editor.name,

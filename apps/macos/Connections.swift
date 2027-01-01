@@ -279,7 +279,9 @@ struct HubGuide: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       StudioHeading(
-        "Getting started", "Hub connects services and lets you create items for your editors.")
+        "Getting started",
+        "Choose Apps to install, open or update an editor. Choose Connections to set up the services your editors use."
+      )
       StudioSection("Connect an MCP server") {
         VStack(alignment: .leading, spacing: 10) {
           StepText(
@@ -309,6 +311,10 @@ struct HubGuide: View {
         }.padding(14).fixedSize(horizontal: false, vertical: true)
       }
       HStack {
+        Button("Show Apps") {
+          dismiss()
+          model.go(.apps)
+        }.buttonStyle(StudioAction())
         Button("Browse by Task") {
           dismiss()
           model.target(nil)

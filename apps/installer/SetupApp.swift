@@ -67,7 +67,7 @@ private struct SetupView: View {
     }
     if finished {
       return setup?.package.editor == nil
-        ? "Open Connections in Neural Hub to set up a provider."
+        ? "Open Apps in Neural Hub to install your editors. Use Connections to set up a provider."
         : "Open \(name) to start a project. Manage shared connections in Neural Hub."
     }
     if setup?.package.editor != nil {
@@ -205,9 +205,14 @@ private struct SetupView: View {
     status = "Checking files…"
     NSApp.windows.first?.standardWindowButton(.closeButton)?.isEnabled = false
     let task = Task.detached(priority: .userInitiated) {
-      try setup.install { message in
+      let result = try setup.install { message in
         Task { @MainActor in status = message }
       }
+      // Remember only a successful installation. A moved kit can be selected
+      // again from Apps without invalidating the installed editors.
+      try? setup.locations.rememberInstallers(
+        Bundle.main.bundleURL.deletingLastPathComponent(), automatic: true)
+      return result
     }
     worker = task
     Task {
