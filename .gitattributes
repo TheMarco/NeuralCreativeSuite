@@ -1,3 +1,4 @@
 # Keep generated contracts byte-identical in Windows and Unix checkouts.
 * text=auto eol=lf
 *.png binary
+*.ico binary
