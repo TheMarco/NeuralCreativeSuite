@@ -186,3 +186,169 @@ fn provider_grants_remain_scoped_to_the_requested_directory_access() {
     assert!(check("audio.suno", json!(["api:v0", "visuals"])).is_err());
     assert_eq!(status(403), Err(Error("SCOPE_REQUIRED")));
 }
+
+/// Complete a real browser callback on loopback with an inert grant. No
+/// external registration, consent or token service is contacted in this test.
+pub(in crate::mcp) async fn directory_grant(p: &Profile) -> (Credential, i64) {
+    let dynamic = matches!(
+        p.id,
+        "recraft.remote" | "chroma.scenario" | "chroma.replicate"
+    );
+    let meta = metadata_for(p, !dynamic);
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let mut redirect = Attempt::callback(listener.local_addr().unwrap().port()).unwrap();
+    let client = if dynamic {
+        let doc = registration_document(&redirect);
+        assert_eq!(doc["redirect_uris"], json!([redirect.as_str()]));
+        assert_eq!(doc["token_endpoint_auth_method"], "none");
+        "fixture-native"
+    } else {
+        redirect.set_path(hosted_path(&meta.issuer).unwrap());
+        HOSTED_CLIENT_ID
+    };
+    let new_attempt = || {
+        Attempt::with_resource(
+            test_registration(&meta, client),
+            redirect.clone(),
+            meta.resource.clone(),
+        )
+        .unwrap()
+    };
+    for denied in [true, false] {
+        let (attempt, url) = new_attempt();
+        let fields = url.query_pairs().collect::<BTreeMap<_, _>>();
+        let query = if denied {
+            format!(
+                "state={}&error=access_denied&iss={}",
+                fields["state"], meta.issuer
+            )
+        } else {
+            format!(
+                "state={}&iss=https://other.example&code=bad",
+                fields["state"]
+            )
+        };
+        assert!(attempt
+            .accept(
+                redirect.authority(),
+                &format!("{}?{query}", redirect.path())
+            )
+            .is_err());
+    }
+    let (attempt, url) = new_attempt();
+    let fields = url.query_pairs().collect::<BTreeMap<_, _>>();
+    let expected = match p.id {
+        "chroma.fal" | "chroma.hedra" | "chroma.higgsfield" | "recraft.remote" => "openid",
+        "chroma.huggingface" => "openid read-mcp",
+        "chroma.scenario" | "chroma.replicate" | "chroma.bfl" => "",
+        "chroma.magnific" => "mcp:custom-audience openid",
+        "audio.elevenlabs" => "user_read",
+        "audio.suno" => "api:v0",
+        _ => panic!("Unreviewed browser connection {}", p.id),
+    };
+    assert_eq!(
+        fields.get("scope").map(|v| v.as_ref()).unwrap_or(""),
+        expected,
+        "{}",
+        p.id
+    );
+    assert_eq!(fields["resource"], meta.resource);
+    assert_eq!(fields["client_id"], client);
+    assert_eq!(fields["redirect_uri"], redirect.as_str());
+    assert_eq!(fields["code_challenge_method"], "S256");
+    let browser = async {
+        let mut socket = TcpStream::connect(redirect.authority()).await.unwrap();
+        let mut query = url::form_urlencoded::Serializer::new(String::new());
+        query
+            .append_pair("code", "fixture-code")
+            .append_pair("state", &fields["state"])
+            .append_pair("iss", meta.issuer.as_str().trim_end_matches('/'));
+        let message = format!(
+            "GET {}?{} HTTP/1.1\r\nHost: {}\r\n\r\n",
+            redirect.path(),
+            query.finish(),
+            redirect.authority()
+        );
+        socket.write_all(message.as_bytes()).await.unwrap();
+        let mut reply = String::new();
+        socket.read_to_string(&mut reply).await.unwrap();
+        assert!(reply.contains("Sign-in received") && reply.contains("Cache-Control: no-store"));
+        assert!(!reply.contains("fixture-code") && !reply.contains(fields["state"].as_ref()));
+    };
+    let (exchange, _) = tokio::join!(callback(listener, attempt, &redirect), browser);
+    let exchange = exchange.unwrap();
+    let form = url::form_urlencoded::parse(exchange.body.as_bytes()).collect::<BTreeMap<_, _>>();
+    assert_eq!(form["code"], "fixture-code");
+    assert_eq!(form["resource"], meta.resource);
+    assert_eq!(form["client_id"], client);
+    assert!(form["code_verifier"].len() >= 43);
+    let grant = match p.id {
+        "chroma.scenario" => "email profile offline_access",
+        "chroma.higgsfield" => "openid offline_access",
+        "chroma.magnific" => "email profile openid offline_access mcp:custom-audience",
+        "audio.suno" => "api:v0 visuals",
+        _ => expected,
+    };
+    let reply = json!({"access_token":"fixture-partial","token_type":"Bearer","expires_in":300,
+        "scope":grant,"refresh_token":"fixture-refresh"});
+    let mut excess = reply.clone();
+    excess["scope"] = json!(format!("{grant} unrelated:write"));
+    assert_eq!(
+        parse_token(p, &exchange, excess).err(),
+        Some(Error("OAUTH_SCOPE_MISMATCH"))
+    );
+    let (credential, expires) = parse_token(p, &exchange, reply).unwrap();
+    assert!(expires > now() && expires <= now() + 300_000);
+    (credential, expires)
+}
+
+#[test]
+fn malformed_and_expired_grants_are_rejected_before_listing() {
+    let profile = Profile::reviewed("audio.suno").unwrap();
+    let meta = metadata_for(&profile, true);
+    let exchange = Exchange {
+        token: meta.token,
+        body: Zeroizing::new(String::new()),
+        scopes: meta.scopes,
+    };
+    let parse = |value| parse_token(&profile, &exchange, value).map(|(_, time)| time);
+    for invalid in [
+        json!({}),
+        json!([]),
+        json!("unavailable"),
+        Value::Null,
+        json!(false),
+        json!({"access_token":"test","token_type":"Other"}),
+        json!({"access_token":"test","token_type":"Bearer","scope":[]}),
+        json!({"access_token":"","token_type":"Bearer"}),
+    ] {
+        assert!(parse(invalid).is_err());
+    }
+    let token = json!({"access_token":"test","token_type":"Bearer","scope":"api:v0 visuals"});
+    for bad in [
+        json!(0),
+        json!(-1),
+        json!("0"),
+        json!("expired"),
+        json!([]),
+        json!(1.9),
+        json!(false),
+        Value::Null,
+    ] {
+        let mut invalid = token.clone();
+        invalid["expires_in"] = bad.clone();
+        assert!(
+            parse(invalid).is_err(),
+            "unexpected acceptance of expires_in={bad}"
+        );
+    }
+    for ttl in [json!("120"), json!(120)] {
+        let mut valid = token.clone();
+        valid["expires_in"] = ttl;
+        let start = now();
+        let end = parse(valid).unwrap();
+        assert!((start + 120_000..=now() + 120_000).contains(&end));
+    }
+    let start = now();
+    assert!((start + 3_600_000..=now() + 3_600_000).contains(&parse(token).unwrap()));
+}

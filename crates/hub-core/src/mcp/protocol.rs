@@ -42,7 +42,8 @@ pub(super) fn probe_error(v: &Value) -> Error {
             }
         }
         Some(-32029..=-32020) => INCOMPATIBLE,
-        Some(401 | 403) => Error("AUTH_REQUIRED"),
+        Some(401) => Error("AUTH_REQUIRED"),
+        Some(403) => Error("SCOPE_REQUIRED"),
         Some(429) => Error("RATE_LIMITED"),
         _ => LEGACY_ONLY,
     }
@@ -103,7 +104,8 @@ impl Transport {
                 return Err(probe_error(&reply));
             }
             return Err(match err["code"].as_i64() {
-                Some(401 | 403) => Error("AUTH_REQUIRED"),
+                Some(401) => Error("AUTH_REQUIRED"),
+                Some(403) => Error("SCOPE_REQUIRED"),
                 Some(429) => Error("RATE_LIMITED"),
                 _ => Error("PROVIDER_ERROR"),
             });

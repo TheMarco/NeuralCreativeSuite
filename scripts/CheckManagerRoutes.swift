@@ -118,6 +118,36 @@ import Foundation
     flow.stage = "registration"
     flow.stop()
     precondition(!flow.manual && flow.clientID.isEmpty && !flow.working)
+    let scenario = Provider(
+      id: "chroma.scenario", name: "Scenario", address: "https://mcp.scenario.com/mcp",
+      category: "", guide: "", keys: nil, issuer: nil, modes: ["oauth", "key", "token"])
+    func previousAccount(_ error: String? = nil, expired: Bool = false, local: Bool = false)
+      -> ServerAccount
+    {
+      ServerAccount(id: "work-id", provider: scenario.id, label: "Work", mode: "key",
+        revision: "", host: nil, error: error, verified: 0, expires: nil, count: 0,
+        expired: expired, local: local, legacy: false)
+    }
+    let old = previousAccount()
+    precondition(old.canRecheck && !old.canReconnect)
+    let limited = previousAccount("RATE_LIMITED")
+    precondition(limited.canRecheck && limited.canReconnect)
+    for item in [previousAccount(expired: true), previousAccount(local: true)] {
+      precondition(!item.canRecheck && item.canReconnect)
+    }
+    flow.select(scenario, replacing: old)
+    precondition(flow.replacement == old.id && flow.mode == old.mode && flow.label == old.label)
+    flow.select(scenario)
+    precondition(flow.replacement == nil && flow.mode == "oauth" && !flow.needsPair)
+    flow.mode = "key"
+    flow.secret = "fixture-key"
+    precondition(flow.needsPair && flow.enteredCredential == nil)
+    flow.keySecret = "secret-value"
+    precondition(flow.enteredCredential == "fixture-key:secret-value")
+    flow.secret = "invalid:key"
+    precondition(flow.enteredCredential == nil)
+    flow.select(browserProvider)
+    precondition(flow.secret.isEmpty && flow.keySecret.isEmpty && flow.enteredCredential == nil)
     let selected = Model()
     let pair = snapshot(["early", "late"])
     precondition(selected.receive(unchanged) && !selected.receive(pair))

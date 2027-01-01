@@ -28,9 +28,11 @@ private struct SetupProgress: Decodable {
   let fromPicker: Bool
   var profile: Provider?
   var account: ServerAccount?
+  private(set) var replacement: String?
   var label = ""
   var mode = ""
   var secret = ""
+  var keySecret = ""
   var address = ""
   var path = ""
   var args = ""
@@ -59,6 +61,20 @@ private struct SetupProgress: Decodable {
     }
   }
   var needsSecret: Bool { mode == "key" || mode == "token" }
+  var needsPair: Bool { mode == "key" && profile?.id == "chroma.scenario" }
+  func clearCredentials() {
+    secret = ""
+    keySecret = ""
+  }
+  var enteredCredential: String? {
+    guard needsSecret else { return nil }
+    let key = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !key.isEmpty else { return nil }
+    if !needsPair { return key }
+    let value = keySecret.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !value.isEmpty, !key.contains(":") else { return nil }
+    return key + ":" + value
+  }
   var valid: Bool {
     guard let profile, !working, model.connected, !model.snapshot.offline,
       !label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, label.count <= 60
@@ -67,7 +83,7 @@ private struct SetupProgress: Decodable {
     if profile.program { return review != nil && approved }
     if profile.editable && trimmedAddress.isEmpty { return false }
     if local && (!approved || mode != "none") { return false }
-    return !needsSecret || !secret.isEmpty
+    return !needsSecret || enteredCredential != nil
   }
   var primaryTitle: String {
     if account != nil { return "Check Again" }
@@ -86,12 +102,13 @@ private struct SetupProgress: Decodable {
     if let profile = route.provider { select(profile) }
     account = route.account
   }
-  func select(_ profile: Provider) {
+  func select(_ profile: Provider, replacing old: ServerAccount? = nil) {
     self.profile = profile
     account = nil
-    label = profile.name
-    mode = profile.modes[0]
-    secret = ""
+    replacement = old?.id
+    label = old?.label ?? profile.name
+    mode = old.flatMap { profile.modes.contains($0.mode) ? $0.mode : nil } ?? profile.modes[0]
+    clearCredentials()
     address = profile.address
     path = ""
     args = ""
@@ -107,8 +124,9 @@ private struct SetupProgress: Decodable {
   }
   func back() {
     guard !working else { return }
-    secret = ""
+    clearCredentials()
     account = nil
+    replacement = nil
     profile = nil
     message = nil
   }
@@ -168,15 +186,16 @@ private struct SetupProgress: Decodable {
       params = [
         "provider": profile.id, "mode": mode, "label": label, "local": local, "manual": manual,
       ]
+      if let replacement { params["replaceAccount"] = replacement }
       if profile.editable { params["address"] = trimmedAddress }
-      if needsSecret { params["secret"] = secret.trimmingCharacters(in: .whitespacesAndNewlines) }
+      if let enteredCredential { params["secret"] = enteredCredential }
       if let review {
         params["path"] = review.path
         params["args"] = review.args
         params["digest"] = review.digest
       }
     }
-    secret = ""
+    clearCredentials()
     approved = false
     message = nil
     stage = "checking"
@@ -211,6 +230,7 @@ private struct SetupProgress: Decodable {
           }
           if let item = v.account {
             account = item
+            replacement = nil
             attempt = nil
             stage = ""
             clientID = ""
@@ -229,6 +249,7 @@ private struct SetupProgress: Decodable {
         attempt = nil
         stage = ""
         message = setupMessage(error)
+        if let item = account { await load(item) }
         await model.refresh()
       }
     }
@@ -258,7 +279,7 @@ private struct SetupProgress: Decodable {
     stage = ""
     attempt = nil
     message = nil
-    secret = ""
+    clearCredentials()
     manual = false
     clientID = ""
     redirect = nil

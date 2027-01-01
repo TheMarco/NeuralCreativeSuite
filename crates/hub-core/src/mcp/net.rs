@@ -168,13 +168,15 @@ pub(super) struct Credential {
     value: Zeroizing<String>,
 }
 impl Credential {
+    pub fn valid_part(secret: &str) -> bool {
+        !secret.is_empty()
+            && secret.len() <= 16384
+            && secret.bytes().all(|b| b.is_ascii_graphic())
+            && secret != "__KEYCHAIN__"
+            && !secret.starts_with("__nc_")
+    }
     pub fn new(header: &'static str, prefix: &str, secret: &str) -> Result<Self> {
-        if secret.is_empty()
-            || secret.len() > 16384
-            || !secret.bytes().all(|b| b.is_ascii_graphic())
-            || secret == "__KEYCHAIN__"
-            || secret.starts_with("__nc_")
-        {
+        if !Self::valid_part(secret) {
             return Err(Error("INVALID_KEY"));
         }
         Ok(Self {
@@ -230,6 +232,9 @@ impl Http {
         if self.url.as_str() != "https://mcp.replicate.com/sse" {
             return Err(DENIED);
         }
+        self.open_legacy_stream().await
+    }
+    async fn open_legacy_stream(&mut self) -> Result<()> {
         let res = self
             .headers(self.client.get(self.url.clone()))?
             .header("Accept", "text/event-stream")
@@ -480,3 +485,6 @@ fn event(raw: &[u8]) -> Result<(String, String)> {
     }
     Ok((kind.into(), data.join("\n")))
 }
+
+#[cfg(test)]
+mod tests;
