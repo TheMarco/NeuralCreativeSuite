@@ -32,7 +32,9 @@ def check_desktop_index():
     base = "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/"
     assert {base + name for name in ("Neural-Creative-Suite-0.2.2-Windows-x64.zip",
                                     "Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz", "SHA256SUMS")} <= main.targets
-    assert "windows-linux" in documents[root/"guides/hub/index.html"].ids
+    guide = documents[root/"guides/hub/index.html"]
+    assert "windows-linux" in guide.ids
+    assert base.rstrip("/").replace("/download/", "/tag/") in main.targets & guide.targets
 
 def check_update_index():
     raw = (root / "macos-updates.json").read_bytes()

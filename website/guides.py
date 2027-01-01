@@ -143,7 +143,7 @@ def hub(source):
 {chapters["apps"]}
 <figure><img src="apps.png" alt="Apps in Neural Hub showing installed versions, Install and Open buttons, and Check for Updates" width="2100" height="1400" loading="lazy"><figcaption>Install only the editors you want. Installed editors open from the same list.</figcaption></figure></section>
 <section id="windows-linux"><h2>Windows and Linux setup</h2>
-<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get all four editors with Hub. The individual Windows and Linux downloads use their own connections and updates.</p>
+<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get Hub and all four editors. <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2">Suite 0.2.2</a> includes Neural Hub 0.2.0, OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. The standalone editor downloads have separate version numbers, connections and updates.</p>
 <h3 id="windows-kit">Windows x64</h3>
 <p>Use Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. Verify the ZIP against the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/SHA256SUMS">published checksums</a>, then choose <strong>Extract All</strong>. The installer verifies signed package records. The Windows executable has no Authenticode signature.</p>
 <h3 id="ubuntu-kit">Ubuntu 24.04 x86-64</h3>
