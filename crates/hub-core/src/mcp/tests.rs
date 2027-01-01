@@ -17,6 +17,18 @@ pub(super) fn database(online: bool) -> (tempfile::TempDir, Db) {
 async fn update_checks_require_the_manager_no_arguments_and_online_mode() {
     let (_d, db) = database(false);
     assert_eq!(
+        desktop_updates(db.clone(), "manager", &json!({})).await,
+        Err(OFFLINE)
+    );
+    assert_eq!(
+        desktop_updates(db.clone(), "ovp", &json!({})).await,
+        Err(Error("PEER_DENIED"))
+    );
+    assert_eq!(
+        desktop_updates(db.clone(), "manager", &json!({"url":"https://example.com"})).await,
+        Err(BAD)
+    );
+    assert_eq!(
         mac_updates(db.clone(), "manager", &json!({})).await,
         Err(OFFLINE)
     );

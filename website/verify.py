@@ -7,6 +7,26 @@ import json,os,re,sys
 
 root = Path(os.getenv("SUITE_OUT",Path(__file__).resolve().parent.parent/"target/site")).resolve()
 
+def check_desktop_index():
+    raw = (root / "desktop-updates.json").read_bytes()
+    index = json.loads(raw)
+    assert len(raw) <= 32768 and set(index) == {"format", "releases"} and index["format"] == 1
+    assert isinstance(index["releases"], list) and len(index["releases"]) <= 64
+    seen = set()
+    for entry in index["releases"]:
+        assert set(entry) == {"manifest", "signature"} and re.fullmatch("[a-f0-9]{128}", entry["signature"])
+        record = json.loads(entry["manifest"])
+        assert set(record) == {"format", "channel", "os", "arch", "packages"}
+        assert record["format"] == "neural-desktop-updates-v1" and record["channel"] == "stable"
+        assert record["os"] in {"windows","linux"} and record["arch"] in {"x86_64","aarch64"}
+        assert record["packages"] and set(record["packages"]) <= {"hub","ovp","audacity","chroma","vektor"}
+        for role, version in record["packages"].items():
+            key = (record["os"], record["arch"], role)
+            assert key not in seen
+            seen.add(key)
+            assert set(version) == {"version", "build"} and re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,3}", version["version"])
+            assert type(version["build"]) is int and 0 <= version["build"] < 2**32
+
 def check_update_index():
     raw = (root / "macos-updates.json").read_bytes()
     index = json.loads(raw)
@@ -106,6 +126,7 @@ assert "hub/local-ai" in data["terms"] and "lfm3" in data["terms"]["hub/local-ai
 assert len(set(re.findall(r'src="images/([^"]+)"',manual)))==27
 main=documents[root/"index.html"]
 if public:
+    check_desktop_index()
     client=json.loads((root/"neural-hub.json").read_text())
     assert set(client)=={"client_id","client_name","client_uri","logo_uri","application_type","grant_types",
                          "response_types","token_endpoint_auth_method","redirect_uris"}
@@ -118,7 +139,7 @@ if public:
         assert film <= page.targets
     assert (root/"assets/film/portrait.jpg").is_file()
 else:
-    assert not any((root/path).exists() for path in ("neural-hub.json","film.html","assets/film","assets/film.css","assets/film.js"))
+    assert not any((root/path).exists() for path in ("neural-hub.json","desktop-updates.json","film.html","assets/film","assets/film.css","assets/film.js"))
     assert "film-dialog" not in main.ids and "film.html" not in main.targets
 main.ids.update("app-"+key for key in data["apps"])
 for key,fragment,name,_ in data["topics"]:

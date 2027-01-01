@@ -25,6 +25,7 @@ window.__TAURI__ = {core:{invoke:async (_, {method, params})=>{
     let manageAccess = access; access = null; return {requests:structuredClone(requests),catalog:[],jobs:[],connections:[],offline:fixture.offline,manageHelp,manageAccess};
   }
   if (method==="help.info") { if (fail) throw new Error("Lost connection"); return structuredClone(fixture); }
+  if (method==="apps.kitUpdates" || method==="apps.onlineUpdates") return [];
   calls.push({method,params});
   if (method==="help.install") fixture.status.installed=true;
   if (method==="help.revoke") fixture.enabledApps=fixture.enabledApps.filter(x=>x!==params.editor);
@@ -108,11 +109,13 @@ window.addEventListener("load", async ()=>{
     await refresh();
     check(ui.requestId==="one" && ui.route==="discover","lost incoming editor request");
     await checkServers(check,wait,byId);
-    document.title="PASS manager model and server controls";
+    await checkUpdates(check,wait,byId);
+    document.title="PASS manager model, server and update controls";
   }catch(e){document.title=String(e);}
 });
 """
 tests += (root/"scripts/test-server-controls.js").read_text()
+tests += (root/"scripts/test-update-controls.js").read_text()
 with tempfile.TemporaryDirectory(prefix="hub-model-") as folder:
     ui=Path(folder)/"ui"
     shutil.copytree(root/"apps/manager/ui",ui)
@@ -125,5 +128,5 @@ with tempfile.TemporaryDirectory(prefix="hub-model-") as folder:
     result=re.search(r"<title>(.*?)</title>",proc.stdout,re.S)
     title=unescape(result[1]) if result else "No result"
     print(title)
-    if title!="PASS manager model and server controls":
+    if title!="PASS manager model, server and update controls":
         raise SystemExit(1)

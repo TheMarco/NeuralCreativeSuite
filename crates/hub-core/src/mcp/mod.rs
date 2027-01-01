@@ -42,16 +42,35 @@ impl Policy {
 /// directory. Never accept a destination, headers or device details from IPC.
 /// The manager validates compatibility and constructs repository links itself.
 pub async fn mac_updates(db: Db, app: &str, params: &Value) -> Result<Value> {
+    let index = update_index(
+        db,
+        app,
+        params,
+        "https://themarco.github.io/NeuralCreativeSuite/macos-updates.json",
+    )
+    .await?;
+    if cfg!(target_os = "macos") && !cfg!(debug_assertions) {
+        releases::validate_index(&index)?;
+    }
+    Ok(index)
+}
+
+const DESKTOP_INDEX: &str = "https://themarco.github.io/NeuralCreativeSuite/desktop-updates.json";
+
+/// Windows and Linux have a separate, compact signed notice list. The native
+/// manager verifies the kit key and installed receipts before exposing offers.
+pub async fn desktop_updates(db: Db, app: &str, params: &Value) -> Result<Value> {
+    update_index(db, app, params, DESKTOP_INDEX).await
+}
+
+async fn update_index(db: Db, app: &str, params: &Value, url: &'static str) -> Result<Value> {
     if app != "manager" {
         return Err(Error("PEER_DENIED"));
     }
     keys(params, &[])?;
     let policy = Policy(db);
     policy.check()?;
-    let endpoint = net::address(
-        "https://themarco.github.io/NeuralCreativeSuite/macos-updates.json",
-        false,
-    )?;
+    let endpoint = net::address(url, false)?;
     // The SDK allows ten seconds for the entire round trip, including DNS.
     timeout(Duration::from_secs(8), async {
         let client = net::client(&endpoint, false).await?;
@@ -61,6 +80,13 @@ pub async fn mac_updates(db: Db, app: &str, params: &Value) -> Result<Value> {
             .send()
             .await
             .map_err(net::network_error)?;
+        if response.status() == reqwest::StatusCode::NOT_FOUND
+            && url == DESKTOP_INDEX
+            && hub_client::platform::testing_kit()
+        {
+            policy.check()?;
+            return Err(Error("NO_PUBLISHED_LIST"));
+        }
         if response.status() != reqwest::StatusCode::OK
             || !net::mime(&response).eq_ignore_ascii_case("application/json")
         {
@@ -68,11 +94,7 @@ pub async fn mac_updates(db: Db, app: &str, params: &Value) -> Result<Value> {
         }
         let data = net::bounded(response, 32_768).await?;
         policy.check()?;
-        let index = hub_client::wire::parse(&data).map_err(|_| Error("INVALID_RESPONSE"))?;
-        if cfg!(target_os = "macos") && !cfg!(debug_assertions) {
-            releases::validate_index(&index)?;
-        }
-        Ok(index)
+        hub_client::wire::parse(&data).map_err(|_| Error("INVALID_RESPONSE"))
     })
     .await
     .map_err(|_| Error("UNREACHABLE"))?

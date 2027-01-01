@@ -141,6 +141,8 @@ impl Server {
                 help.request(req.method, req.params).await?
             } else if req.method == "updates.check" {
                 hub_core::mcp::mac_updates(this.db.clone(), app, p).await
+            } else if req.method == "updates.desktop" && cfg!(any(windows, target_os = "linux")) {
+                hub_core::mcp::desktop_updates(this.db.clone(), app, p).await
             } else if req.method.starts_with("updates.") {
                 download
                     .request(this.db.clone(), app, &this.root, &req.method, p)

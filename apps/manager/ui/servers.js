@@ -191,6 +191,10 @@ const serverDirectory = (() => {
     const manual = input("serverManual","checkbox");
     const clientChoice = field("Advanced · Use my own registered client ID",manual);
     clientChoice.className = "server-confirm";
+    const scopeNote = note(profile.id === "audio.suno"
+      ? "Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits."
+      : profile.id === "chroma.magnific"
+        ? "Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in." : "");
     const path = input("serverProgram","text","Paste a full file path or drop the program here");
     const args = el("textarea");
     args.id = "serverArgs";
@@ -217,7 +221,7 @@ const serverDirectory = (() => {
       if (editable) content.append(field("Server URL",address),note("Use HTTPS for a public server or a loopback URL for an app running on this computer."));
       else content.append(endpoint);
       if (profile.modes.length > 1) content.append(field("Sign-in method",mode));
-      content.append(secretField,clientChoice);
+      content.append(secretField,scopeNote,clientChoice);
     }
     content.append(consent,note("Hub checks the tool list. The check doesn’t run a tool or send your project. Only supported actions appear in editors."));
     footer.append(back,connect);
@@ -245,6 +249,7 @@ const serverDirectory = (() => {
       secretField.hidden = !needsKey;
       secretField.firstChild.textContent = labels[mode.value] || "Credential";
       clientChoice.hidden = mode.value !== "oauth";
+      scopeNote.hidden = clientChoice.hidden || !scopeNote.textContent;
       endpoint.textContent = profile.address;
       review.hidden = !here.review;
       consent.hidden = program ? !here.review : !restricted;

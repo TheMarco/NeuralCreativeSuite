@@ -140,7 +140,9 @@ async function refresh() {
     }
     if (ui.requestId) unseenRequests.delete(ui.requestId);
     showError("");
+    updateNotices.snapshot(snap.offline);
   } catch (err) {
+    updateNotices.disconnected();
     showError(err && err.message ? err.message : String(err));
   }
   withPreservedFocus(renderAll);
@@ -182,6 +184,7 @@ function renderAll() {
   const t = document.getElementById("offlineToggle");
   t.textContent = snap.offline ? "Go online" : "Work offline";
   t.setAttribute("aria-pressed", snap.offline ? "true" : "false");
+  updateNotices.render();
   if (ui.route === "apps") renderApps();
   renderComposer();
   renderCatalog();
@@ -223,7 +226,7 @@ async function renderApps() {
             note.textContent = APPLABEL[id]+" could not be verified or opened. Run its suite installer again.";
           } finally { open.disabled = false; }
         });
-        foot.append(el("small",null,"Version " + build.version),open);
+        foot.append(el("small",null,"Version " + build.version.replace(/\+build\.(\d+)$/, " (build $1)")),open);
       } else {
         foot.append(el("small",null,build ? "Missing files. Run the installer again." : "Install the suite edition to open here."));
       }
@@ -638,6 +641,7 @@ function bind() {
 document.addEventListener("DOMContentLoaded", () => {
   bind();
   serverDirectory.bind();
+  updateNotices.bind();
   // A second launch should route immediately, even when this window is
   // already focused. The regular polling loop remains a fallback.
   window.__TAURI__?.event?.listen("hub-wake", refresh).catch(() => {});

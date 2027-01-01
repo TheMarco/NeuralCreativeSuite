@@ -12,6 +12,7 @@ on:
       - 'scripts/help_runtime.py'
       - 'scripts/check-model-ui.py'
       - 'scripts/test-server-controls.js'
+      - 'scripts/test-update-controls.js'
       - 'tools/help-runtime/**'
       - 'Cargo.*'
       - '.github/workflows/hub-desktop.yml'

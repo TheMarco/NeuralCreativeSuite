@@ -30,7 +30,7 @@ run("inspect").then(info => {
     const item = document.createElement("li"), logo = document.createElement("img");
     logo.src = "icons/"+id+".png";
     logo.alt = "";
-    item.append(logo, titles[id]+"  ·  "+version);
+    item.append(logo, titles[id]+"  ·  "+version.replace(/\+build\.(\d+)$/, " (build $1)"));
     get("included").append(item);
   }
   next.disabled = false;

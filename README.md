@@ -25,6 +25,8 @@ The Apple silicon installers are Developer ID signed and notarized by Apple. Hub
 
 Open the ZIP and run **Install Neural Hub**. Choose **Open Neural Hub**, then **Apps → Install** beside the editor you want. Hub starts offline. Allow it to go online to download the installer, or use **Choose Folder…** to select the complete kit’s **Installers** folder. You can open editors and check for updates from the same page.
 
+The [Windows and Linux test kit](docs/Desktop%20testing.md#check-for-updates) also checks for signed updates to Hub and its installed editors. Use **Apps → Check for Updates** to check manually. A test kit accepts builds signed with its own key. Public Windows and Linux Hub releases are still pending.
+
 **Starting with Mac build 13**, Hub checks for updates at launch and every six hours. Offline Mode limits the check to your installer folder. When online, Hub checks the suite website too. Choose **Review Update** to see what’s available or **Remind Me Tomorrow** to keep working. You decide when to install. [Read the Apps guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#apps).
 
 Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.

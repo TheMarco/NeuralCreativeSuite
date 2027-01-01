@@ -167,6 +167,26 @@ pub fn setup_window(ctx: tauri::Context<tauri::Wry>) {
         .expect("Cannot open setup");
 }
 
+/// Keep slow update requests off the manager's main broker connection.
+pub async fn updates(online: bool) -> Result<Value, String> {
+    let feed = if online {
+        let mut client = hub_client::Client::open().await?;
+        Some(client.request("updates.desktop", json!({})).await?)
+    } else {
+        None
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let offers = match feed {
+            None => desktop::updates::local(),
+            Some(value) => desktop::updates::published(value),
+        }
+        .map_err(|_| "INVALID_RELEASE")?;
+        Ok(json!(offers))
+    })
+    .await
+    .map_err(|_| "HUB_UNAVAILABLE")?
+}
+
 pub async fn apps(editor: Option<String>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         if let Some(id) = editor {
@@ -201,6 +221,19 @@ pub fn check_mode() {
         return;
     }
     if let Some(arg) = env::args_os().nth(1) {
+        if arg == "--test-updates-none" || arg == "--test-updates-new" {
+            let result = (|| -> io::Result<bool> {
+                let feed = env::args_os().nth(2).ok_or_else(platform::denied)?;
+                let bytes = std::fs::read(feed)?;
+                let remote = desktop::updates::published(hub_client::wire::parse(&bytes)?)?;
+                let local = desktop::updates::local()?;
+                let expected = usize::from(arg == "--test-updates-new");
+                Ok(remote.len() == expected
+                    && local.len() == expected
+                    && json!(remote) == json!(local))
+            })();
+            std::process::exit(if matches!(result, Ok(true)) { 0 } else { 1 });
+        }
         if arg == "--test-install" && kit().is_ok() {
             std::process::exit(if matches!(install(),Ok(v) if v["shortcut"]==true) {
                 0

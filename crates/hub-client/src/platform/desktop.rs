@@ -15,6 +15,8 @@ use std::{
 };
 use tempfile::{Builder, NamedTempFile};
 
+pub mod updates;
+
 pub(super) const INDEX: &str = "desktop.json";
 pub const PACKAGES: [&str; 5] = ["hub", "audacity", "chroma", "ovp", "vektor"];
 const LIMIT: u64 = 8 << 20;
@@ -395,7 +397,11 @@ pub fn install(kit: &Path) -> io::Result<(Registry, bool)> {
     if cfg!(debug_assertions) {
         return Err(denied());
     }
-    activate(&super::root()?, kit, &super::release_key()?)
+    let root = super::root()?;
+    let installed = activate(&root, kit, &super::release_key()?)?;
+    // Forgetting a moved installer must never invalidate a completed setup.
+    let _ = updates::remember(&root, kit);
+    Ok(installed)
 }
 
 /// No executable name, arguments, or filesystem path come from the webview.
@@ -431,7 +437,7 @@ mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
     use serde_json::json;
-    fn sign(kit: &Path, key: &SigningKey, name: &str, version: &str) {
+    pub(super) fn sign(kit: &Path, key: &SigningKey, name: &str, version: &str) {
         let dir = kit.join(name);
         let payload = dir.join("payload");
         fs::create_dir_all(&payload).unwrap();

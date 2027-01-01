@@ -70,7 +70,7 @@ nav { display: grid; gap: 6px; }
 .btn.secondary { background: transparent; color: var(--teal-dark); }
 .btn.secondary:hover { background: #e7f0f0; }
 .btn.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 .btn:focus-visible, .nav-btn:focus-visible, input:focus-visible, select:focus-visible {
   outline: 3px solid var(--gold); outline-offset: 2px;
 }
@@ -205,3 +205,12 @@ select { min-width: 0; width: 100%; }
   .server-row > span { grid-row:2; }
   .server-row > button { grid-column:2; grid-row:1 / span 2; }
 }
+
+.update-banner { display:flex; align-items:center; gap:12px; flex-wrap:wrap; border-left:5px solid var(--teal); }
+.update-banner div { flex:1 1 185px; }
+.update-banner p { margin:4px 0 0; color:var(--muted); }
+.update-tools { margin-bottom:14px; }
+.update-tools [role="status"] { flex:1 1 180px; }
+#updateCount { margin-left:auto; border-radius:20px; padding:2px 8px; background:var(--teal); color:white; font-size:12px; }
+#updatesList li { margin-block:6px; }
+#autoUpdates { width:auto; margin-right:6px; accent-color:var(--teal); }

@@ -30,6 +30,9 @@ async fn hub(
     #[cfg(any(target_os = "linux", windows))]
     match method.as_str() {
         "apps.status" => return desktop::apps(None).await,
+        "apps.kitUpdates" => return desktop::updates(false).await,
+        "apps.onlineUpdates" => return desktop::updates(true).await,
+        "apps.releases" => return sign_in::releases(),
         "apps.launch" => {
             let editor = params["editor"].as_str().ok_or("PEER_DENIED")?.to_owned();
             return desktop::apps(Some(editor)).await;

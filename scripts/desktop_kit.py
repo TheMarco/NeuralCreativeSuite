@@ -46,8 +46,10 @@ def public(key):
     return data[12:].hex()
 
 
-def sign(output, role, version, key):
+def sign(output, role, version, key, build_number=1):
     payload = output / "payload"
+    if not 0 < build_number < 2**32:
+        raise ValueError("Set a positive 32-bit build number")
     if not re.fullmatch(r"[A-Za-z0-9.+-]{1,64}", version):
         raise ValueError(f"Unsupported package version {version!r}")
     files = {}
@@ -68,6 +70,8 @@ def sign(output, role, version, key):
             files[relative] = digest(p)
     if not 1 <= len(files) <= 16_384:
         raise ValueError(f"Unexpected file count for {role}: {len(files)}")
+    if re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,3}", version):
+        version += f"+build.{build_number}"
     data = dict(format="neural-desktop-v1", package=role, os="windows" if WIN else "linux", arch=ARCH,
                 channel="testing", version=version, files=files)
     manifest = output / "manifest.json"
@@ -78,7 +82,38 @@ def sign(output, role, version, key):
             "-out", output / "manifest.sig"])
 
 
-def build(work, sdk_only=False):
+def write_notice(work):
+    """Build a small signed test record alongside the installer. Never publish it."""
+    key = work / "desktop.pem"
+    versions = {}
+    for package in sorted((work / "Installer/Packages").iterdir()):
+        if package.name not in ("hub", *BINS):
+            continue
+        path = package / "manifest.json"
+        invoke(["openssl", "pkeyutl", "-verify", "-rawin", "-inkey", key,
+                "-in", path, "-sigfile", package / "manifest.sig"], stdout=sp.DEVNULL)
+        m = json.loads(path.read_bytes())
+        if (m["package"] != package.name or m["channel"] != "testing" or m["arch"] != ARCH
+                or m["os"] != ("windows" if WIN else "linux") or m["format"] != "neural-desktop-v1"):
+            raise ValueError("This package belongs to another kit")
+        version, _, number = m["version"].partition("+build.")
+        if re.fullmatch(r"[0-9]{1,9}(\.[0-9]{1,9}){0,3}", version):
+            versions[m["package"]] = {"version":version, "build":int(number or 0)}
+    notice = dict(format="neural-desktop-updates-v1", os="windows" if WIN else "linux",
+                  arch=ARCH, channel="testing", packages=versions)
+    record = json.dumps(notice, sort_keys=True, separators=(",", ":"))
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        message = Path(tmp) / "notice"
+        message.write_bytes(record.encode())
+        signature = sp.check_output(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key,
+                                     "-in", message]).hex()
+    feed = {"format":1, "releases":[{"manifest": record, "signature":signature}]}
+    dest = work / "desktop-updates.json"
+    dest.write_text(json.dumps(feed, indent=2) + "\n", encoding="utf-8")
+    return dest
+
+
+def build(work, sdk_only=False, build_number=1):
     work.mkdir(exist_ok=True, parents=True)
     key = work / "desktop.pem"
     if not key.exists():
@@ -116,13 +151,14 @@ def build(work, sdk_only=False):
         shutil.copy2(ROOT / "apps/manager/icons/hub.png", payload / "NeuralHub.png")
         shutil.copy2(ROOT / "catalog/LICENSE-lucide", payload / "LICENSE-lucide")
         help_runtime.install(payload, payload)
-        sign(package, "hub", version, key)
+        sign(package, "hub", version, key, build_number)
         shutil.copy2(ROOT / "docs/Desktop testing.md", kit / "Read me.md")
         kit.replace(dest)
+    write_notice(work)
     print(f"Installer is ready in {dest}", flush=True)
 
 
-def add_editor(work, role, version, src):
+def add_editor(work, role, version, src, build_number=1):
     name = BINS[role] + SUFFIX
     flat, nested = (src / name).is_file(), (src / "bin" / name).is_file()
     if flat == nested or (WIN and nested):
@@ -135,8 +171,9 @@ def add_editor(work, role, version, src):
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         out = Path(tmp) / "editor"
         shutil.copytree(src, out / "payload", symlinks=True)
-        sign(out, role, version, work / "desktop.pem")
+        sign(out, role, version, work / "desktop.pem", build_number)
         out.rename(package)
+    write_notice(work)
 
 
 def installed_root(work):
@@ -182,6 +219,25 @@ def check(work):
         signature.write_bytes(initial)
     app = binary(root)
     print("Verified setup, reinstall and bad-signature rejection.", flush=True)
+    # Exercise the actual installed manager with both a newer signed kit and
+    # a signed site response, without installing either or contacting the site.
+    package = signature.parent
+    manifest = package / "manifest.json"
+    original = manifest.read_bytes()
+    current = json.loads(original)
+    invoke([app, "--test-updates-none", write_notice(work)], timeout=30)
+    try:
+        version, _, number = current["version"].partition("+build.")
+        sign(package, "hub", version, work / "desktop.pem", int(number or 0) + 1)
+        invoke([app, "--test-updates-new", write_notice(work)], timeout=30)
+        if (root / "desktop.json").read_bytes() != before:
+            raise ValueError("Checking for updates changed the installed apps")
+    finally:
+        manifest.write_bytes(original)
+        signature.write_bytes(initial)
+        write_notice(work)
+    invoke([app, "--test-updates-none", work / "desktop-updates.json"], timeout=30)
+    print("Verified local and online update detection, including a build-only change.", flush=True)
     invoke([app, "--test-connection"], timeout=45)
     print("The installed manager authenticated the broker and read Local AI status.", flush=True)
     # Swap a new signed Hub identity into the same test profile while the
@@ -212,14 +268,15 @@ if __name__ == "__main__":
     parser.add_argument("--editor", choices=BINS)
     parser.add_argument("--payload", type=Path)
     parser.add_argument("--version")
+    parser.add_argument("--build-number", type=int, default=1)
     args = parser.parse_args()
     directory = args.work.resolve()
     if args.operation in ("build", "sdk"):
-        build(directory, args.operation == "sdk")
+        build(directory, args.operation == "sdk", args.build_number)
     elif args.operation == "add":
         if not (args.payload and args.version and args.editor):
             parser.error("add requires --editor, --payload and --version")
-        add_editor(directory, args.editor, args.version, args.payload.resolve())
+        add_editor(directory, args.editor, args.version, args.payload.resolve(), args.build_number)
     elif args.operation == "locate":
         print(binary(installed_root(directory), args.editor or "hub"))
     else:

@@ -5,6 +5,17 @@ use tauri::Url;
 
 const FAILED: &str = "BROWSER_UNAVAILABLE";
 
+#[cfg(any(windows, target_os = "linux"))]
+pub fn releases() -> Result<Value, String> {
+    let releases = Url::parse("https://github.com/TheMarco/NeuralCreativeSuite/releases")
+        .map_err(|_| FAILED)?;
+    if open(&releases) {
+        Ok(Value::Null)
+    } else {
+        Err(FAILED.into())
+    }
+}
+
 pub fn progress(mut reply: Value) -> Result<Value, String> {
     let link = reply.as_object_mut().and_then(|v| v.remove("authorize"));
     if let Some(Value::String(target)) = link {

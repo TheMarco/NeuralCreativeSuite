@@ -13,6 +13,14 @@ Hub starts offline. In **Connections**, choose which editors may request an oper
 
 **Local AI** is optional. Read the terms and download size first. You can read the manuals offline without a model. After installing it, enable local help in each editor where you want a relevant passage highlighted. No model weights are part of the kit.
 
+## Check for updates
+
+Open **Apps → Check for Updates** at any time. When Hub starts and about every six hours while it’s open, it checks your original installer folder for compatible signed builds. Keep the extracted kit on a local disk. In online mode Hub also asks the suite website for a small list of releases. The same public list is requested for everyone. Hub compares the versions on this computer.
+
+Choose **Review Updates** to see what changed or **Remind Me Tomorrow** to hide the reminder for 24 hours. A newer build can alert you sooner. You can turn automatic checks off in **Settings**. Hub never downloads or installs an update during a check. For a local update, quit Hub and the editors and run **Install Neural Hub** from the updated kit.
+
+The public release list has no Windows or Linux Hub releases yet. Test kits have their own signing keys. To try the reminder, use a newer package from the same kit builder and signing key.
+
 ## Connect a service or your own MCP server
 
 1. Open **Connections → Add MCP server**. Choose **Go online** when you’re ready. This setting applies to the test profile, including checks on this computer. Pick a provider or choose **Custom URL** or **Local program**.
@@ -30,6 +38,8 @@ python scripts/desktop_kit.py build ../desktop-test
 python scripts/desktop_kit.py check ../desktop-test
 python scripts/desktop_kit.py locate ../desktop-test
 ```
+
+For a later revision of the same version, use the same private build directory and key and increment `--build-number` on `build` or `add`. The default is 1. The generated `desktop-updates.json` is a test fixture. Never publish it. The check command tests both the signed local packages and the signed release list with a temporary build increase, then restores the package.
 
 The first command builds the manager, broker, help runtime and native SDK. The check command runs the per-user setup on this machine. For editor testing, set `NEURAL_HUB_SDK` to the absolute path of `../desktop-test/SDK` when compiling the editor. Match the compiler and target in `SDK/rustc.txt`. OVP on Windows builds a matching GNU SDK in UCRT64. Stage the editor’s complete runnable directory, including native dependencies and license notices. Keep the executable at the package root on Windows. Linux also accepts the contents of the app’s `usr/` directory, with the executable in `bin/` and its private resources in `lib/<product name>/`. Include just one copy of the executable. Before running the installer, add the directory to the kit with its actual version.
 
