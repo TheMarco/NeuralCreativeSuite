@@ -106,6 +106,7 @@ fn private_hosts_and_changed_legacy_targets_are_rejected() {
     ] {
         assert!(net::legacy_target(&u, bad).is_err())
     }
+    assert!(local::Program::parse(&json!({"path":"","args":[]})).is_err());
     assert!(local::Program::parse(&json!({"path":"/tmp/fake","args":["--api-key"]})).is_err());
     assert!(local::inspect(local::Program {
         path: "/bin/zsh".into(),

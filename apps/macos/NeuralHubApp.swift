@@ -103,8 +103,8 @@ struct RootView: View {
   private var topBar: some View {
     HStack(spacing: 12) {
       HStack(spacing: 6) {
-        Image(systemName: "circle.hexagongrid.fill").font(.system(size: 17)).foregroundStyle(
-          StudioTheme.accent)
+        Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high)
+          .frame(width: 22, height: 22).accessibilityHidden(true)
         Text("Neural Hub").font(.system(size: 13, weight: .semibold))
       }.padding(.leading, 81).frame(width: 196, alignment: .leading)
       Divider().frame(height: 21)

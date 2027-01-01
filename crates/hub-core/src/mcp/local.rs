@@ -1,6 +1,7 @@
 //! No shell, imported launch strings, workspace discovery, credential environment,
 //! inherited working directory, package downloads or background restarts.
 use super::*;
+#[cfg(unix)]
 use net::{INVALID, LIMIT, TOO_LARGE};
 const BAD: Error = Error("UNTRUSTED_PROGRAM");
 
@@ -12,55 +13,51 @@ pub(super) struct Program {
 }
 impl Program {
     pub fn parse(v: &Value) -> Result<Self> {
-        let path = v["path"]
-            .as_str()
-            .filter(|x| x.len() <= 4096 && !x.chars().any(char::is_control))
-            .ok_or(BAD)?;
-        let args = v["args"]
-            .as_array()
-            .filter(|a| a.len() <= 16)
-            .ok_or(BAD)?
-            .iter()
-            .map(|s| {
-                let a = s.as_str().ok_or(BAD)?;
-                let b = a.to_ascii_lowercase();
-                if a.is_empty()
-                    || a.len() > 128
-                    || !a
-                        .bytes()
-                        .all(|x| x.is_ascii_alphanumeric() || b"-_.,/+=".contains(&x))
-                    || [
-                        "key",
-                        "secret",
-                        "password",
-                        "token",
-                        "bearer",
-                        "auth",
-                        "cookie",
-                        "credential",
-                        "env-file",
-                        "--eval",
-                        "--exec",
-                        "--script",
-                        "--command",
-                        "--require",
-                        "--import",
-                        "--studio-mac-voices-mcp",
-                    ]
-                    .iter()
-                    .any(|k| b.contains(k))
-                    || matches!(a, "-c" | "-e" | "-r" | "-y" | "install" | "exec" | "run")
-                {
-                    return Err(Error("UNSAFE_ARGUMENT"));
-                }
-                Ok(a.to_owned())
-            })
-            .collect::<Result<_>>()?;
-        Ok(Program {
+        let path = v["path"].as_str().filter(|x| x.len() <= 4096).ok_or(BAD)?;
+        let args = v["args"].as_array().filter(|a| a.len() <= 16).ok_or(BAD)?;
+        let mut program = Program {
             path: path.into(),
-            args,
+            args: Vec::with_capacity(args.len()),
             digest: v["digest"].as_str().unwrap_or("").to_owned(),
-        })
+        };
+        if program.path.is_empty() || program.path.chars().any(char::is_control) {
+            return Err(BAD);
+        }
+        for s in args {
+            let a = s.as_str().ok_or(BAD)?;
+            let b = a.to_ascii_lowercase();
+            if a.is_empty()
+                || a.len() > 128
+                || !a
+                    .bytes()
+                    .all(|x| x.is_ascii_alphanumeric() || b"-_.,/+=".contains(&x))
+                || [
+                    "key",
+                    "secret",
+                    "password",
+                    "token",
+                    "bearer",
+                    "auth",
+                    "cookie",
+                    "credential",
+                    "env-file",
+                    "--eval",
+                    "--exec",
+                    "--script",
+                    "--command",
+                    "--require",
+                    "--import",
+                    "--studio-mac-voices-mcp",
+                ]
+                .iter()
+                .any(|k| b.contains(k))
+                || matches!(a, "-c" | "-e" | "-r" | "-y" | "install" | "exec" | "run")
+            {
+                return Err(Error("UNSAFE_ARGUMENT"));
+            }
+            program.args.push(a.to_owned());
+        }
+        Ok(program)
     }
 }
 

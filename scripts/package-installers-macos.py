@@ -57,7 +57,8 @@ def payload(role, app, work):
     if info.get("CFBundleIdentifier") != bundle_id or info.get("CFBundleExecutable") != executable:
         raise SystemExit(f"Wrong application identity for {name}")
     binary = contents / "MacOS" / executable
-    run("/usr/bin/lipo", "-verify_arch", platform.machine(), binary)
+    # Apple lipo treats every argument after -verify_arch as an architecture.
+    run("/usr/bin/lipo", binary, "-verify_arch", platform.machine())
     if role == "hub":
         if info.get("NeuralHubProtocol") != "1.0" or int(info["CFBundleVersion"]) < 2:
             raise SystemExit("Rebuild the Mac Hub with scripts/pilot-macos.sh first.")
