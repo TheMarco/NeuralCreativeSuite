@@ -62,7 +62,12 @@ fn message(method: &str, mut params: Value, version: &str) -> Value {
 }
 
 impl Transport {
-    async fn rpc(&mut self, version: &str, method: &str, params: Value) -> Result<Value> {
+    pub(super) async fn rpc(
+        &mut self,
+        version: &str,
+        method: &str,
+        params: Value,
+    ) -> Result<Value> {
         let request = message(method, params, version);
         let probe = method == "server/discover";
         let mut reply = match self {
@@ -124,7 +129,7 @@ impl Transport {
         }
         Ok(reply["result"].take())
     }
-    async fn negotiate(&mut self, replicate: bool) -> Result<(&'static str, bool)> {
+    pub(super) async fn negotiate(&mut self, replicate: bool) -> Result<(&'static str, bool)> {
         let mut sse = false;
         let (version, info) = match self.rpc(MODERN, "server/discover", json!({})).await {
             Ok(info) => (MODERN, info),
@@ -167,6 +172,7 @@ impl Transport {
         provider: &str,
         action: &creative::Action,
         args: Value,
+        approved: Option<pricing::Approved>,
         guard: &(impl Fn() -> bool + Sync),
     ) -> Result<Value> {
         let (revision, _) = self.negotiate(provider == "chroma.replicate").await?;
@@ -176,6 +182,20 @@ impl Transport {
             if !current.iter().any(|t| action.matches(t)) {
                 return Err(SCHEMA);
             }
+            if !guard() {
+                return Err(Error("POLICY_DENIED"));
+            }
+            if action.video_quote {
+                let approved = approved.ok_or(Error("QUOTE_REQUIRED"))?;
+                return self.render_video(revision, &approved, guard).await;
+            }
+            let args = if action.estimate_only() {
+                let approved = approved.ok_or(Error("QUOTE_REQUIRED"))?;
+                self.recheck_estimate(revision, action, args, &approved, guard)
+                    .await?
+            } else {
+                args
+            };
             if !guard() {
                 return Err(Error("POLICY_DENIED"));
             }
@@ -213,13 +233,15 @@ impl Transport {
         })
     }
 
-    async fn list(
+    pub(super) async fn list(
         &mut self,
         provider: &str,
         version: &str,
         actions: &mut Vec<creative::Action>,
     ) -> Result<Vec<String>> {
         let mut cursors = HashSet::new();
+        let mut tools = vec![];
+        let mut video = BTreeMap::new();
         let mut names = HashSet::new();
         let mut params = json!({});
         let mut size = 0;
@@ -261,8 +283,16 @@ impl Transport {
                         return Err(SCHEMA);
                     }
                 }
-                if provider != "google.design" {
-                    actions.extend(creative::Action::discover(tool));
+                if provider == "dreamina.remote"
+                    && dreamina::STEPS.contains(&name)
+                    && tool["annotations"]["destructiveHint"] != true
+                {
+                    video.insert(name.to_owned(), tool["inputSchema"].clone());
+                }
+                if provider != "google.design"
+                    && !(provider == "dreamina.remote" && name == "generate_video")
+                {
+                    tools.push(tool.clone());
                 }
                 // No display of untrusted descriptions, links, markup, instructions,
                 // schemas, server icons or defaults. No $ref is ever resolved.
@@ -278,6 +308,10 @@ impl Transport {
                         return Err(SCHEMA);
                     }
                     let mut rows = names.into_iter().collect::<Vec<_>>();
+                    if let Some(action) = dreamina::action(&video) {
+                        actions.push(action);
+                    }
+                    gateway::extend(provider, &tools, actions);
                     rows.sort();
                     return Ok(rows);
                 }

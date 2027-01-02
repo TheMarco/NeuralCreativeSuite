@@ -85,26 +85,69 @@ impl Hub {
         )?);
         let jobs = self.db.prepare(
             "SELECT j.id,j.app,j.status,j.operation,j.revision,
-                    CASE WHEN j.status='failed' THEN json_extract(r.descriptor,'$.error') END,
-                    CASE WHEN j.app='ovp' AND own.state='accepted' THEN 'imported'
+                    CASE WHEN j.status IN ('failed','outcome_unknown') THEN json_extract(r.descriptor,'$.error') END,
+                    CASE WHEN json_extract(r.descriptor,'$.intermediate')=1 THEN 'completed'
+                         WHEN j.app='ovp' AND own.state='accepted' THEN 'imported'
                          WHEN ? AND shared.state='accepted' THEN 'delivered'
                          WHEN ? AND shared.state='ready' AND shared.expires>? THEN 'offered'
                          WHEN own.state='accepted' THEN 'received' END,
-                    coalesce(json_extract(r.descriptor,'$.additionalResults'),0)
+                    coalesce(json_extract(r.descriptor,'$.additionalResults'),0),
+                    json_extract(r.descriptor,'$.providerCode'),json_extract(r.descriptor,'$.parameter'),t.tool,t.step,t.plan
              FROM jobs j LEFT JOIN results r ON r.job=j.id LEFT JOIN offers own ON own.job=j.id
+             LEFT JOIN agent_steps t ON t.offer=own.id
              LEFT JOIN handoffs h ON h.origin=j.app AND h.source=j.id LEFT JOIN offers shared ON shared.job=h.job
              WHERE j.app=? OR ? ORDER BY j.updated_ms DESC LIMIT 100"
         )?.query_map(params![manager,manager,now(),app,manager], |r|Ok(json!({
             "jobId":r.get::<_,String>(0)?,"app":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?,
             "operation":r.get::<_,String>(3)?,"revision":r.get::<_,i64>(4)?,
             "additionalResults":r.get::<_,bool>(7)?,
+            "toolName":r.get::<_,Option<String>>(10)?,"step":r.get::<_,Option<String>>(11)?,"planId":r.get::<_,Option<String>>(12)?,
+            "providerCode":r.get::<_,Option<i32>>(8)?,"parameter":r.get::<_,Option<String>>(9)?,
             "error":r.get::<_,Option<String>>(5)?,"delivery":r.get::<_,Option<String>>(6)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
         s["jobs"] = json!(jobs);
-        s["requests"]=json!(self.db.prepare("SELECT id,app,kinds,state FROM offers WHERE (app=? OR ?) AND expires>? AND state IN ('open','ready','queued') ORDER BY rowid DESC LIMIT 50")?.query_map(params![app,manager,now()],|r|Ok(json!({"id":r.get::<_,String>(0)?,"app":r.get::<_,String>(1)?,"kinds":serde_json::from_str::<Value>(&r.get::<_,String>(2)?).unwrap_or_default(),"state":r.get::<_,String>(3)?})))?.collect::<rusqlite::Result<Vec<_>>>()?);
+        // Manual "receive next" reads this list. Only the manager should see
+        // agent offers here. Editors claim them by job and document instead.
+        let mut offers = self.db.prepare(
+            "SELECT o.id,o.app,o.kinds,o.state,a.offer IS NOT NULL,t.plan,t.step,t.tool
+             FROM offers o LEFT JOIN agent_requests a ON a.offer=o.id LEFT JOIN agent_steps t ON t.offer=o.id
+             WHERE (? OR (o.app=? AND a.offer IS NULL))
+             AND NOT (o.state='open' AND EXISTS (SELECT 1 FROM agent_policy p WHERE p.offer=o.id AND p.approval='automatic'))
+             AND o.expires>? AND o.state IN ('open','ready','queued')
+             ORDER BY o.rowid DESC LIMIT 50",
+        )?;
+        let rows = offers
+            .query_map(params![manager, app, now()], |r| {
+                let kinds: Value =
+                    serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default();
+                let mut row = json!({
+                    "id": r.get::<_,String>(0)?, "app": r.get::<_,String>(1)?,
+                    "kinds": kinds, "state": r.get::<_,String>(3)?
+                });
+                if r.get::<_, bool>(4)? {
+                    row["agent"] = json!(true);
+                    row["planId"] = json!(r.get::<_, Option<String>>(5)?);
+                    row["step"] = json!(r.get::<_, Option<String>>(6)?);
+                    row["toolName"] = json!(r.get::<_, Option<String>>(7)?);
+                }
+                Ok(row)
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        // A single in-flight estimate requires no decision. Expose a
+        // request only when the manager can actually show a price. Keep
+        // multi-item plans together so failures cannot shrink a batch.
+        let rows: Vec<_> = rows
+            .into_iter()
+            .filter(|r| {
+                r["state"] != "open"
+                    || !r["planId"].is_null()
+                    || !self.agent.pricing(r["id"].as_str().unwrap_or_default())
+            })
+            .collect();
+        s["requests"] = json!(rows);
         Ok(s)
     }
-    fn cancel(&self, app: &str, job: &str) -> Result<Value> {
+    pub(crate) fn cancel(&self, app: &str, job: &str) -> Result<Value> {
         let tx = self.db.unchecked_transaction()?;
         changed(tx.execute("UPDATE jobs SET status='cancelled',revision=revision+1,updated_ms=? WHERE id=? AND (app=? OR ?='manager') AND status IN ('queued','dispatching') ",params![now(),job,app,app])?)?;
         tx.execute("UPDATE offers SET state='cancelled' WHERE job=?", [job])?;
@@ -138,6 +181,9 @@ impl Hub {
     fn submit(&mut self, p: &Value) -> Result<Reply> {
         keys(p, &["id", "operation", "args", "consent"])?;
         let o = field(p, "id")?;
+        if self.agent.pending.contains_key(o) {
+            return Err(Error("POLICY_DENIED"));
+        }
         let (app, kinds): (String, String) = self
             .db
             .query_row(
@@ -193,6 +239,7 @@ impl Hub {
             return Err(Error("INVALID_PARAMS"));
         }
         let v = match method {
+            "agent.invoke" if !manager => self.agent_invoke(app, p)?,
             "health.get" => json!({"version":"1.0","epoch":self.boot}),
             "state.snapshot" => {
                 let mut snapshot = self.snapshot(app)?;
@@ -264,6 +311,8 @@ impl Hub {
                     "UPDATE offers SET state='cancelled' WHERE id=? AND state='open'",
                     [field(p, "id")?],
                 )?)?;
+                self.agent.pending.remove(field(p, "id")?);
+                self.agent.dismiss(field(p, "id")?);
                 json!({"state":"cancelled"})
             }
             "composer.submit" if manager => return self.submit(p),

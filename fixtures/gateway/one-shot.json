@@ -1,0 +1,159 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "connect_from": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "estimate_only": {
+          "default": false,
+          "type": "boolean"
+        },
+        "flow_id": {
+          "type": "string"
+        },
+        "generations_count": {
+          "maximum": 4,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model_id": {
+          "enum": [
+            "eleven_text_to_sound_v3",
+            "eleven_text_to_sound_v2",
+            "other"
+          ],
+          "type": "string"
+        },
+        "model_parameters": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "node_type": {
+          "enum": [
+            "image-generation",
+            "sfx",
+            "tts",
+            "sandbox"
+          ],
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "view_state_id": {
+          "type": "string"
+        },
+        "voice_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt",
+        "node_type",
+        "model_id"
+      ],
+      "type": "object"
+    },
+    "name": "creative_generate_in_flow",
+    "outputSchema": {
+      "additionalProperties": true,
+      "properties": {
+        "flow_id": {
+          "type": "string"
+        },
+        "session_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "all_completed": {
+          "type": "boolean"
+        },
+        "has_failures": {
+          "type": "boolean"
+        },
+        "estimate": {
+          "type": "object",
+          "properties": {
+            "credits": {
+              "type": "number"
+            }
+          }
+        },
+        "generation_links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "download_url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "flow_id": {
+          "type": "string"
+        },
+        "session_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "flow_id",
+        "session_ids"
+      ],
+      "type": "object"
+    },
+    "name": "creative_get_flow_run_status",
+    "outputSchema": {
+      "additionalProperties": true,
+      "properties": {
+        "flow_id": {
+          "type": "string"
+        },
+        "session_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "all_completed": {
+          "type": "boolean"
+        },
+        "has_failures": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  }
+]

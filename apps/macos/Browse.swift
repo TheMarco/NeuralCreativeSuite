@@ -64,20 +64,26 @@ struct Browse: View {
   var body: some View {
     if let request = model.request {
       HStack {
-        StudioHeading("Create for " + request.app.name, "Choose what to send back to your project.")
+        StudioHeading("Create for " + request.app.name, request.agent == true
+          ? "Review the agent’s proposed tool and inputs." : "Choose what to send back to your project.")
         Spacer()
         Button("Cancel Request") {
           Task { await model.write("composer.dismiss", ["id": request.id]) }
         }
         .buttonStyle(StudioAction())
       }
+      if let plan = request.planId {
+        GatewayPlan(model: model, plan: plan).id(plan)
+      }
       CreativeChoices(model: model, request: request)
-      if model.choices.isEmpty && !model.accounts.contains(where: { ($0.editorTools?[request.app.id] ?? 0) > 0 }) {
-        Text("No matching tools are enabled. Review this editor’s access to continue.")
-        Button("Review Access") { model.selectEditor(request.app) }.buttonStyle(
-          StudioAction(primary: true))
-      } else {
-        ToolList(model: model, items: model.choices)
+      if request.agent != true {
+        if model.choices.isEmpty && !model.accounts.contains(where: { ($0.editorTools?[request.app.id] ?? 0) > 0 }) {
+          Text("No matching tools are enabled. Review this editor’s access to continue.")
+          Button("Review Access") { model.selectEditor(request.app) }.buttonStyle(
+            StudioAction(primary: true))
+        } else {
+          ToolList(model: model, items: model.choices)
+        }
       }
     } else if let topic = model.topic {
       Button {

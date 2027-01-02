@@ -1,5 +1,14 @@
 # Neural Hub changes
 
+## Mac suite 0.2.7 · Connected tools in all four editors
+
+Update Neural Hub 0.2.0 build 21 together with OVP Studio 0.10.0 build 19, Audacity Studio 4.2.0 build 19, NeuralChroma 1.8.0 build 1.8.5 and NeuralVektor 1.2.0 build 15. Windows and Linux remain on suite 0.2.5.
+
+- Ask an editor agent to find connected tools, request media, check progress and receive a validated file. The agent works in the current document. Provider credentials stay in Hub.
+- Review paid work in Hub. Recognized lookups on trusted services run automatically. Compare estimated costs before approving one Dreamina video or a plan. Check provider history before retrying a lost result.
+- Reconnect a saved account to update its permissions without deleting it. The experimental ElevenLabs sound effect workflow needs Flows access. Provider availability, permissions and pricing formats can change.
+- OVP Studio automatically imports verified results for Trusted and Autonomous agents. Supervised agents still use review. Importing does not change the timeline.
+
 ## Mac suite 0.2.6 · Connect Agent in NeuralChroma
 
 NeuralChroma Mac 1.8.0 build 1.8.4 adds **Agent → Connect Agent…**, with setup for Codex CLI, Claude Code and other stdio MCP clients. Share one open tab with view or edit permission. Inspect layers, preview the canvas, add text and shapes, adjust layers, crop, rotate and flip. The editor rejects stale edits. Use ordinary Undo to reverse one. Switching tabs ends sharing.

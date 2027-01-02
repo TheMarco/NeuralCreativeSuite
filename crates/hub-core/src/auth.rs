@@ -21,7 +21,21 @@ pub struct SystemVault {
 impl SystemVault {
     pub fn enrolled() -> Result<Self> {
         if cfg!(debug_assertions) {
-            return Err(Error("PEER_DENIED"));
+            // Opt-in for a private, enrolled development profile only. Never
+            // use a distribution or production key in a development build.
+            if std::env::var("NEURAL_HUB_DEV_KEYCHAIN").as_deref() != Ok("1")
+                || std::env::var_os("NEURAL_HUB_DEV_ROOT").is_none()
+            {
+                return Err(Error("PEER_DENIED"));
+            }
+            let root = hub_client::platform::root().map_err(|_| Error("PEER_DENIED"))?;
+            if !root.join("enrollment.json").is_file() {
+                return Err(Error("PEER_DENIED"));
+            }
+            let suffix = hex::encode(Sha256::digest(root.as_os_str().as_encoded_bytes()));
+            return Ok(Self {
+                namespace: format!("studio.neural.hub.development.{suffix}"),
+            });
         }
         Ok(Self {
             namespace: if hub_client::platform::testing_kit() {
@@ -379,6 +393,55 @@ impl Refresh {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[cfg(debug_assertions)]
+    fn development_vault_is_opt_in_and_profile_scoped() {
+        // Only construct the namespace. Never access the user's keychain.
+        // A child isolates environment variables from concurrent vault tests.
+        const CHILD: &str = "HUB_TEST_VAULT_PROFILE";
+        if let Ok(expected) = std::env::var(CHILD) {
+            match SystemVault::enrolled() {
+                Ok(vault) => assert_eq!(vault.namespace, expected),
+                Err(e) => {
+                    assert_eq!(expected, "denied");
+                    assert_eq!(e, Error("PEER_DENIED"))
+                }
+            }
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let run = |root: &std::path::Path, opt_in: bool, expected: &str| {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "auth::tests::development_vault_is_opt_in_and_profile_scoped",
+                ])
+                .env(CHILD, expected)
+                .env("NEURAL_HUB_DEV_ROOT", root)
+                .env("NEURAL_HUB_DEV_KEYCHAIN", if opt_in { "1" } else { "0" })
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stdout)
+            );
+        };
+        for profile in ["one", "two"] {
+            let root = dir.path().join(profile);
+            run(&root, true, "denied");
+            std::fs::write(root.join("enrollment.json"), "{}").unwrap();
+            run(&root, false, "denied");
+            let canonical = root.canonicalize().unwrap();
+            let suffix = hex::encode(Sha256::digest(canonical.as_os_str().as_encoded_bytes()));
+            run(
+                &root,
+                true,
+                &format!("studio.neural.hub.development.{suffix}"),
+            );
+        }
+    }
+
     fn start() -> Attempt {
         let u = |s: &str| Url::parse(s).unwrap();
         Attempt::begin(

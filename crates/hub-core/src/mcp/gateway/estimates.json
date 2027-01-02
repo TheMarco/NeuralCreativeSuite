@@ -1,0 +1,15 @@
+{
+  "audio.elevenlabs": {
+    "creative_generate_in_flow": {
+      "kind": "audio.wav.v1",
+      "selectors": { "node_type": "sfx", "model_id": "eleven_text_to_sound_v3" },
+      "promptLimit": 450,
+      "parameters": {
+        "duration_seconds": { "type": "number", "minimum": 0.5, "maximum": 30 },
+        "prompt_influence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "loop": { "type": "boolean" }
+      },
+      "omit": ["connect_from", "flow_id", "view_state_id", "voice_id"]
+    }
+  }
+}

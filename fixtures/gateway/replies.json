@@ -1,0 +1,54 @@
+[
+  {
+    "name": "list_models",
+    "expected": {},
+    "reply": {
+      "models": [
+        {
+          "name": "Aurora",
+          "token": "canary",
+          "webUrl": "https://example.org/"
+        }
+      ]
+    }
+  },
+  {
+    "name": "start_image_job",
+    "expected": {
+      "prompt": "sky",
+      "options": {
+        "model": "Aurora",
+        "steps": 20,
+        "tones": [
+          "blue",
+          "red"
+        ]
+      }
+    },
+    "reply": {
+      "jobId": 7853399,
+      "status": "queued",
+      "authorization": "Bearer canary",
+      "webUrl": "https://example.org",
+      "images": []
+    }
+  },
+  {
+    "name": "get_job_status",
+    "expected": {
+      "jobId": 7853399
+    },
+    "reply": {
+      "status": "complete",
+      "progress": 100,
+      "resourceId": "e8ff0de0-a14f-4cdc-a18e-0058ff536fd2",
+      "webUrl": "https://example.org"
+    }
+  },
+  {
+    "name": "download_image_result",
+    "expected": {
+      "resourceId": "e8ff0de0-a14f-4cdc-a18e-0058ff536fd2"
+    }
+  }
+]

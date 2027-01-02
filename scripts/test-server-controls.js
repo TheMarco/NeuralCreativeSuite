@@ -9,6 +9,8 @@ async function checkServers(check, wait, get) {
   ];
   const account = {label:"<Sample>",id:"id",provider:"custom.http",local:true,count:1,verified:1000,mode:"none"};
   let approved,serverLost,serverVaultLocked,removed;
+  const quotes = [], renders = [];
+  let brokenQuote = false;
   let offline = true, servers = [], start, pending, cancel, registration, delayPoll, waiting, inspected, reqs = [];
   window.__TAURI__.core.invoke = async (_, {method,params}) => {
     switch(method) {
@@ -37,8 +39,37 @@ async function checkServers(check, wait, get) {
     case "servers.tools": return {account:servers[0],tools:["<plain-text>"]};
     case "servers.cancel": cancel=params.attempt; return {};
     case "servers.disconnect": servers=[]; return {};
-    case "servers.actions": if(params.id!=="r1")throw new Error("actions for wrong request"); return {actions:[{account:"remote",token:"opaque",name:"card",kind:"image.png.v1",fields:[{name:"seed",type:"string",required:true},{name:"count",type:"integer",required:false},{name:"exact",type:"boolean",required:false},{name:"style",type:"string",required:false,choices:["a","b"]}]}]};
-    case "servers.create": if(params.consent!=="once"||params.token!=="opaque"||typeof params.args.seed!=="string")throw new Error("create consent"); approved=params; return {jobId:"j1",state:"queued"};
+    case "servers.diagnostics": return params.toolId ? {schema:"<schema>"} :
+      {report:"redacted",tools:[{name:"<inert>",toolId:"safe",kind:"image.png.v1",step:"generate",enabled:["chroma"],verified:["chroma"]}]};
+    case "servers.quote":
+      if (params.consent !== "quote") throw Error("missing quote consent");
+      quotes.push(params.id);
+      if (brokenQuote && params.id === "b") return {state:"failed"};
+      return {state:"quoted",priceKind:"estimate",approvalId:"quote-" + params.id,credits:params.id==="a"?15:17,expires:Date.now()+60000};
+    case "servers.actions":
+      if (params.id === "sfx") return {actions:[{
+        account:"remote",token:"sound",name:"creative_generate_in_flow",step:"generate",kind:"audio.wav.v1",
+        structured:true,agentEntries:{},estimateOnly:true,fields:[],schemaText:'{}',proposalText:'{"prompt":"water"}',
+        reviewEstimate:{state:"quoted",priceKind:"estimate",estimateText:"4 credits · USD 0.0125",approvalId:"sound-once"}
+      }]};
+      if (params.id === "structured") return {actions:[{account:"remote",token:"schema",name:"start_image",step:"generate",kind:"image.png.v1",structured:true,agentEntries:{},proposalText:'{"options":{"steps":7,"list":["<inert>"]}}',schemaText:'{"type":"object"}',fields:[]}]};
+      if (params.id==="a" || params.id==="b") return {actions:[{account:"remote",token:"video",name:"generate_video",kind:"video.mp4.v1",videoQuote:true,agentEntries:{prompt:"shot-"+params.id},fields:[{name:"prompt",type:"string",required:true}]}]};
+      if(params.id!=="r1")throw new Error("actions for wrong request"); return {actions:[{account:"remote",token:"opaque",name:"card",kind:"image.png.v1",fields:[{name:"seed",type:"string",required:true},{name:"count",type:"integer",required:false},{name:"exact",type:"boolean",required:false},{name:"style",type:"string",required:false,choices:["a","b"]}]}]};
+    case "servers.create":
+      if (params.consent === "once" && params.token === "schema") {approved=params; return {jobId:"structured"};}
+      if (params.token === "sound") {
+        if (params.consent !== "once" || params.approvalId !== "sound-once" || params.priceKind !== "estimate" || params.args.prompt !== "water") throw Error("wrong sound approval");
+        renders.push(params.id);
+        reqs=[];
+        return {jobId:params.id};
+      }
+      if (params.token === "video") {
+        if (params.consent !== "once" || params.priceKind !== "estimate" || params.approvalId !== "quote-" + params.id || params.args.prompt !== "shot-" + params.id) throw Error("wrong shot approval");
+        renders.push(params.id);
+        reqs=reqs.filter(r=>r.id!==params.id);
+        return {jobId:params.id};
+      }
+      if(params.consent!=="once"||params.token!=="opaque"||typeof params.args.seed!=="string")throw new Error("create consent"); approved=params; return {jobId:"j1",state:"queued"};
     case "jobs.get": return {state:"ready"};
     default: return {};
     }
@@ -74,12 +105,24 @@ async function checkServers(check, wait, get) {
   fill("serverArgs","--different");
   check(!get("serverApproval").checked && btn("Run once and check").disabled,"stale program approval");
   btn("Back").click(); choose("custom.http");
+  check(!get("serverTrustReads").checked,"a custom endpoint starts untrusted");
+  get("serverTrustReads").click();
   fill("serverAddress","http://127.0.0.1:9999/");
+  check(!get("serverTrustReads").checked,"address change retained server trust");
+  get("serverTrustReads").click();
   check(!get("serverApproval").checked && btn("Connect").disabled && get("serverMode").disabled,"loopback consent");
   get("serverApproval").click();
   btn("Connect").click(); await wait();
-  check(start.local && start.mode==="none" && !start.secret && dialog.textContent.includes("<plain-text>") &&
+  check(start.trustRoutineReads && start.local && start.mode==="none" && !start.secret && dialog.textContent.includes("<plain-text>") &&
     !dialog.querySelector("plain-text"),"tool display must be plain text");
+  const workflows = dialog.querySelector(".workflows");
+  workflows.open = true; await wait();
+  check(workflows.textContent.includes("Verified in NeuralChroma") &&
+    workflows.querySelector("textarea")?.value === "redacted" && !workflows.querySelector("inert"),
+    "diagnostic report or verification missing");
+  workflows.querySelector("details").open = true; await wait();
+  check(workflows.querySelector("pre")?.textContent === "<schema>" && !workflows.querySelector("schema"),
+    "workflow schema must be plain text");
   btn("Disconnect").click(); btn("Disconnect").click(); await wait();
   check(!servers.length && !dialog.open,"disconnect failed");
   get("addServer").click(); choose("custom.http");
@@ -194,5 +237,50 @@ async function checkServers(check, wait, get) {
   detail.querySelector("button").click();await wait();
   await answer("once");
   check(approved?.args.seed==="draw" && Object.keys(approved.args).length===1,"wrong request fields");
+  reqs=[{id:"structured",app:"chroma",agent:true,state:"open",kinds:["image.png.v1"]}];
+  ui.requestId="structured";
+  await refresh(); await wait();
+  const draft=remoteList.querySelector("textarea");
+  check(draft?.readOnly && draft.value.includes("<inert>") && !remoteList.querySelector("inert"),"structured draft not read-only");
+  remoteList.querySelector("button").click(); await wait();
+  check(get("serverConsentText").textContent.includes("<inert>"),"structured values not visible in consent");
+  await answer("once");
+  check(approved.args.options.steps===7 && approved.args.options.list[0]==="<inert>","nested values changed in transit");
+  reqs=[{id:"sfx",app:"ovp",state:"open",agent:true,toolName:"creative_generate_in_flow",kinds:["audio.wav.v1"]}];
+  ui.editor="ovp"; ui.requestId="sfx";
+  await refresh(); await wait();
+  const generate=remoteList.querySelector("button");
+  check(!renders.length && !get("serverConsent").open && generate?.textContent==="Generate once" &&
+    remoteList.textContent.includes("4 credits · USD 0.0125"),"missing inline sound price or premature approval");
+  generate.click(); await wait();
+  check(!quotes.length && !get("serverConsent").open && renders.join(",")==="sfx","sound approval repeated or extra dialog shown");
+  renders.length=0;
+  reqs=[{id:"a",app:"ovp",state:"open",agent:true,toolName:"generate_video",kinds:["video.mp4.v1"]}];
+  ui.editor="ovp"; ui.requestId="a";
+  await refresh(); await wait();
+  remoteList.querySelector("button").click(); await wait();
+  const estimateText=get("serverConsentText").textContent;
+  check(!renders.length && estimateText.includes("Estimated cost for one video · 15 Dreamina credits") &&
+    estimateText.includes("rechecks") && !estimateText.includes("spending limit"),"single estimate or early paid call");
+  await answer("cancel");
+  check(!renders.length,"cancelling the estimate charged for a render");
+  remoteList.querySelector("button").click(); await wait(); await answer("once");
+  check(renders.join(",")==="a","individual approval was not bound to one estimate");
+  renders.length=0; quotes.length=0;
+  reqs=["b","a"].map(id=>({id,app:"ovp",state:"open",agent:true,planId:"plan",toolName:"generate_video",kinds:["video.mp4.v1"]}));
+  ui.editor="ovp"; ui.requestId="a";
+  await refresh(); await wait();
+  const review=()=>Array.from(remoteList.querySelectorAll("button")).find(b=>b.textContent==="Review plan…");
+  brokenQuote=true;
+  review().click(); await wait();
+  check(quotes.length===2 && !renders.length,"plan pricing required consent or sent a render");
+  check(!renders.length && !get("serverConsent").open,"unpriced plan allowed");
+  brokenQuote=false;
+  review().click(); await wait();
+  check(!renders.length && get("serverConsentText").textContent.includes("shot-b") && get("serverConsentText").textContent.includes("Estimated total · 32 Dreamina credits"),"incorrect estimate or early paid call");
+  await answer("cancel");
+  check(!renders.length,"cancel sent paid calls");
+  review().click(); await wait(); await answer("once");
+  check(renders.join(",")==="a,b","plan did not submit each shot once");
   reqs=[]; await refresh();
 }

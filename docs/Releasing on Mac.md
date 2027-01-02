@@ -10,7 +10,7 @@ The signed release helper reads an Ed25519 key from the login Keychain. It signs
 
 ## Prepare inputs
 
-Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac-0.2.6` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
+Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac-0.2.7` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
 
 1. Build the four native runtimes using their own locked dependencies and the [Mac build notes](HANDOFF.md#rebuild-the-mac-suite). Put the four complete, locally signed editor bundles in `$NEURAL_RELEASE_WORK/RuntimeBases`. Use matching engine builds, icons, licenses and deployment targets. The release script makes its own copies and omits Vektor's optional Inkscape converter.
 2. Build OVP Studio's site in its checkout with `python3 website/build.py`. Regenerate the other editor manuals in their repositories if needed.
@@ -23,6 +23,10 @@ python3 website/verify.py
 ```
 
 Confirm the app and installer version numbers, build numbers, deployment floors, signed key pin and the release tag before starting. Use a new build number for changed executables. For the next version, update the suite version and asset links in the release script, shell bundle metadata, website builder, site templates and download tests together.
+
+### Editor agent tools in suite 0.2.7
+
+Verify the four previous signed and stapled runtime bundles and stage them under Products/Editors. Rebuild the SDK, Hub and all four editor clients. The Vektor build also refreshes its JavaScript bridge and tool schema. Rebuild the embedded manuals and reissue all five installers. Verify the agents against the local provider replay before publishing. Keep the Windows and Linux channel on 0.2.5.
 
 ### NeuralChroma local MCP in suite 0.2.6
 

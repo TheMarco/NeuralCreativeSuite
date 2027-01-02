@@ -154,7 +154,7 @@ fn provider_grants_remain_scoped_to_the_requested_directory_access() {
         ("audio.suno", "api:v0 visuals"),
         ("audio.suno", "offline_access visuals api:v0"),
         ("chroma.higgsfield", "offline_access openid"),
-        ("audio.elevenlabs", "user_read"),
+        ("audio.elevenlabs", "flows user_read"),
         ("chroma.magnific", "mcp:custom-audience openid"),
         (
             "chroma.magnific",
@@ -177,7 +177,8 @@ fn provider_grants_remain_scoped_to_the_requested_directory_access() {
         ("chroma.magnific", "openid mcp:custom-audience visuals"),
         ("chroma.scenario", "profile projects:write"),
         ("chroma.replicate", "profile email"),
-        ("audio.elevenlabs", "user_read text_to_speech"),
+        ("audio.elevenlabs", "user_read"),
+        ("audio.elevenlabs", "flows user_read convai_write"),
         ("chroma.magnific", "openid"),
         ("chroma.magnific", "openid profile email offline_access"),
         (
@@ -254,9 +255,9 @@ pub(in crate::mcp) async fn directory_grant(p: &Profile) -> (Credential, i64) {
         "chroma.huggingface" => "openid read-mcp",
         "chroma.scenario" | "chroma.replicate" | "chroma.bfl" => "",
         "chroma.magnific" => "mcp:custom-audience openid",
-        "audio.elevenlabs" => "user_read",
+        "audio.elevenlabs" => "flows user_read",
         "audio.suno" => "api:v0",
-        "dreamina.remote" => "canvas:mcp:read",
+        "dreamina.remote" => "canvas:mcp:read canvas:mcp:write",
         "custom.http" => "",
         _ => panic!("Unreviewed browser connection {}", p.id),
     };

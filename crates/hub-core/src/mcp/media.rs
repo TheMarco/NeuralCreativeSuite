@@ -164,6 +164,86 @@ fn candidates(v: &Value, kind: &str, depth: u8, out: &mut Vec<Source>) {
         }
     }
 }
+// Signed download URLs often lack file extensions. Prefer a completed,
+// explicitly typed result to any dashboard, thumbnail or preview. Delivery
+// still goes through the public-address checks and the full file decoder.
+fn completed_links(v: &Value, kind: &str) -> Vec<Source> {
+    let mut found = Vec::new();
+    if v["structuredContent"].is_object() && v["structuredContent"]["all_completed"] != true {
+        return found;
+    }
+    let Some(body) = gateway::body(v) else {
+        return found;
+    };
+    if body["all_completed"] != true || body["has_failures"] == true || v["isError"] == true {
+        return found;
+    }
+    let tag = match kind {
+        "audio.wav.v1" => "audio",
+        "video.mp4.v1" => "video",
+        "image.png.v1" => "image",
+        _ => return found,
+    };
+    for (collection, fields) in [
+        (
+            "generation_links",
+            &["download_url", "fallback_download_url"][..],
+        ),
+        ("media", &["master_url"][..]),
+    ] {
+        for item in body[collection].as_array().into_iter().flatten().take(32) {
+            if item["kind"] != tag {
+                continue;
+            }
+            for key in fields {
+                if item[*key]
+                    .as_str()
+                    .is_some_and(|s| s.starts_with("https://"))
+                {
+                    candidates(&item[*key], kind, 0, &mut found);
+                }
+            }
+        }
+    }
+    found
+}
+pub(super) fn has_artifact(v: &Value, kind: &str) -> bool {
+    if !completed_links(v, kind).is_empty() {
+        return true;
+    }
+    let mut found = vec![];
+    candidates(v, kind, 0, &mut found);
+    found.iter().any(|src| match src {
+        Source::Inline(_) => true,
+        Source::Link(url) => {
+            let path = url
+                .split(['?', '#'])
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            matches!(
+                path.rsplit('.').next(),
+                Some("mp4" | "wav" | "mp3" | "svg" | "png" | "jpg" | "jpeg" | "webp")
+            ) || [
+                "image_url",
+                "audio_url",
+                "video_url",
+                "svg_url",
+                "downloadUrl",
+                "download_url",
+            ]
+            .iter()
+            .any(|k| v["structuredContent"][k] == *url)
+        }
+    })
+}
+pub(super) fn has_candidates(v: &Value, kind: &str) -> bool {
+    let mut found = completed_links(v, kind);
+    if found.is_empty() {
+        candidates(v, kind, 0, &mut found);
+    }
+    !found.is_empty()
+}
 pub(super) async fn product(
     v: &Value,
     kind: &'static str,
@@ -173,8 +253,10 @@ pub(super) async fn product(
     if v["isError"] == true {
         return Err(Error("PROVIDER_ERROR"));
     }
-    let mut found = vec![];
-    candidates(v, kind, 0, &mut found);
+    let mut found = completed_links(v, kind);
+    if found.is_empty() {
+        candidates(v, kind, 0, &mut found);
+    }
     let priority = |s: &Source| match s {
         Source::Inline(_) => 0,
         Source::Link(url) => {

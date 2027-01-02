@@ -422,11 +422,20 @@ mod providers;
 
 #[tokio::test]
 async fn independent_editors_share_one_unknown_server_and_review_only_their_media() {
+    exercise_editor_intake(false).await
+}
+
+#[tokio::test]
+async fn agent_provider_round_trip_requires_exact_approval_and_document() {
+    exercise_editor_intake(true).await
+}
+async fn exercise_editor_intake(agent: bool) {
     use base64::{engine::general_purpose::STANDARD, Engine};
     use std::io::Read;
     let (_d, db) = database(true);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let config = call_url(&listener);
+    let mut config = call_url(&listener);
+    config["trustRoutineReads"] = json!(agent);
     let fake = tokio::spawn(async move {
         let mut calls = vec![];
         while calls.len() < 4 {
@@ -437,12 +446,19 @@ async fn independent_editors_share_one_unknown_server_and_review_only_their_medi
                     json!({"serverInfo":{"name":"Mixed studio","version":"1"},"capabilities":{"tools":{}}})
                 }
                 "tools/list" => {
-                    let tools=["creative_generate_speech","textToVideo","generate_image","unlisted_brush","delete_audio","list_images"].iter().map(|name|{
+                    let mut tools=["creative_generate_speech","textToVideo","generate_image","unlisted_brush","delete_audio","list_images"].iter().map(|name|{
                         let mut tool=json!({"name":name,"description":"untrusted text","inputSchema":{"type":"object","required":["prompt"],"properties":{"prompt":{"type":"string"},"secret":{"type":"string","default":"do not forward"}}}});
                         if *name=="unlisted_brush"{tool["outputSchema"]=json!({"type":"object","properties":{"data":{"type":"string","contentMediaType":"image/svg+xml"}}});}
                         tool
                     }).collect::<Vec<_>>();
+                    if agent {
+                        tools.push(json!({"name":"list_models","inputSchema":{"type":"object","properties":{}}}));
+                    }
                     json!({"tools":tools})
+                }
+                "tools/call" if agent && p["params"]["name"] == "list_models" => {
+                    assert_eq!(p["params"]["arguments"], json!({}));
+                    json!({"structuredContent":{"models":[{"name":"Atlas"}]}})
                 }
                 "tools/call" => {
                     assert_eq!(p["params"]["arguments"], json!({"prompt":"fixture"}));
@@ -508,17 +524,109 @@ async fn independent_editors_share_one_unknown_server_and_review_only_their_medi
                 .unwrap()
                 .value
         };
-        let offer = request(
-            "composer.open",
-            json!({"localContextId":id(),"acceptedKinds":["image.png.v1","svg.v1","audio.wav.v1","video.mp4.v1"],"inputIds":[]}),
-        );
+        let context = id();
+        let call =
+            |name: &str, args: Value| json!({"name":name,"context":context,"arguments":args});
+        let reject = |p: Value| {
+            assert!(db
+                .lock()
+                .unwrap()
+                .request(app, "session", "agent.invoke", &p)
+                .is_err())
+        };
+        let offer = if agent {
+            let providers = request("agent.invoke", call("hub_list_providers", json!({})));
+            assert_eq!(providers["providers"][0]["providerId"], *account);
+            let tools = request(
+                "agent.invoke",
+                call("hub_list_tools", json!({"providerId":account})),
+            );
+            let rows = tools["tools"].as_array().unwrap();
+            assert_eq!(rows.len(), if app == "ovp" { 6 } else { 2 });
+            let step = |name: &str| {
+                rows.iter()
+                    .find(|v| v["kind"] == kind && v["step"] == name)
+                    .unwrap()
+            };
+            let lookup = step("catalog");
+            assert_eq!(lookup["approval"], "automatic", "{app}");
+            let lookup_call = call(
+                "hub_execute_tool",
+                json!({"toolId":lookup["toolId"],"requestId":id(),"arguments":{}}),
+            );
+            let receipt = request("agent.invoke", lookup_call);
+            assert_eq!(receipt["state"], "queued", "{app}");
+            timeout(Duration::from_secs(1), session.automatic_requested())
+                .await
+                .unwrap();
+            session.process_automatic(db.clone()).unwrap();
+            let poll = call("hub_job_status", json!({"jobId":receipt["jobId"]}));
+            let result = timeout(Duration::from_secs(5), async {
+                loop {
+                    let status = request("agent.invoke", poll.clone());
+                    if !matches!(status["state"].as_str(), Some("queued" | "dispatching")) {
+                        break status;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(result["state"], "completed", "{app} {result}");
+            assert_eq!(result["result"]["models"][0]["name"], "Atlas");
+            let t = step("generate");
+            assert_eq!(t["approval"], "once", "{app}");
+            let schema = request(
+                "agent.invoke",
+                call("hub_get_tool_schema", json!({"toolId":t["toolId"]})),
+            );
+            assert_eq!(schema["inputSchema"]["required"], json!(["prompt"]));
+            assert!(!schema.to_string().contains("secret"));
+            let args =
+                json!({"toolId":t["toolId"],"requestId":id(),"arguments":{"prompt":"fixture"}});
+            let mut bad = args.clone();
+            bad["arguments"]["secret"] = json!("no");
+            reject(call("hub_execute_tool", bad));
+            let mut injected = args.clone();
+            injected["consent"] = json!("once");
+            reject(call("hub_execute_tool", injected));
+            let run = call("hub_execute_tool", args);
+            let result = request("agent.invoke", run.clone());
+            assert_eq!(result["state"], "awaitingApproval");
+            let manager = db
+                .lock()
+                .unwrap()
+                .request("manager", "session", "state.snapshot", &json!({}))
+                .unwrap()
+                .value;
+            assert!(manager["requests"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|o| o["id"] == result["jobId"] && o["agent"] == true));
+            assert_eq!(request("agent.invoke", run.clone()), result);
+            let mut changed = run;
+            changed["arguments"]["arguments"]["prompt"] = json!("changed");
+            reject(changed);
+            let job = json!({"jobId":result["jobId"]});
+            reject(call("hub_import_result", job.clone()));
+            let mut other = call("hub_job_status", job);
+            other["context"] = json!(id());
+            reject(other);
+            json!({"id":result["jobId"]})
+        } else {
+            request(
+                "composer.open",
+                json!({"localContextId":id(),"acceptedKinds":["image.png.v1","svg.v1","audio.wav.v1","video.mp4.v1"],"inputIds":[]}),
+            )
+        };
         let params = json!({"id":offer["id"]});
         let actions = session
             .request(db.clone(), "servers.actions", params.clone())
             .await
             .unwrap();
         let list = actions["actions"].as_array().unwrap();
-        assert_eq!(list.len(), if app == "ovp" { 3 } else { 1 });
+        assert_eq!(list.len(), if !agent && app == "ovp" { 3 } else { 1 });
         let action = list.iter().find(|act| act["kind"] == kind).unwrap();
         assert_eq!(action["fields"].as_array().unwrap().len(), 1);
         let mut create = json!({"id":offer["id"],"account":account,"token":action["token"],"args":{"prompt":"fixture"}});
@@ -527,6 +635,15 @@ async fn independent_editors_share_one_unknown_server_and_review_only_their_medi
             .await
             .is_err());
         create["consent"] = json!("once");
+        if agent {
+            assert_eq!(action["agentEntries"], json!({"prompt":"fixture"}));
+            let mut altered = create.clone();
+            altered["args"]["prompt"] = json!("changed");
+            assert_eq!(
+                session.request(db.clone(), "servers.create", altered).await,
+                Err(Error("POLICY_DENIED"))
+            );
+        }
         if app == "ovp" {
             video_token = action["token"].clone();
         } else {
@@ -571,6 +688,27 @@ async fn independent_editors_share_one_unknown_server_and_review_only_their_medi
             request("jobs.get", json!({"jobId":job["jobId"]}))
         );
         assert_eq!(status["output"]["kind"], kind);
+        let inbox = request("state.snapshot", json!({}));
+        let visible = inbox["requests"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|o| o["id"] == offer["id"]);
+        assert_eq!(
+            visible, !agent,
+            "manual inbox must not consume a document's job"
+        );
+        if agent {
+            for name in ["hub_job_status", "hub_import_result"] {
+                let result = request("agent.invoke", call(name, json!({"jobId":offer["id"]})));
+                assert_eq!(
+                    result,
+                    json!({"jobId":offer["id"],"state":"ready","error":null,
+                        "kind":kind,"step":"generate","name":action["name"],"planId":null,
+                        "approval":"once","approvalReason":"possibleCharge"})
+                );
+            }
+        }
         assert_eq!(status["artifact"]["contentType"], mime);
         last_asset = field(&status["artifact"], "id").unwrap().into();
         let ticket = request("artifacts.open", json!({"artifactId":last_asset}));
@@ -600,7 +738,15 @@ async fn independent_editors_share_one_unknown_server_and_review_only_their_medi
 
 #[tokio::test]
 async fn one_account_per_run_and_revoke_during_processing() {
-    for mode in ["disconnect", "grant", "schema", "offline", "lost"] {
+    for mode in [
+        "disconnect",
+        "grant",
+        "schema",
+        "offline",
+        "lost",
+        "prose",
+        "invalid_file",
+    ] {
         let (_d, db) = database(true);
         let mut session = DirectorySession::default();
         let mut inputs = vec![];
@@ -622,6 +768,22 @@ async fn one_account_per_run_and_revoke_during_processing() {
                         }
                         "tools/call" => {
                             started.send(()).unwrap();
+                            if mode == "prose" || mode == "invalid_file" {
+                                let text = if mode == "prose" {
+                                    "Accepted queue 15"
+                                } else {
+                                    "data:audio/wav;base64,QUJDRA=="
+                                };
+                                let reply = json!({"jsonrpc":"2.0","id":p["id"],"result":{"content":[{"type":"text","text":text}]}});
+                                send(
+                                    s,
+                                    200,
+                                    "Content-Type: application/json\r\n",
+                                    &reply.to_string(),
+                                )
+                                .await;
+                                return;
+                            }
                             if mode == "lost" {
                                 return;
                             }
@@ -721,9 +883,12 @@ async fn one_account_per_run_and_revoke_during_processing() {
             "{mode} {status}"
         );
         assert!(status["artifact"].is_null());
-        if mode == "lost" {
+        if matches!(mode, "lost" | "prose" | "invalid_file") {
             let snapshot = req("manager", "state.snapshot", json!({}));
             assert_eq!(snapshot["jobs"][0]["state"], "outcome_unknown");
+            if mode == "invalid_file" {
+                assert_eq!(snapshot["jobs"][0]["error"], "RESULT_UNAVAILABLE");
+            }
         }
         if mode == "schema" {
             assert!(call.try_recv().is_err());

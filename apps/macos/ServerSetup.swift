@@ -111,7 +111,9 @@ struct ServerSetup: View {
               .keyboardShortcut(.defaultAction).disabled(flow.clientID.isEmpty)
           }
         } else if let item = flow.account, let p = flow.profile {
-          if item.canReconnect {
+          // A working directory can still have an insufficient OAuth grant
+          // for a creative tool. Reconnect the selected account in place.
+          if item.canReconnect || ((p.editable || item.mode == "oauth") && item.checking != true) {
             Button(item.local ? "Review Again…" : "Reconnect…") {
               flow.select(p, replacing: item)
             }.buttonStyle(StudioAction())
@@ -207,6 +209,7 @@ private struct ProviderForm: View {
             .textFieldStyle(.roundedBorder).accessibilityLabel("MCP server URL")
             .onChange(of: flow.address) { _, _ in
               flow.approved = false
+              flow.trustRoutineReads = false
               flow.message = nil
               if flow.local { flow.mode = "none" }
             }
@@ -217,6 +220,10 @@ private struct ProviderForm: View {
           )
           .font(.callout).foregroundStyle(StudioTheme.secondary).fixedSize(
             horizontal: false, vertical: true)
+          Toggle("Trust this server for free lookups", isOn: $flow.trustRoutineReads)
+            .toggleStyle(.checkbox)
+          Text("Enable only if catalog searches, price checks, status checks and downloads are free and leave existing work unchanged. Hub can then run those steps automatically.")
+            .font(.callout).foregroundStyle(StudioTheme.secondary).fixedSize(horizontal: false, vertical: true)
         }
       } else {
         LabeledContent("Server") {
@@ -269,7 +276,9 @@ private struct ProviderForm: View {
           Text(
             "Choose Sign In with Browser, sign in to \(profile.name) and review the permissions. Return here to see the tools available to your account."
           )
-          if profile.id == "chroma.higgsfield" {
+          if profile.id == "dreamina.remote" {
+            Text("Dreamina needs canvas read and write access to create and retrieve media. Hub asks before creating a canvas and again before rendering a quoted video.")
+          } else if profile.id == "chroma.higgsfield" {
             Text("Use your Higgsfield account here. Developer API keys are for a separate service.")
           } else if profile.id == "chroma.replicate" {
             Text("Replicate may ask for your API token on its own page. Return to Hub after you approve access.")
@@ -422,6 +431,7 @@ private struct ServerDetails: View {
         ? "Saved on this Mac. Sign in again when this permission expires." : "Saved on this Mac", systemImage: "lock.shield")
     }
     if let host = account.host { LabeledContent("Server", value: host) }
+    if !profile.google { GatewayInspector(model: flow.model, account: account).id(account.id) }
     LabeledContent(
       "Connection",
       value: profile.modeName(account.mode) + (account.revision.isEmpty ? "" : "  ·  MCP " + account.revision)
@@ -452,7 +462,7 @@ private struct ServerDetails: View {
     if account.count > 6 {
       HubSearch(title: "Find a tool", text: $flow.toolSearch)
     }
-    StudioSection("Last verified tool list  ·  " + account.toolCount) {
+    StudioSection("Last checked tool list  ·  " + account.toolCount) {
       let names = flow.tools.filter {
         flow.toolSearch.isEmpty || $0.localizedCaseInsensitiveContains(flow.toolSearch)
       }

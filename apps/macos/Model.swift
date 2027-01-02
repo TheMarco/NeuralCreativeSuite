@@ -57,12 +57,21 @@ struct Connection: Identifiable, Decodable {
 struct Job: Decodable, Identifiable {
   let jobId, state, operation: String
   let error, delivery: String?
+  var providerCode: Int? = nil
+  var toolName, step, planId: String?
+  var parameter: String? = nil
   var additionalResults: Bool? = nil
   var statusLabel: String {
+    if error == "DREAMINA_SUBMISSION_REJECTED" {
+      let code = providerCode.map { " (code \($0))" } ?? ""
+      let field = parameter == "clientRequestId" ? " Hub manages the request ID." : (parameter.map { " Field “\($0)”." } ?? "")
+      return "Dreamina rejected the video submission\(code).\(field) Check Dreamina history before retrying."
+    }
     if let error { return HubFailure(code: error).localizedDescription }
     if state == "outcome_unknown" { return "Outcome unknown · Check provider history" }
     if additionalResults == true && delivery == nil { return "First result ready · Check provider for more" }
     switch delivery {
+    case "completed": return "Step completed"
     case "delivered": return "Imported in OVP Studio"
     case "offered": return "Waiting for OVP Studio"
     case "received": return "Received"
@@ -75,6 +84,8 @@ struct Job: Decodable, Identifiable {
   var id: String { jobId }
 }
 struct Request: Identifiable, Decodable {
+  let agent: Bool?
+  var planId, step, toolName: String?
   let id, state: String
   let app: Editor
   let kinds: [String]
@@ -356,11 +367,17 @@ struct Submission: Identifiable {
             if let current = snapshot.jobs.first(where: { $0.id == job }) {
               let status = current.state
               if status == "ready" {
+                if current.delivery == "completed" { completion = "Step completed. The editor agent can use the result."; return }
                 completion = "Ready to review in " + dest.app.name + "." + (current.additionalResults == true ? " Hub returned the first compatible file. Check the provider for additional results." : "")
                 return
               }
               if !["queued", "dispatching", "running"].contains(status) {
-                throw HubFailure(code: status == "outcome_unknown" ? "OUTCOME_UNKNOWN" : current.error ?? "REQUEST_ENDED")
+                if current.error == "DREAMINA_SUBMISSION_REJECTED" {
+                  completion = nil
+                  error = current.statusLabel
+                  return
+                }
+                throw HubFailure(code: current.error ?? (status == "outcome_unknown" ? "OUTCOME_UNKNOWN" : "REQUEST_ENDED"))
               }
             }
             try await Task.sleep(for: .milliseconds(400))

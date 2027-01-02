@@ -269,8 +269,8 @@ private struct Activity: View {
             Image(systemName: job.app.symbol).font(.title2).frame(width: 30).foregroundStyle(
               .secondary)
             VStack(alignment: .leading, spacing: 3) {
-              Text(Operation.named(job.operation)?.name ?? "Unknown operation").font(.headline)
-              Text(job.app.name + " · " + job.id.prefix(8)).foregroundStyle(.secondary)
+              Text(verbatim: job.toolName ?? Operation.named(job.operation)?.name ?? "Provider request").font(.headline)
+              Text([job.app.name, job.step?.capitalized, job.planId.map { "Plan " + $0.prefix(6) } ?? String(job.id.prefix(8))].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
             }
             Spacer()
             Text(job.statusLabel)

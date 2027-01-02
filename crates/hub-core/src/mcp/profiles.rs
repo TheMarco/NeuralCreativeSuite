@@ -129,7 +129,12 @@ impl Profile {
             "dreamina.remote" => {
                 p.name = "Dreamina";
                 p.address = "https://www.dreamina.com/mcp";
-                oauth("https://dreamina.capcut.com", "canvas:mcp:read");
+                // Creating a private canvas and rendering require write access.
+                // Team access is separate and is never requested.
+                oauth(
+                    "https://dreamina.capcut.com",
+                    "canvas:mcp:read canvas:mcp:write",
+                );
                 (
                     "dreamina.remote",
                     "AI images and video",
@@ -149,7 +154,9 @@ impl Profile {
             "audio.elevenlabs" => {
                 p.name = "ElevenLabs";
                 p.address = "https://api.elevenlabs.io/v1/mcp";
-                oauth("https://api.us.elevenlabs.io", "user_read");
+                // The directory is visible with user_read alone, but model
+                // schemas, one-shot effects and their results use Flows.
+                oauth("https://api.us.elevenlabs.io", "flows user_read");
                 (
                     "audio.elevenlabs",
                     "Speech, voices and sound effects",

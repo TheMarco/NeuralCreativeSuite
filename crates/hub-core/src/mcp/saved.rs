@@ -57,6 +57,8 @@ struct Record {
     label: String,
     mode: String,
     endpoint: String,
+    #[serde(default)]
+    trust_reads: bool,
     value: String,
     expires: Option<i64>,
     refresh: Option<oauth::RefreshGrant>,
@@ -86,17 +88,27 @@ fn seal(key: &[u8], account: &str, rev: &str, c: &Config) -> Result<Vec<u8>> {
         label: c.label.clone(),
         mode: c.mode.clone(),
         endpoint: c.endpoint.as_ref().ok_or(BAD)?.to_string(),
+        trust_reads: c.trust_reads,
         value: c.credential.as_ref().ok_or(BAD)?.stored().to_owned(),
         expires: c.expires,
         refresh: c.refresh.clone(),
     };
-    let mut data = Zeroizing::new(serde_json::to_vec(&record)?);
+    protect(key, aad(account, rev), &record)
+}
+
+// The associated data separates credential records from workflow receipts.
+pub(super) fn protect(
+    key: &[u8],
+    binding: aead::Aad<String>,
+    record: &impl serde::Serialize,
+) -> Result<Vec<u8>> {
+    let mut data = Zeroizing::new(serde_json::to_vec(record)?);
     let mut nonce = [0; 12];
     SystemRandom::new().fill(&mut nonce).map_err(|_| LOCKED)?;
     cipher(key)?
         .seal_in_place_append_tag(
             aead::Nonce::assume_unique_for_key(nonce),
-            aad(account, rev),
+            binding,
             &mut *data,
         )
         .map_err(|_| LOCKED)?;
@@ -105,17 +117,25 @@ fn seal(key: &[u8], account: &str, rev: &str, c: &Config) -> Result<Vec<u8>> {
     Ok(output)
 }
 
-fn unseal(key: &[u8], account: &str, rev: &str, sealed: Vec<u8>) -> Result<Config> {
+pub(super) fn unprotect<T: serde::de::DeserializeOwned>(
+    key: &[u8],
+    binding: aead::Aad<String>,
+    sealed: Vec<u8>,
+) -> Result<T> {
     let mut data = Zeroizing::new(sealed);
     let (nonce, body) = data.split_at_mut_checked(12).ok_or(LOCKED)?;
     let plain = cipher(key)?
         .open_in_place(
             aead::Nonce::try_assume_unique_for_key(nonce).map_err(|_| LOCKED)?,
-            aad(account, rev),
+            binding,
             body,
         )
         .map_err(|_| LOCKED)?;
-    let mut r: Record = serde_json::from_slice(plain)?;
+    Ok(serde_json::from_slice(plain)?)
+}
+
+fn unseal(key: &[u8], account: &str, rev: &str, sealed: Vec<u8>) -> Result<Config> {
+    let mut r: Record = unprotect(key, aad(account, rev), sealed)?;
     let profile = Profile::reviewed(&r.provider)?;
     let endpoint = net::address(&r.endpoint, false)?;
     if !profile.modes.contains(&r.mode.as_str())
@@ -134,6 +154,7 @@ fn unseal(key: &[u8], account: &str, rev: &str, sealed: Vec<u8>) -> Result<Confi
         return Err(BAD);
     }
     Ok(Config {
+        trust_reads: r.trust_reads && profile.id == "custom.http",
         profile,
         endpoint: Some(endpoint),
         label: r.label.clone(),
@@ -211,7 +232,7 @@ enum Change {
 type SavedTask = JoinHandle<Result<Change>>;
 #[derive(Default)]
 pub(super) struct Session {
-    key: Option<Secret>,
+    pub(super) key: Option<Secret>,
     opening: Option<JoinHandle<Result<Secret>>>,
     locked: bool,
     missing: bool,
@@ -498,6 +519,7 @@ impl DirectorySession {
                 self.saved.tasks.insert(name.clone(), tokio::spawn(task));
             }
         }
+        self.publish(&db)?;
         self.snapshot(value)?;
         if let Some(rows) = value["servers"].as_array_mut() {
             for row in rows {
@@ -607,6 +629,16 @@ mod tests {
             .is_err());
     }
 
+    #[test]
+    fn custom_read_trust_is_bound_to_the_remembered_account() {
+        let mut c = saved_token();
+        let key = [14; 32];
+        assert!(!c.trust_reads);
+        c.trust_reads = true;
+        let sealed = seal(&key, "a", "r", &c).unwrap();
+        assert!(unseal(&key, "a", "r", sealed.clone()).unwrap().trust_reads);
+        assert!(unseal(&key, "b", "r", sealed).is_err());
+    }
     #[tokio::test]
     async fn rotation_retains_directory_then_disconnect_wins_over_pending_work() {
         let (_dir, db) = crate::mcp::tests::database(false);

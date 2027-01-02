@@ -34,7 +34,7 @@ struct HubFailure: LocalizedError {
     case "INVALID_LABEL": return "Enter a short name for this connection, up to 60 characters."
     case "SCOPE_REQUIRED":
       return
-        "The service refused access. Check that this account can use the service in the selected workspace."
+        "The service refused access. Choose Reconnect to review permissions and check your workspace access."
     case "OAUTH_SCOPE_MISMATCH":
       return
         "The service returned different permissions than Hub requested. Hub didn’t save the connection. Try signing in again or choose another sign-in method."
@@ -94,7 +94,13 @@ struct HubFailure: LocalizedError {
     case "CONFLICT": return "This item changed. Refresh before continuing."
     case "RATE_LIMITED": return "The service is busy. Wait before making another request."
     case "SCHEMA_CHANGED":
-      return "The service changed its response. A compatible update is required."
+      return "This tool changed. Check the connection again and refresh the editor’s list of tools."
+    case "USE_DREAMINA_PROFILE": return "Choose Dreamina in Connections to use its pricing and approval controls."
+    case "REFERENCE_EXPIRED": return "This result is no longer available in this document. Check the provider’s history before generating again."
+    case "QUOTE_EXPIRED", "QUOTE_REQUIRED": return "Review a current provider quote before rendering."
+    case "QUOTE_CHANGED": return "The estimate changed. Hub stopped the request. Review a new estimate before generating."
+    case "QUOTE_MISMATCH", "UNVERIFIED_QUOTE": return "Hub couldn’t verify the estimate for these settings. Check the provider’s history before trying again."
+    case "DREAMINA_REJECTED": return "Dreamina declined the request. Check the account, model and settings. See Connections for diagnostics."
     case "PROVIDER_TIMEOUT": return "The provider did not respond in time. Check its history before trying again."
     case "OUTCOME_UNKNOWN": return "The provider may have processed this request. Check its history before trying again to avoid a second charge."
     case "INVALID_ARTIFACT", "UNSUPPORTED_OUTPUT", "RESULT_UNAVAILABLE":

@@ -69,6 +69,7 @@ struct ServerAccount: Identifiable, Decodable {
   let count: Int
   let expired, local, legacy: Bool
   let remembered, saveFailed, checking, renewable: Bool?
+  var trustRoutineReads: Bool? = nil
   var time: String {
     guard verified > 0 else { return "Awaiting check" }
     return Date(timeIntervalSince1970: Double(verified) / 1000).formatted(

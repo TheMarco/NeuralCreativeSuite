@@ -9,6 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 pub struct Hub {
+    pub(crate) agent: mcp::AgentDirectory,
     pub(crate) db: Connection,
     pub(crate) boot: String,
     pub(crate) navigation: Option<(Instant, String, &'static str)>,
@@ -81,13 +82,34 @@ impl Hub {
             "CREATE TABLE IF NOT EXISTS media_sources(job TEXT PRIMARY KEY,account TEXT NOT NULL)",
         )?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS remembered_servers(id TEXT PRIMARY KEY, revision TEXT NOT NULL, sealed BLOB NOT NULL)")?;
+        // No prompts, raw results, provider job IDs or URLs in the activity history.
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS agent_plans(
+            id TEXT PRIMARY KEY,app TEXT NOT NULL,context TEXT NOT NULL,request TEXT NOT NULL,digest TEXT NOT NULL,UNIQUE(app,request));
+            CREATE TABLE IF NOT EXISTS agent_steps(offer TEXT PRIMARY KEY,account TEXT NOT NULL,plan TEXT,
+            tool TEXT NOT NULL,kind TEXT NOT NULL,step TEXT NOT NULL,fingerprint TEXT NOT NULL,created INTEGER NOT NULL);
+            CREATE INDEX IF NOT EXISTS gateway_account ON agent_steps(account,fingerprint);
+            CREATE TABLE IF NOT EXISTS agent_policy(offer TEXT PRIMARY KEY REFERENCES agent_steps(offer) ON DELETE CASCADE,
+               approval TEXT NOT NULL, reason TEXT NOT NULL, error TEXT);
+            CREATE TABLE IF NOT EXISTS agent_receipts(
+              offer TEXT PRIMARY KEY REFERENCES agent_steps(offer) ON DELETE CASCADE,
+              account TEXT NOT NULL REFERENCES remembered_servers(id) ON DELETE CASCADE,
+              expires INTEGER NOT NULL, sealed BLOB NOT NULL);
+")?;
+        // Retain only scope and idempotency hashes. Unapproved inputs live in memory.
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS agent_requests(
+            offer TEXT PRIMARY KEY, app TEXT NOT NULL, context TEXT NOT NULL,
+            request TEXT NOT NULL, digest TEXT NOT NULL, UNIQUE(app,request));
+            CREATE INDEX IF NOT EXISTS gateway_document ON agent_requests(app,context);
+            UPDATE offers SET state='cancelled' WHERE state='open' AND id IN (SELECT offer FROM agent_requests);")?;
         tx.execute("UPDATE jobs SET status=CASE WHEN status='queued' THEN 'failed' ELSE 'outcome_unknown' END,revision=revision+1,updated_ms=? WHERE status IN ('queued','dispatching','running','validating','cancel_requested')",[now()])?;
         tx.execute("UPDATE offers SET state='failed' WHERE state='queued'", [])?;
+        tx.execute("DELETE FROM agent_receipts WHERE expires<=?", [now()])?;
         tx.commit()?;
         let hub = Self {
             db,
             spool,
             boot: id(),
+            agent: Default::default(),
             navigation: None,
             plans: HashMap::new(),
             tickets: HashMap::new(),
@@ -178,7 +200,26 @@ impl Hub {
         tx.execute("UPDATE jobs SET status='cancelled',revision=revision+1,updated_ms=? WHERE connection=? AND app=? AND status IN ('queued','dispatching')",params![now(),cn,app])?;
         tx.execute("UPDATE offers SET state='cancelled' WHERE job IN (SELECT id FROM jobs WHERE app=? AND connection=?) AND state IN ('ready','queued')",params![app,cn])?;
         tx.execute("UPDATE offers SET state='cancelled' WHERE state='ready' AND job IN (SELECT h.job FROM handoffs h JOIN jobs j ON j.id=h.source AND j.app=h.origin WHERE h.origin=? AND j.connection=?)",params![app,cn])?;
+        // Re-enabling a grant must not revive a prior document's proposals
+        // or encrypted provider receipts.
+        let mut withdrawn = vec![];
+        if !enabled {
+            tx.execute("DELETE FROM agent_receipts WHERE offer IN (SELECT o.id FROM offers o JOIN jobs j ON j.id=o.job WHERE j.connection=? AND o.app=?)",params![cn,app])?;
+            let operation: String = tx.query_row(
+                "SELECT endpoint_binding FROM connections WHERE id=?",
+                [cn],
+                |row| row.get(0),
+            )?;
+            if let Some(op) = catalog::DELIVERIES.iter().find(|op| op.id == operation) {
+                withdrawn=tx.prepare("UPDATE offers SET state='cancelled' WHERE state='open' AND app=? AND id IN (SELECT offer FROM agent_steps WHERE kind=?) RETURNING id")?
+                    .query_map(params![app,op.kind],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            }
+        }
         tx.commit()?;
+        for offer in withdrawn {
+            self.agent.pending.remove(&offer);
+            self.agent.dismiss(&offer);
+        }
         self.tickets.retain(|_, t| t.app != app);
         Ok(json!({"epoch":epoch+1}))
     }
@@ -266,7 +307,11 @@ impl Hub {
         if !plan.op.local() && !self.online() {
             return Err(Error("OFFLINE"));
         }
-        let confirm = !plan.op.local() && !self.remembered(app, &cn);
+        // Only a broker-classified helper proposal can use the existing grant
+        // without a per-call consent. No synthetic user decision is recorded.
+        let routine =
+            plan.op.provider == "mcp.media" && offer.is_some_and(|id| self.agent.automatic(id));
+        let confirm = !routine && !plan.op.local() && !self.remembered(app, &cn);
         let mac = hex::encode(Sha256::digest(serde_json::to_vec(&json!([
             pid, app, cn, plan.op.id, epoch, plan.args
         ]))?));
@@ -311,10 +356,13 @@ impl Hub {
     }
     pub(crate) fn cancel_media(&mut self, account: &str) -> Result<()> {
         let tx = self.db.transaction()?;
+        tx.execute("UPDATE offers SET state='cancelled' WHERE state='open' AND id IN (SELECT offer FROM agent_steps WHERE account=?)",[account])?;
         tx.execute("UPDATE jobs SET status='cancelled',revision=revision+1,updated_ms=? WHERE id IN (SELECT job FROM media_sources WHERE account=?) AND status IN ('queued','dispatching','running','validating','cancel_requested','ready') AND id IN (SELECT job FROM offers WHERE state IN ('queued','ready'))",params![now(),account])?;
         tx.execute("UPDATE offers SET state='cancelled' WHERE job IN (SELECT job FROM media_sources WHERE account=?) AND state IN ('queued','ready')",[account])?;
         tx.execute("DELETE FROM media_sources WHERE account=?", [account])?;
+        tx.execute("DELETE FROM agent_receipts WHERE account=?", [account])?;
         tx.commit()?;
+        self.agent.forget(account);
         Ok(())
     }
     pub fn online(&self) -> bool {
@@ -353,27 +401,57 @@ impl Hub {
         changed(self.db.execute("UPDATE jobs SET status='dispatching',revision=revision+1,updated_ms=? WHERE app=? AND id=? AND status='queued' AND permission_epoch=?",params![now(),w.app,w.job,w.epoch])?)
     }
     pub fn finish(&mut self, w: &Work, product: Result<catalog::Product>) -> Result<()> {
+        self.finish_report(w, product, None, None)
+    }
+    pub(crate) fn finish_report(
+        &mut self,
+        w: &Work,
+        product: Result<catalog::Product>,
+        submission_error: Option<(Option<i32>, Option<&'static str>)>,
+        receipt: Option<(&str, &[u8], i64)>,
+    ) -> Result<()> {
         let allowed = self.permitted(w);
         let state = if allowed && product.is_ok() {
             "ready"
         } else {
             "failed"
         };
+        let intermediate = product
+            .as_ref()
+            .is_ok_and(|v| v.output["intermediate"] == true);
         let at = now();
         let tx = self.db.transaction()?;
-        changed(tx.execute("UPDATE jobs SET status=?,revision=revision+1,updated_ms=? WHERE app=? AND id=? AND status='dispatching'",params![if allowed && matches!(&product,Err(Error("OUTCOME_UNKNOWN"))){"outcome_unknown"}else{state},at,w.app,w.job])?)?;
+        changed(tx.execute("UPDATE jobs SET status=?,revision=revision+1,updated_ms=? WHERE app=? AND id=? AND status='dispatching'",params![if allowed && matches!(&product,Err(Error("OUTCOME_UNKNOWN" | "RESULT_UNAVAILABLE"))){"outcome_unknown"}else{state},at,w.app,w.job])?)?;
         if state == "failed" {
             let reason = if !allowed {
                 "GRANT_REQUIRED"
             } else {
                 product.as_ref().err().map_or("PROVIDER_ERROR", |e| e.0)
             };
+            let mut descriptor = json!({"error":reason});
+            if let Some((code, field)) =
+                submission_error.filter(|_| reason == "DREAMINA_SUBMISSION_REJECTED")
+            {
+                descriptor["providerCode"] = json!(code);
+                descriptor["parameter"] = json!(field);
+            }
             tx.execute(
                 "INSERT INTO results VALUES(?,?)",
-                params![w.job, json!({"error":reason}).to_string()],
+                params![w.job, descriptor.to_string()],
             )?;
         }
         if let Some(product) = product.ok().filter(|_| allowed) {
+            if let Some((offer, bytes, until)) = receipt.filter(|_| intermediate) {
+                tx.execute("INSERT INTO agent_receipts(offer,account,expires,sealed)
+                    SELECT t.offer,t.account,?,? FROM agent_steps t JOIN remembered_servers a ON a.id=t.account
+                    JOIN offers o ON o.id=t.offer WHERE t.offer=? AND o.job=?",
+                    params![until,bytes,offer,w.job])?;
+                tx.execute(
+                    "DELETE FROM agent_receipts WHERE expires<=? OR offer NOT IN
+                    (SELECT offer FROM agent_receipts ORDER BY rowid DESC LIMIT 128)",
+                    [at],
+                )?;
+            }
             if let Some((mime, data)) = product.media {
                 let k = id();
                 let mut tmp = tempfile::NamedTempFile::new_in(&self.spool)?;
@@ -402,7 +480,15 @@ impl Hub {
         }
         tx.execute(
             "UPDATE offers SET state=?,expires=? WHERE job=? AND state='queued'",
-            params![state, at + 600000, w.job],
+            params![
+                if intermediate && allowed {
+                    "accepted"
+                } else {
+                    state
+                },
+                at + 600000,
+                w.job
+            ],
         )?;
         tx.commit()?;
         Ok(())
@@ -410,7 +496,7 @@ impl Hub {
     pub(crate) fn job(&self, app: &str, job: &str) -> Result<Value> {
         let (op,state,epoch,rev,cn):(String,String,i64,i64,String)=self.db.query_row("SELECT operation,status,permission_epoch,revision,connection FROM jobs WHERE profile='user' AND app=? AND id=?",params![app,job],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).optional()?.ok_or(Error("POLICY_DENIED"))?;
         let mut result = json!({"jobId":job,"state":state,"operation":op,"revision":rev});
-        if state == "failed" {
+        if matches!(state.as_str(), "failed" | "outcome_unknown") {
             let reason: Option<String> = self
                 .db
                 .query_row(

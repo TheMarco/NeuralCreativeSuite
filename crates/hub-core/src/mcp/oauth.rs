@@ -763,7 +763,7 @@ mod tests {
         let dreamina = address("https://www.dreamina.com/mcp", false).unwrap();
         let known = profile_for(&p, &dreamina).unwrap();
         assert_eq!(known.id, "dreamina.remote");
-        assert_eq!(known.scope, "canvas:mcp:read");
+        assert_eq!(known.scope, "canvas:mcp:read canvas:mcp:write");
         let endpoint = address("https://other.example/mcp", false).unwrap();
         let mut doc =
             json!({"resource":endpoint.as_str(),"authorization_servers":["https://login.example"]});
@@ -799,7 +799,10 @@ mod tests {
         assert_eq!(discovered.issuer, meta.issuer);
         assert_eq!(discovered.registration, meta.registration);
         assert!(meta.registration.is_some());
-        assert_eq!(meta.scopes, BTreeSet::from(["canvas:mcp:read".to_owned()]));
+        assert_eq!(
+            meta.scopes,
+            BTreeSet::from(["canvas:mcp:read".to_owned(), "canvas:mcp:write".to_owned()])
+        );
     }
 
     #[tokio::test]

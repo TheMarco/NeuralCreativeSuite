@@ -315,7 +315,15 @@ async fn main() {
         #[cfg(all(unix, debug_assertions))]
         Some("fixture-media") => stdio_fixture::media_server(),
         #[cfg(all(unix, debug_assertions))]
-        Some("media-check") => stdio_fixture::media_check().await,
+        Some("media-check" | "agent-check") => {
+            stdio_fixture::media_check(args[1] == "agent-check").await
+        }
+        #[cfg(all(unix, debug_assertions))]
+        None if std::env::var_os("NEURAL_HUB_DEV_ROOT").is_some()
+            && std::path::Path::new(&args[0]).ends_with("neural-manager") =>
+        {
+            // Opening the test approval UI has no effect in the disposable profile.
+        }
         Some("demo") => demo().await,
         Some("sample") => println!("{}", sample().await),
         Some("generate") => schemas(true),

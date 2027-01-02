@@ -1,0 +1,26 @@
+{
+  "catalog": {
+    "verbs": ["list", "get", "describe", "read", "lookup", "enumerate", "fetch", "query", "check", "find", "search"],
+    "terms": ["available", "supported", "public", "all", "model", "models", "voice", "voices", "catalog", "capabilities", "formats", "styles", "presets", "languages", "parameters", "resolutions", "ratios", "engines", "samplers", "options", "video", "audio", "image", "vector", "details", "info", "schema", "guide"],
+    "controls": ["detail", "mode", "model", "modelid", "nodetype", "voiceid", "resourcetype", "type", "category", "format", "language", "locale", "page", "pagesize", "cursor", "limit", "offset", "query", "search", "sort", "order", "filter"],
+    "requiresReference": false
+  },
+  "status": {
+    "verbs": ["get", "poll", "check", "read", "lookup", "fetch", "query", "wait"],
+    "terms": ["for", "job", "jobs", "operation", "operations", "task", "prediction", "generation", "render", "progress", "status", "statuses", "image", "video", "audio", "vector"],
+    "controls": ["waitforresult", "timeout", "timeoutseconds", "detail", "wait"],
+    "requiresReference": true
+  },
+  "download": {
+    "verbs": ["get", "read", "fetch", "prepare", "download", "collect", "retrieve"],
+    "terms": ["job", "operation", "task", "prediction", "generation", "render", "download", "media", "resource", "file", "output", "outputs", "result", "results", "artifact", "artifacts", "image", "video", "audio", "vector"],
+    "controls": ["preview", "inlineaudio", "attachment", "audiooutputindex", "index", "format"],
+    "requiresReference": true
+  },
+  "quote": {
+    "verbs": ["get", "check", "estimate", "quote", "fetch", "lookup"],
+    "terms": ["quote", "estimate", "price", "cost", "pricing", "video", "image", "audio", "model", "credits"],
+    "controls": ["model", "modelid", "mode", "resourcetype", "resolution", "duration", "durationseconds", "ratio", "format", "width", "height", "count", "outputcount", "quality"],
+    "requiresReference": false
+  }
+}

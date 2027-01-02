@@ -96,11 +96,23 @@ impl Server {
         let mut directory = hub_core::mcp::DirectorySession::default();
         let mut download = hub_core::mcp::MacDownload::default();
         loop {
-            let v = timeout(
-                Duration::from_secs(if hello { 315 } else { 5 }),
-                wire::read(&mut s),
-            )
-            .await??;
+            let v = {
+                // Keep the same read future and deadline across wakeups. A
+                // partially read IPC frame must never be dropped and restarted.
+                let frame = timeout(
+                    Duration::from_secs(if hello { 315 } else { 5 }),
+                    wire::read(&mut s),
+                );
+                tokio::pin!(frame);
+                loop {
+                    tokio::select! {
+                        result = &mut frame => break result??,
+                        _ = directory.automatic_requested(), if hello && app == "manager" => {
+                            directory.process_automatic(this.db.clone()).map_err(|_| invalid())?;
+                        }
+                    }
+                }
+            };
             let req = match serde_json::from_value::<Request>(v) {
                 Ok(r) => r,
                 Err(_) => {

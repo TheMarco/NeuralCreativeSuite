@@ -5,7 +5,7 @@ import Foundation
   static func snapshot(_ ids: [String], help: Editor? = nil, access: Editor? = nil) -> Snapshot {
     Snapshot(
       manageAccess: access, manageHelp: help, offline: true, catalog: [], connections: [],
-      requests: ids.map { Request(id: $0, state: "open", app: .chroma, kinds: ["svg.v1"]) },
+      requests: ids.map { Request(agent: nil, id: $0, state: "open", app: .chroma, kinds: ["svg.v1"]) },
       jobs: [])
   }
 
@@ -100,6 +100,15 @@ import Foundation
   }
 
   @MainActor static func main() async throws {
+    let proposal: [String: Any] = [
+      "account": "test", "token": "test", "name": "start_job", "kind": "image.png.v1",
+      "fields": [], "structured": true, "agentEntries": [:], "proposalText": #"{"options":{"steps":7}}"#,
+    ]
+    let structuredAction = try JSONDecoder().decode(CreativeAction.self, from: JSONSerialization.data(withJSONObject: proposal))
+    let options = structuredAction.arguments(["json":"{}"])?["options"] as? [String: Int]
+    precondition(options?["steps"] == 7, "Manager must preserve the original structured proposal")
+    let request = try JSONDecoder().decode(Request.self, from: Data(#"{"id":"one","app":"ovp","kinds":["video.mp4.v1"],"agent":true,"state":"open","planId":"plan","step":"generate","toolName":"generate_video"}"#.utf8))
+    precondition(request.planId == "plan" && request.agent == true && request.toolName == "generate_video")
     let action = try JSONDecoder().decode(CreativeAction.self, from: Data(#"{"account":"test","token":"abc","declared":false,"name":"generate_speech","kind":"audio.wav.v1","fields":[{"name":"text","type":"string","required":true,"choices":[]},{"name":"rate","type":"number","required":false,"choices":[]}]}"#.utf8))
     precondition(action.arguments([:]) == nil && action.arguments(["text": "x", "rate": "nan"]) == nil)
     precondition(action.arguments(["text": "hello", "rate":"1.5"])?["rate"] as? Double == 1.5)

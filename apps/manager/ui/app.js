@@ -261,7 +261,8 @@ function renderComposer() {
   editorRequests().forEach((r) => {
     const o = document.createElement("option");
     o.value = r.id;
-    o.textContent = "Send to " + APPLABEL[r.app] + " · " + r.id.slice(0,6);
+    o.textContent = (r.planId ? "Plan " + r.planId.slice(0,6) + " · " : "") +
+      (r.toolName || "Send to " + APPLABEL[r.app]) + " · " + r.id.slice(0,6);
     reqSel.appendChild(o);
   });
   ui.requestId = editorRequests().some((r) => r.id === prev) ? prev : "";
@@ -272,13 +273,15 @@ function renderComposer() {
   const selector = document.getElementById("opSel");
   for(const option of selector.options) {
     const op = option.value;
-    option.disabled = Boolean(request && (!request.kinds.includes(KINDS[op]) || !snap.connections.some(c => c.operation === op && c.apps.includes(request.app)))) || (REMOTE.has(op) && (snap.offline || snap.googleDisabled));
+    option.disabled = Boolean(request && (request.agent || !request.kinds.includes(KINDS[op]) || !snap.connections.some(c => c.operation === op && c.apps.includes(request.app)))) || (REMOTE.has(op) && (snap.offline || snap.googleDisabled));
     option.hidden = Boolean(request && !request.kinds.includes(KINDS[op]));
   }
   if (!Array.from(selector.options).some(o=>o.value===ui.operation&&!o.disabled)) {
     ui.operation = Array.from(selector.options).find(o=>!o.disabled)?.value || "";
   }
   selector.value = ui.operation;
+  selector.hidden = Boolean(request?.agent);
+  document.getElementById("runBtn").hidden = Boolean(request?.agent);
   document.getElementById("runBtn").textContent = request ? "Create for " + APPLABEL[ui.editor] : "Preview";
   document.querySelector('label[for="argQuery"]').textContent = ui.operation==="font.find.v1"?"Language (for example en_Latn)":"Search";
 
@@ -314,6 +317,12 @@ function activeOpenRequest() {
   return snap.requests.find((r) => r.id === ui.requestId && r.app === ui.editor && r.state === "open");
 }
 
+function estimateLabel(quote) {
+  if (quote?.state !== "quoted" || quote.priceKind !== "estimate" || !quote.approvalId) return "";
+  if (typeof quote.estimateText === "string" && quote.estimateText.length) return quote.estimateText;
+  return Number.isSafeInteger(quote.credits) && quote.credits >= 0 ? quote.credits + " credits" : "";
+}
+
 function renderRemote() {
   const panel = document.getElementById("remotePanel");
   const note = document.getElementById("remoteNote");
@@ -327,7 +336,8 @@ function renderRemote() {
     return;
   }
   panel.hidden = false;
-  const key = JSON.stringify([req.id, snap.offline,
+  const group = req.planId ? editorRequests().filter(r => r.planId === req.planId).reverse() : [];
+  const key = JSON.stringify([req.id, snap.offline, group.map(r => r.id),
     snap.servers.map(s=>[s.id,s.verified,s.expired,s.error,s.editorTools]),
     snap.connections.filter(c=>c.operation?.startsWith("mcp.")).map(c=>[c.id,c.epoch])]);
   if (key !== remote.key) {
@@ -361,6 +371,7 @@ function renderRemote() {
     " for " + APPLABEL[req.app] + ". Each run is one-shot with your confirmation.";
   if (remote.rendered) return;
   remote.rendered = true;
+  if (group.length) renderPlan(list, group);
   remote.actions.forEach((a, i) => {
     const host = (snap.servers || []).find((s) => s.id === a.account);
     const label = host && host.label ? host.label : String(a.account);
@@ -368,9 +379,27 @@ function renderRemote() {
     card.appendChild(el("summary", null, label + " · " + String(a.name) + " · " + KINDDESC[a.kind]));
     card.appendChild(el("p", "microcopy", "Account: " + label + " · Type: " + String(a.kind) +
       (KINDDESC[a.kind] ? " (" + KINDDESC[a.kind] + ")" : "")));
-    if (!a.declared) card.appendChild(el("p","microcopy","Format inferred from the name. A job number or unsupported file may require retrieval from the provider."));
+    card.appendChild(el("p", "microcopy", (a.step || "generate") + " · " + (a.verified ? "Verified in this editor" : "Experimental")));
+    if ((!a.step || a.step === "generate") && !a.declared) card.appendChild(el("p","microcopy","Format inferred from the name. A job number or unsupported file may require retrieval from the provider."));
     if (a.kind === "svg.v1") card.appendChild(el("p","microcopy","Simple shapes and paths up to 32 KB and 33 elements. Use a viewBox and six-digit hex colors. No IDs, comments, version attributes, styles, links or transforms."));
     const values = remote.inputs[i] || (remote.inputs[i] = Object.create(null));
+    if (a.agentEntries) {
+      Object.assign(values, a.agentEntries);
+      card.open = true;
+      card.appendChild(el("p","microcopy","An editor agent prepared these values. Check them before running once."));
+    }
+    if (a.structured) {
+      const input = el("textarea");
+      input.setAttribute("aria-label","Tool inputs as JSON");
+      input.rows = 8;
+      input.spellcheck = false;
+      input.readOnly = !!a.agentEntries;
+      input.value = a.proposalText ?? values.json ?? "{}";
+      input.addEventListener("input", () => { values.json = input.value; });
+      const schema = el("details");
+      schema.append(el("summary",null,"Input schema"),el("pre",null,a.schemaText));
+      card.append(input, schema);
+    }
     (a.fields || []).forEach((f) => {
       const wrap = el("div", "field");
       const lab = el("label", null, String(f.name) + (f.required ? " (required)" : " (optional)"));
@@ -397,12 +426,21 @@ function renderRemote() {
         if (values[f.name] !== undefined) input.value = values[f.name];
         input.addEventListener("input", () => { values[f.name] = input.value; });
       }
+      if (a.agentEntries) {
+        input.disabled = true;
+        if (values[f.name] !== undefined) input.value = String(values[f.name]);
+      }
       input.setAttribute("aria-label", String(f.name));
       lab.appendChild(input);
       wrap.appendChild(lab);
       card.appendChild(wrap);
     });
-    const run = el("button", "btn primary", "Run once…");
+    const amount = a.estimateOnly && a.agentEntries && estimateLabel(a.reviewEstimate);
+    if (amount) {
+      card.appendChild(el("strong", null, "Estimated cost · " + amount));
+      card.appendChild(el("p", null, "Hub rechecks the estimate and stops if it changes. The provider sets the final charge, even if the download fails."));
+    }
+    const run = el("button", "btn primary", amount ? "Generate once" : a.estimateOnly ? "Review price…" : a.videoQuote ? (a.agentEntries ? "Review price…" : "Create canvas and get quote…") : "Run once…");
     run.type = "button";
     run.addEventListener("click", () => runRemote(a, i, run));
     card.appendChild(run);
@@ -411,7 +449,12 @@ function renderRemote() {
 }
 
 function buildRemoteArgs(action, values) {
-  const args = {};
+  if (action.structured) {
+    const obj = JSON.parse(action.proposalText ?? values.json ?? "{}");
+    if (!obj || Array.isArray(obj) || typeof obj !== "object") throw Error("Enter a JSON object.");
+    return obj;
+  }
+  const args = Object.create(null);
   for (const f of action.fields || []) {
     const v = values[f.name];
     if (v === undefined || v === null || v === "") {
@@ -433,6 +476,113 @@ function buildRemoteArgs(action, values) {
   return args;
 }
 
+function confirmRemote(dialog) {
+  return new Promise((resolve) => {
+    const form = dialog.querySelector("form");
+    const finish = (event) => {
+      event.preventDefault();
+      form.onsubmit = dialog.oncancel = null;
+      dialog.close();
+      resolve(event.type === "submit" ? event.submitter?.value : "cancel");
+    };
+    form.onsubmit = dialog.oncancel = finish;
+    dialog.showModal();
+  });
+}
+
+function renderPlan(list, group) {
+  const card = el("div","row-card");
+  card.append(el("strong",null,"Plan · " + group.length + " awaiting review"));
+  group.forEach(row => {
+    const pick = el("button","btn secondary",row.toolName + " · " + row.id.slice(0,6));
+    pick.onclick = () => { ui.requestId = row.id; renderComposer(); };
+    card.append(pick);
+  });
+  if (group.length > 1) {
+    const review = el("button","btn primary","Review plan…");
+    review.onclick = async () => {
+      review.disabled = true;
+      try { await reviewPlan(group); }
+      catch (err) { showError(err.message || String(err)); }
+      finally { review.disabled = false; }
+    };
+    card.append(review);
+  }
+  const cancel = el("button","btn secondary","Dismiss remaining requests");
+  cancel.onclick = async () => {
+    cancel.disabled = true;
+    try { for (const r of group) await invoke("composer.dismiss",{id:r.id}); }
+    catch (err) { showError(err.message || String(err)); }
+    finally { await refresh(); cancel.disabled = false; }
+  };
+  card.append(cancel,el("small","muted","Dismissing requests leaves submitted jobs alone."));
+  list.append(card);
+}
+
+async function reviewPlan(group) {
+  const dialog = document.getElementById("serverConsent");
+  const title = document.getElementById("serverConsentTitle");
+  const text = document.getElementById("serverConsentText");
+  const button = dialog.querySelector('button[value="once"]');
+  const current = () => !snap.offline && activeOpenRequest()?.planId === group[0].planId &&
+    group.every(row => editorRequests().some(r => r.id === row.id && r.planId === row.planId));
+  const shots = [];
+  for (const row of group) {
+    const {actions} = await invoke("servers.actions",{id:row.id});
+    const a = actions[0];
+    if (actions.length !== 1 || !a.agentEntries) throw Error("A tool or permission changed. Refresh the plan in the editor.");
+    const label = snap.servers.find(s => s.id === a.account)?.label;
+    if (!label) throw Error("The account is no longer connected.");
+    const args = buildRemoteArgs(a,a.agentEntries);
+    shots.push({action:a, details:label + " · " + a.name + " · " + JSON.stringify(args),
+      body:{id:row.id, token:a.token, account:a.account, args}});
+  }
+  if (dialog.open || !current()) return;
+  const supported = shots.every(s => s.action.videoQuote && !s.action.program && s.body.account === shots[0].body.account);
+  if (!supported) {
+    title.textContent = "Review " + group.length + " requests for " + APPLABEL[group[0].app];
+    text.textContent = shots.map(s=>s.details).join("\n\n") +
+      "\n\nReview each item individually. Combined prices require Dreamina videos on one account.";
+    button.textContent = "Close";
+    await confirmRemote(dialog);
+    return;
+  }
+  let total = 0;
+  for (const shot of shots) {
+    let quote;
+    do {
+      if (!current()) return;
+      quote = await invoke("servers.quote",{...shot.body,consent:"quote"});
+      if (quote.state === "pricing") await new Promise(resolve => setTimeout(resolve,1000));
+    } while (quote.state === "pricing");
+    if (quote.error === "OUTCOME_UNKNOWN") throw Error("Check Dreamina history before trying again. A render may already exist.");
+    if (quote.state !== "quoted" || quote.priceKind !== "estimate" || !quote.approvalId || !Number.isSafeInteger(quote.credits) ||
+        quote.credits < 0 || !Number.isSafeInteger(total + quote.credits)) {
+      throw Error("Unable to price the plan. No render was submitted.");
+    }
+    shot.quote = quote;
+    total += quote.credits;
+  }
+  if (dialog.open || !current()) return;
+  title.textContent = "Render " + shots.length + " videos for " + APPLABEL[group[0].app] + "?";
+  text.textContent = shots.map(s => s.details + " · " + s.quote.credits + " credits").join("\n\n") +
+    "\n\nEstimated total · " + total + " Dreamina credits. Hub rechecks each estimate and skips that video if it changes. Dreamina sets the final charge, even if a download fails. Cancelling leaves the canvases in Dreamina.";
+  button.textContent = "Render " + shots.length + " videos";
+  if (await confirmRemote(dialog) !== "once" || !current()) return;
+  if (!shots.every(s => s.quote.expires > Date.now())) throw Error("A quote expired. Review the plan again.");
+  let count = 0;
+  try {
+    for (const s of shots) {
+      const out = await invoke("servers.create",{...s.body,approvalId:s.quote.approvalId,priceKind:"estimate",consent:"once"});
+      if (!out?.jobId) throw Error("Missing receipt.");
+      count++;
+    }
+    announce("Queued " + count + " videos. Follow progress in Activity.");
+  } catch (err) {
+    throw Error("Hub confirmed " + count + " jobs. Check Activity and Dreamina before retrying. " + (err.message || err));
+  } finally { await refresh(); }
+}
+
 async function runRemote(action, idx, btn) {
   showError("");
   let args;
@@ -451,37 +601,72 @@ async function runRemote(action, idx, btn) {
     [action.program.path, ...action.program.args].join(" ") + "\nSHA-256 " + action.program.digest + "\n" : "";
   document.getElementById("serverConsentText").textContent = local + "Run " + String(action.name) +
     " (" + String(action.kind) + ") on " + label + " (" + (host?.host || "local") + ") with " + JSON.stringify(args) +
-    " for " + APPLABEL[req.app] + "? " + (action.declared ? "" : "Format inferred from the tool name. A charge may apply even if Hub cannot import the result.");
+    " for " + APPLABEL[req.app] + "? " + (action.declared || action.step !== "generate" ? "" : "Format inferred from the tool name. ") +
+    "A charge may apply even if Hub cannot import a result.";
   if (dialog.open) return;
   // Bind consent to this submitter. A queued close from a previous request
   // must never authorize a second one when the dialog is opened again.
-  const consent = await new Promise((resolve) => {
-    const form = dialog.querySelector("form");
-    const finish = (event) => {
-      event.preventDefault();
-      form.onsubmit = dialog.oncancel = null;
-      dialog.close();
-      resolve(event.type === "submit" ? event.submitter?.value : "cancel");
-    };
-    form.onsubmit = dialog.oncancel = finish;
-    dialog.showModal();
-  });
-  if (consent !== "once" || activeOpenRequest()?.id !== req.id || remote.actions[idx]?.token !== action.token) return;
+  const confirm = () => confirmRemote(dialog);
+  const title = document.getElementById("serverConsentTitle");
+  const text = document.getElementById("serverConsentText");
+  const button = dialog.querySelector('button[value="once"]');
+  const same = () => activeOpenRequest()?.id === req.id && remote.actions[idx]?.token === action.token;
+  const details = text.textContent;
+  const priced = action.videoQuote || action.estimateOnly;
+  if (!priced) {
+    title.textContent = "Run once on a connected server?";
+    button.textContent = "Run once";
+    if (action.approvalReason === "unverifiedEndpoint") {
+      text.textContent = "Automatic lookups are off for this server. " + details;
+    } else if (action.approvalReason === "unverifiedCostOrEffects") {
+      text.textContent = "Hub couldn’t verify that this step is free and leaves existing work unchanged. " + details;
+    }
+    if (await confirm() !== "once" || !same()) return;
+  }
   btn.disabled = true;
   try {
+    let approvalId;
+    if (action.estimateOnly && action.agentEntries && estimateLabel(action.reviewEstimate)) {
+      if (!same() || btn.textContent !== "Generate once") return;
+      approvalId = action.reviewEstimate.approvalId;
+    } else if (priced) {
+      let quote;
+      btn.textContent = "Getting price…";
+      do {
+        if (!same()) return;
+        quote = await invoke("servers.quote", { id: req.id, account: action.account, token: action.token, args, consent: "quote" });
+        if (quote.state === "pricing") await new Promise(resolve => setTimeout(resolve, 1000));
+      } while (quote.state === "pricing");
+      if (quote.error === "OUTCOME_UNKNOWN") throw Error("Check provider history before trying again. A render may already exist.");
+      if (!estimateLabel(quote)) {
+        throw Error("Couldn't verify the price (" + (quote.error || "unknown") + "). No render was submitted.");
+      }
+      if (dialog.open || !same()) return;
+      title.textContent = action.videoQuote ? "Render one Dreamina video?" : "Generate one result?";
+      const provider = action.videoQuote ? "Dreamina" : label;
+      const price = action.videoQuote ? "Estimated cost for one video · " + quote.credits + " Dreamina credits" : "Estimated cost · " + estimateLabel(quote);
+      text.textContent = details + "\n\n" + price + ". Hub rechecks the estimate before submitting and stops if it changes. " + provider + " sets the final charge." +
+        (action.videoQuote ? " Cancelling leaves the new canvas in Dreamina." : "");
+      button.textContent = action.videoQuote ? "Render once" : "Generate once";
+      if (await confirm() !== "once" || !same()) return;
+      approvalId = quote.approvalId;
+    }
     const out = await invoke("servers.create", {
-      id: req.id, account: action.account, token: action.token, args, consent: "once", programDigest: action.program?.digest || ""
+      id: req.id, account: action.account, token: action.token, args, consent: "once", programDigest: action.program?.digest || "",
+      ...(approvalId ? {approvalId,priceKind:"estimate"} : {})
     });
     if (!out?.jobId) throw Error("No job receipt. Check Activity before retrying.");
     if (ui.requestId === req.id) ui.requestId = "";
     await refresh();
-    ui.result = { kind: "delivery", message: "Follow progress in Activity. Review the first compatible result in " + APPLABEL[req.app] + "." };
+    ui.result = { kind: "delivery", message: "Follow progress in Activity. " +
+      (action.step && action.step !== "generate" ? "The editor agent can check the result." : "Review the first compatible result in " + APPLABEL[req.app] + ".") };
     announce(ui.result.message);
   } catch (err) {
     ui.result = null;
     showError(err && err.message ? err.message : String(err));
   } finally {
     btn.disabled = false;
+    if (priced && !action.reviewEstimate) btn.textContent = action.estimateOnly || action.agentEntries ? "Review price…" : "Create canvas and get quote…";
   }
   renderResult();
 }
@@ -716,8 +901,15 @@ function renderActivity() {
   }
   snap.jobs.forEach((j) => {
     const card = el("div", "row-card");
-    card.appendChild(el("strong", null, APPLABEL[j.app] + " · " + (j.state==="outcome_unknown"?"Outcome unknown. Check provider history.":j.error === "RESULT_UNAVAILABLE" ? "No supported file received. Check provider history before trying again." : j.error || j.delivery || j.state)));
-    card.appendChild(el("span", "muted", (j.operation || "—") + " · revision " + (j.revision === undefined ? "—" : j.revision)));
+    const rejection = j.error === "DREAMINA_SUBMISSION_REJECTED" ?
+      "Dreamina rejected the video submission" + (Number.isInteger(j.providerCode) ? " (code " + j.providerCode + ")" : "") +
+      "." + (j.parameter === "clientRequestId" ? " Hub manages the request ID." : j.parameter ? " Field “" + j.parameter + "”." : "") +
+      " Check Dreamina history before retrying." :
+      j.error === "QUOTE_CHANGED" ? "The estimate changed. Hub stopped the request. Review a new estimate before generating." :
+      ["QUOTE_MISMATCH","UNVERIFIED_QUOTE"].includes(j.error) ? "Hub couldn’t verify the estimate for these settings. Check the provider’s history before trying again." : "";
+    card.appendChild(el("strong", null, APPLABEL[j.app] + " · " + (j.error === "RESULT_UNAVAILABLE" ? "No supported file received. Check provider history before trying again." : j.state==="outcome_unknown"?"Outcome unknown. Check provider history.":rejection || j.error || j.delivery || j.state)));
+    card.appendChild(el("span", "muted", (j.planId ? "Plan " + j.planId.slice(0,6) + " · " : "") +
+      (j.toolName || j.operation || "—") + (j.step ? " · " + j.step : "") + " · revision " + (j.revision === undefined ? "—" : j.revision)));
     const btn = el("button", "btn secondary", "Cancel job");
     btn.type = "button";
     if (j.additionalResults) card.appendChild(el("p","microcopy","First compatible result returned. Check the provider for any others."));

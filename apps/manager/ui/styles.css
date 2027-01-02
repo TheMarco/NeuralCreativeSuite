@@ -216,6 +216,10 @@ select { min-width: 0; width: 100%; }
 #autoUpdates { width:auto; margin-right:6px; accent-color:var(--teal); }
 
 #remoteList details { display: block; }
+.workflows summary { cursor: pointer; font-weight: 600; margin-block: 10px; }
+.workflows pre, #remoteList pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 35vh; overflow: auto; }
+#remoteList textarea { width: 100%; resize: vertical; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+#remoteList textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 #remoteList summary { cursor: pointer; font-weight: 600; }
 #remoteList .field { margin-block: 10px; }
 #remoteList label { display: grid; gap: 4px; }

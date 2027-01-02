@@ -1,4 +1,4 @@
-//! Only a manager-approved invocation can fill an editor's open request.
+//! Manager dispatch for approved actions and policy-checked read operations.
 //! Never proxy arbitrary tools or return provider JSON to an editor.
 use super::*;
 use rusqlite::{params, OptionalExtension};
@@ -13,12 +13,14 @@ pub(super) struct Action {
     pub name: String,
     pub token: String,
     pub op: &'static catalog::Operation,
-    fields: Vec<Value>,
-    declared: bool,
-    schema: [u8; 32],
+    pub(super) fields: Vec<Value>,
+    pub(super) declared: bool,
+    pub(super) schema: [u8; 32],
+    pub(super) video_quote: bool,
+    pub(super) contract: Option<Arc<gateway::Contract>>,
 }
 
-fn tokens(s: &str) -> String {
+pub(super) fn tokens(s: &str) -> String {
     let mut out = String::new();
     let mut lower = false;
     for c in s.chars() {
@@ -33,7 +35,10 @@ fn tokens(s: &str) -> String {
     out
 }
 
-fn output(tool: &Value, selector_kind: Option<&'static str>) -> Option<(&'static str, bool)> {
+pub(super) fn output(
+    tool: &Value,
+    selector_kind: Option<&'static str>,
+) -> Option<(&'static str, bool)> {
     let name = tokens(tool["name"].as_str()?);
     let words = name.split_whitespace().collect::<Vec<_>>();
     // Require an explicit creative action. A name that merely contains "audio"
@@ -224,7 +229,7 @@ fn output(tool: &Value, selector_kind: Option<&'static str>) -> Option<(&'static
     (kinds.len() == 1).then(|| (kinds[0], verified))
 }
 
-fn safe_name(name: &str) -> bool {
+pub(super) fn safe_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 64
         && name
@@ -255,7 +260,7 @@ fn safe_name(name: &str) -> bool {
 }
 // Some MCPs expose a single creative tool and select the output medium
 // through an enum. Only offer that portion of the enum to each editor.
-fn selector(name: &str) -> bool {
+pub(super) fn selector(name: &str) -> bool {
     matches!(
         tokens(name).trim(),
         "media type"
@@ -268,7 +273,7 @@ fn selector(name: &str) -> bool {
     )
 }
 // A soundtrack or preview format does not declare the main output.
-fn auxiliary_format(name: &str) -> Option<&'static str> {
+pub(super) fn auxiliary_format(name: &str) -> Option<&'static str> {
     match tokens(name).trim() {
         "audio format" => Some("audio.wav.v1"),
         "video format" => Some("video.mp4.v1"),
@@ -313,7 +318,19 @@ fn property(name: &str, p: &Value, required: bool, kind: &str) -> Option<Value> 
     if !safe_name(name) {
         return None;
     }
-    let ty = p["type"].as_str()?;
+    // JSON Schema also permits a nullable primitive to be encoded as a
+    // type array. Keep a single unambiguous non-null choice for the form.
+    let ty = match &p["type"] {
+        Value::Array(types) => {
+            let mut variants = types.iter().filter(|ty| *ty != "null");
+            let ty = variants.next()?.as_str()?;
+            if variants.next().is_some() {
+                return None;
+            }
+            ty
+        }
+        ty => ty.as_str()?,
+    };
     if !matches!(ty, "string" | "integer" | "number" | "boolean") {
         return None;
     }
@@ -323,6 +340,13 @@ fn property(name: &str, p: &Value, required: bool, kind: &str) -> Option<Value> 
             return None;
         }
         for c in v.as_array()? {
+            if c.is_null()
+                && p["type"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|t| t == "null"))
+            {
+                continue;
+            }
             let s = c.as_str()?;
             if !s.is_empty()
                 && s.len() <= 100
@@ -446,10 +470,19 @@ impl Action {
             fields,
             op,
             declared,
+            video_quote: false,
+            contract: None,
             schema: Sha256::digest(serde_json::to_vec(tool).ok()?).into(),
         })
     }
-    fn validate(&self, args: &Value) -> Result<()> {
+    pub(super) fn validate(&self, args: &Value) -> Result<()> {
+        self.validate_contract(args)?;
+        if self.structured() {
+            return Ok(());
+        }
+        if self.video_quote {
+            dreamina::check_settings(args)?;
+        }
         let obj = args.as_object().ok_or(BAD)?;
         if obj.is_empty()
             || obj
@@ -493,7 +526,7 @@ impl Account {
                 .directory
                 .actions
                 .iter()
-                .filter(|a| a.op.eligible(app) && self.usable())
+                .filter(|a| a.op.eligible(app) && self.usable() && a.manual())
                 .count());
         }
         out
@@ -501,7 +534,7 @@ impl Account {
 }
 
 impl Hub {
-    fn destination(&self, offer: &str) -> Result<(String, Vec<String>)> {
+    pub(super) fn destination(&self, offer: &str) -> Result<(String, Vec<String>)> {
         let (app, kinds): (String, String) = self
             .db
             .query_row(
@@ -536,8 +569,12 @@ impl Hub {
                 until: Instant::now() + Duration::from_secs(30),
             },
         );
-        let r = self
-            .consent(&pid, "once")
+        let consent = if self.agent.automatic(offer) {
+            Ok(())
+        } else {
+            self.consent(&pid, "once")
+        };
+        let r = consent
             .and_then(|_| self.commit(&app, &json!({"planId":pid,"intentId":intent}), Some(offer)));
         self.plans.remove(&pid);
         r
@@ -548,6 +585,10 @@ impl DirectorySession {
         keys(p, &["id"])?;
         let hub = db.lock().map_err(|_| OFFLINE)?;
         let (app, kinds) = hub.destination(field(p, "id")?)?;
+        if hub.agent.automatic(field(p, "id")?) {
+            return Ok(json!({"actions":[]}));
+        }
+        let proposal = hub.agent.pending.get(field(p, "id")?);
         let granted: Vec<_> = catalog::DELIVERIES
             .iter()
             .filter(|o| {
@@ -565,7 +606,56 @@ impl DirectorySession {
                     .iter()
                     .filter(|t| granted.contains(&t.op.kind))
                 {
-                    let row = json!({"account":key,"token":t.token,"name":t.name,"kind":t.op.kind,"fields":t.fields,"declared":t.declared,"program":a.config.program.as_ref().map(|v|json!({"path":v.path,"args":v.args,"digest":v.digest}))});
+                    if proposal.is_none() && !t.manual() {
+                        continue;
+                    }
+                    if let Some(draft) = proposal {
+                        if draft.account != *key
+                            || draft.token != t.token
+                            || hub.grant(&app, t.op)?.1 != draft.epoch
+                        {
+                            continue;
+                        }
+                    }
+                    let mut row = json!({"account":key,"token":t.token,"name":t.name,"kind":t.op.kind,"fields":t.fields,"declared":t.declared,"program":a.config.program.as_ref().map(|v|json!({"path":v.path,"args":v.args,"digest":v.digest}))});
+                    let approval = a.config.approval(t);
+                    approval.annotate(&mut row);
+                    row["step"] = json!(t.step().name());
+                    row["verified"] = json!(hub.verified(key, &app, t)?);
+                    if t.structured() {
+                        row["structured"] = json!(true);
+                        row["schemaText"] = json!(serde_json::to_string_pretty(
+                            &t.describe(approval)["inputSchema"]
+                        )?);
+                    }
+                    if t.video_quote {
+                        row["videoQuote"] = json!(true);
+                    } else if t.estimate_only() {
+                        row["estimateOnly"] = json!(true);
+                    }
+                    if let Some(draft) = proposal {
+                        if t.estimate_only() {
+                            if let Some(q) = hub
+                                .agent
+                                .quotes
+                                .get(field(p, "id")?)
+                                .filter(|q| q.valid() && matches!(q.result, Some(Ok(_))))
+                            {
+                                row["reviewEstimate"] = q.summary(true);
+                            }
+                        }
+                        if t.structured() {
+                            row["proposalText"] = json!(serde_json::to_string_pretty(&draft.args)?);
+                        }
+                        let mut entries = json!({});
+                        for (k, v) in draft.args.as_object().ok_or(BAD)? {
+                            entries[k] = json!(v
+                                .as_str()
+                                .map(String::from)
+                                .unwrap_or_else(|| v.to_string()));
+                        }
+                        row["agentEntries"] = entries;
+                    }
                     bytes += serde_json::to_vec(&row)?.len() + 1;
                     if bytes > 900_000 {
                         return Err(Error("QUOTA_EXCEEDED"));
@@ -579,11 +669,27 @@ impl DirectorySession {
     pub(super) fn create(&self, db: Db, p: &Value) -> Result<Value> {
         keys(
             p,
-            &["id", "account", "token", "args", "consent", "programDigest"],
+            &[
+                "id",
+                "account",
+                "token",
+                "args",
+                "consent",
+                "programDigest",
+                "approvalId",
+                "priceKind",
+            ],
         )?;
         if p["consent"] != "once" {
             return Err(DENIED);
         }
+        self.start_action(db, p, false)
+    }
+    // Internal only. No RPC accepts an approval mode from an editor.
+    pub(super) fn start_read(&self, db: Db, p: &Value) -> Result<Value> {
+        self.start_action(db, p, true)
+    }
+    fn start_action(&self, db: Db, p: &Value, automatic: bool) -> Result<Value> {
         let account = field(p, "account")?;
         let a = self
             .accounts
@@ -606,11 +712,32 @@ impl DirectorySession {
         let args = p["args"].clone();
         let config = a.config.clone();
         let mut hub = db.lock().map_err(|_| OFFLINE)?;
-        let permit = hub
-            .media_jobs
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| Error("CONNECTION_BUSY"))?;
+        let offer = field(p, "id")?;
+        if automatic != hub.agent.automatic(offer)
+            || (automatic
+                && (a.config.approval(&action) != gateway::Approval::Automatic
+                    || !hub.agent.active(&action.token)))
+        {
+            return Err(DENIED);
+        }
+        let planned = action.video_quote
+            && hub
+                .db
+                .prepare("SELECT 1 FROM agent_steps WHERE offer=? AND plan IS NOT NULL")?
+                .exists([offer])?;
+        let slots = hub.media_jobs.clone();
+        // Individual calls still report busy immediately. A reviewed plan
+        // can wait for capacity without asking the manager to resubmit.
+        let permit = if planned {
+            None
+        } else {
+            Some(
+                slots
+                    .clone()
+                    .try_acquire_owned()
+                    .map_err(|_| Error("CONNECTION_BUSY"))?,
+            )
+        };
         if let Some(revision) = &a.revision {
             if !hub
                 .db
@@ -620,17 +747,95 @@ impl DirectorySession {
                 return Err(MISSING);
             }
         }
-        let reply = hub.queue_media(field(p, "id")?, account, &action)?;
+        if let Some(proposal) = hub.agent.pending.get(offer) {
+            let (app, _) = hub.destination(offer)?;
+            if proposal.account != account
+                || proposal.token != action.token
+                || proposal.args != args
+                || hub.grant(&app, action.op)?.1 != proposal.epoch
+            {
+                return Err(DENIED);
+            }
+        }
+        let scope = hub.agent.pending.get(offer).map(|d| gateway::Scope {
+            app: String::new(),
+            ctx: d.context.clone(),
+            account: account.into(),
+            kind: action.op.kind,
+            epoch: d.epoch,
+            fingerprint: action.fingerprint(),
+        });
+        let receipt_key = if a.revision.is_some() {
+            self.saved.key.clone()
+        } else {
+            None
+        };
+        let mut scope = scope;
+        if let Some(s) = scope.as_mut() {
+            s.app = hub.destination(offer)?.0.clone();
+        }
+        if scope.is_none() && !action.manual() {
+            return Err(DENIED);
+        }
+        let deadline = hub.agent.quotes.get(offer).map(|q| q.expires);
+        let approved = if action.priced() {
+            Some(
+                hub.agent
+                    .quotes
+                    .get(offer)
+                    .ok_or(Error("QUOTE_REQUIRED"))?
+                    .approved(p, hub.grant(&hub.destination(offer)?.0, action.op)?.1)?,
+            )
+        } else {
+            None
+        };
+        let args = if approved.is_some() {
+            args
+        } else if let Some(s) = &scope {
+            hub.agent.cache.resolve(&hub, s, &action, &args)?
+        } else if let Some(c) = &action.contract {
+            if !c.bindings.is_empty() {
+                return Err(DENIED);
+            }
+            c.finalize(args)?
+        } else {
+            args
+        };
+        let offer = offer.to_owned();
+        let reply = hub.queue_media(&offer, account, &action)?;
+        hub.agent.quotes.remove(&offer);
+        hub.agent.pending.remove(&offer);
         let work = reply.work.ok_or(DENIED)?;
 
-        if let Err(error) = hub.dispatch(&work) {
-            let _ = hub.fail_local(&work);
-            return Err(error);
+        if permit.is_some() {
+            if let Err(error) = hub.dispatch(&work) {
+                let _ = hub.fail_local(&work);
+                return Err(error);
+            }
         }
         drop(hub);
         tokio::spawn(async move {
-            let _permit = permit;
-            let guard = || db.lock().is_ok_and(|h| h.permitted(&work));
+            let _permit = if let Some(slot) = permit {
+                slot
+            } else {
+                let wait = deadline.unwrap_or(0).saturating_sub(now()).max(0) as u64;
+                let slot = timeout(Duration::from_millis(wait), slots.acquire_owned()).await;
+                let Ok(mut hub) = db.lock() else { return };
+                if hub.dispatch(&work).is_err() {
+                    let _ = hub.fail_local(&work);
+                    return;
+                }
+                let Ok(Ok(slot)) = slot else {
+                    let _ = hub.finish(&work, Err(Error("QUOTE_EXPIRED")));
+                    return;
+                };
+                slot
+            };
+            let guard = || {
+                db.lock().is_ok_and(|h| {
+                    h.permitted(&work) && (!automatic || h.agent.active(&action.token))
+                })
+            };
             let invoke = async {
                 let policy = Policy(db.clone());
                 let mut transport = if let Some(program) = config.program {
@@ -642,15 +847,36 @@ impl DirectorySession {
                     ))
                 };
                 transport
-                    .invoke(config.profile.id, &action, args, &guard)
+                    .invoke(config.profile.id, &action, args, approved, &guard)
                     .await
             };
+            let mut submission_error = None;
+            let mut projected = None;
             let run = async {
-                let response = timeout(Duration::from_secs(215), invoke)
-                    .await
-                    .map_err(|_| Error("OUTCOME_UNKNOWN"))??;
+                let response = timeout(
+                    Duration::from_secs(if action.video_quote { 900 } else { 215 }),
+                    invoke,
+                )
+                .await
+                .map_err(|_| Error("OUTCOME_UNKNOWN"))??;
                 if !guard() {
                     return Err(DENIED);
+                }
+                if action.video_quote && response["isError"] == true {
+                    submission_error = Some(dreamina::submission_error(&response));
+                    return Err(Error("DREAMINA_SUBMISSION_REJECTED"));
+                }
+                if !action.video_quote {
+                    if let Some(data) = gateway::inspect(&response, action.step(), work.op.kind)? {
+                        if scope.is_none() {
+                            return Err(Error("OUTCOME_UNKNOWN"));
+                        }
+                        projected = Some(data);
+                        return Ok(catalog::Product {
+                            output: json!({"intermediate":true,"step":action.step().name()}),
+                            media: None,
+                        });
+                    }
                 }
                 timeout(
                     Duration::from_secs(150),
@@ -671,8 +897,31 @@ impl DirectorySession {
                 _=async{while guard(){tokio::time::sleep(Duration::from_millis(250)).await;}}=>Err(DENIED)
             };
             if let Ok(mut hub) = db.lock() {
-                if hub.finish(&work, result).is_err() {
+                let deliver = hub.permitted(&work) && result.is_ok();
+                let until = projected
+                    .as_ref()
+                    .map(|out| out.until())
+                    .unwrap_or_default();
+                // If vault protection is unavailable, retain the reference in
+                // memory only. Never persist an unprotected fallback.
+                let sealed = match (&scope, &projected, &receipt_key) {
+                    (Some(s), Some(out), Some(key)) => {
+                        out.seal(s, &offer, until, key).ok().flatten()
+                    }
+                    _ => None,
+                };
+                let receipt = sealed
+                    .as_deref()
+                    .map(|bytes| (offer.as_str(), bytes, until));
+                if hub
+                    .finish_report(&work, result, submission_error, receipt)
+                    .is_err()
+                {
                     let _ = hub.fail_local(&work);
+                } else if deliver {
+                    if let (Some(s), Some(out)) = (scope, projected) {
+                        hub.agent.cache.insert(offer, s, out, until);
+                    }
                 }
             }
         });
@@ -682,7 +931,10 @@ impl DirectorySession {
 
 impl Action {
     pub(super) fn matches(&self, other: &Self) -> bool {
-        self.name == other.name && self.op.kind == other.op.kind && self.schema == other.schema
+        self.name == other.name
+            && self.op.kind == other.op.kind
+            && self.schema == other.schema
+            && self.estimate_only() == other.estimate_only()
     }
 }
 
@@ -716,6 +968,38 @@ mod tests {
             tool["inputSchema"]["required"] = json!(["prompt", required]);
             assert!(Action::discover(&tool).is_empty());
         }
+    }
+    #[test]
+    fn nullable_type_arrays_keep_scalar_constraints_and_skip_ambiguous_inputs() {
+        let mut tool = json!({"name":"generate_video","inputSchema":{"type":"object",
+        "required":["prompt","durationSeconds"],"properties":{
+            "prompt":{"type":["string","null"]},
+            "durationSeconds":{"type":["null","integer"]},
+            "output_format":{"type":["string","null"],"enum":[null,"mp4","mp3"]},
+            "mixed":{"type":["integer","string","null"]},
+            "nested":{"type":["object","null"]},
+            "header":{"type":["string","null"],"x-mcp-header":"X-Request"}
+        }}});
+        let actions = Action::discover(&tool);
+        assert_eq!(actions.len(), 1);
+        let action = &actions[0];
+        assert_eq!(action.fields.len(), 3);
+        let mut args = json!({"prompt":"ink","durationSeconds":3,"output_format":"mp4"});
+        assert!(action.validate(&args).is_ok());
+        for (key, value) in [
+            ("durationSeconds", json!(3.5)),
+            ("prompt", Value::Null),
+            ("output_format", json!("mp3")),
+            ("mixed", json!("x")),
+        ] {
+            let mut bad = args.clone();
+            bad[key] = value;
+            assert!(action.validate(&bad).is_err());
+        }
+        args.as_object_mut().unwrap().remove("prompt");
+        assert!(action.validate(&args).is_err());
+        tool["inputSchema"]["required"] = json!(["mixed"]);
+        assert!(Action::discover(&tool).is_empty());
     }
     #[test]
     fn nullable_format_is_bound_to_the_selected_delivery() {

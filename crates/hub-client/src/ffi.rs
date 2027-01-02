@@ -347,6 +347,15 @@ async fn compose(kinds: Vec<String>, existing: bool) -> Result<Value> {
         c.create(&kinds, &id()).await?
     };
     let offer = c.observe(&handle).await?;
+    receive_offer(c, handle, offer, kinds).await
+}
+
+async fn receive_offer(
+    mut c: Client,
+    handle: String,
+    offer: Offer,
+    kinds: Vec<String>,
+) -> Result<Value> {
     if offer.state != "ready" {
         return Err("REQUEST_ENDED".into());
     }
@@ -498,4 +507,99 @@ pub unsafe extern "C" fn hub_inventory(audio: bool, data: *const u8, len: usize)
         std::slice::from_raw_parts(data, len),
     );
     CString::new(v.to_string()).unwrap().into_raw()
+}
+
+// An editor supplies context using its authenticated document identity. The
+// provider receives only explicitly reviewed tool arguments, never this scope.
+async fn agent_call(request: Value) -> Result<Value> {
+    if request.as_object().is_none_or(|o| o.len() != 3) || !request["arguments"].is_object() {
+        return Err("INVALID_PARAMS".into());
+    }
+    let name = request["name"].as_str().ok_or("INVALID_PARAMS")?;
+    let context = request["context"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.len() <= 512)
+        .ok_or("INVALID_PARAMS")?;
+    let body = json!({"name":name,"arguments":request["arguments"],"context":hex::encode(Sha256::digest(context.as_bytes()))});
+    let mut c = Client::open().await?;
+    if c.app == "manager" {
+        return Err("PEER_DENIED".into());
+    }
+    if name == "hub_import_result" && c.app == "ovp" {
+        flush_imports(&mut c).await?
+    }
+    let mut response = c.request("agent.invoke", body.clone()).await;
+    if matches!(&response,Err(e) if e=="MANAGER_REQUIRED")
+        && matches!(name, "hub_list_providers" | "hub_list_tools")
+    {
+        c.open_manager(None).await?;
+        for _ in 0..20 {
+            sleep(Duration::from_millis(150)).await;
+            response = c.request("agent.invoke", body.clone()).await;
+            if !matches!(&response,Err(e) if e=="MANAGER_REQUIRED") {
+                break;
+            }
+        }
+    }
+    let mut response = response?;
+    if (name == "hub_execute_tool" && response["state"] == "awaitingApproval"
+        || name == "hub_prepare_plan"
+            && response["jobs"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|j| j["state"] == "awaitingApproval")))
+        && c.open_manager(None).await.is_err()
+    {
+        response["openManager"] = json!(true);
+    }
+    if name != "hub_import_result" {
+        return Ok(response);
+    }
+    let handle = response["jobId"]
+        .as_str()
+        .ok_or("INVALID_REQUEST")?
+        .to_owned();
+    safe_offer(&handle)?;
+    let offer = c.status(&handle).await?;
+    let kinds = match c.app.as_str() {
+        "ovp" => vec!["audio.wav.v1", "image.png.v1", "video.mp4.v1"],
+        "vektor" => vec!["svg.v1"],
+        "chroma" => vec!["image.png.v1"],
+        "audacity" => vec!["audio.wav.v1"],
+        _ => return Err("PEER_DENIED".into()),
+    };
+    receive_offer(
+        c,
+        handle,
+        offer,
+        kinds.into_iter().map(String::from).collect(),
+    )
+    .await
+}
+
+const AGENT_TOOLS: &str = include_str!("../../../bindings/agent-tools.json");
+#[no_mangle]
+pub extern "C" fn hub_agent_tools() -> *mut c_char {
+    CString::new(AGENT_TOOLS).unwrap().into_raw()
+}
+
+/// Caller passes a NUL-terminated UTF-8 JSON object on a dedicated worker.
+/// On import the response is for the native editor alone. Never forward it.
+#[no_mangle]
+pub unsafe extern "C" fn hub_agent_call(request: *const c_char) -> *mut c_char {
+    if request.is_null() {
+        return std::ptr::null_mut();
+    }
+    let bytes = CStr::from_ptr(request).to_bytes();
+    let result = if bytes.len() > 131072 {
+        Err("QUOTA_EXCEEDED".into())
+    } else if let Ok(v) = serde_json::from_slice(bytes) {
+        thread::spawn(move || runtime().block_on(agent_call(v)))
+            .join()
+            .unwrap_or_else(|_| Err("HUB_UNAVAILABLE".into()))
+    } else {
+        Err("INVALID_PARAMS".into())
+    };
+    CString::new(result.unwrap_or_else(|e| json!({"error":e})).to_string())
+        .unwrap()
+        .into_raw()
 }

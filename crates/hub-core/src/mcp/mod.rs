@@ -1,10 +1,15 @@
 //! The native manager owns one DirectorySession per authenticated IPC session.
 //! No editor or renderer gets a general MCP proxy. No raw response enters SQLite.
+mod agent;
+pub(crate) use agent::AgentDirectory;
 mod creative;
+mod dreamina;
+mod gateway;
 mod local;
 mod media;
 mod net;
 mod oauth;
+mod pricing;
 mod profiles;
 mod protocol;
 mod releases;
@@ -140,6 +145,7 @@ struct Config {
     expires: Option<i64>,
     manual: bool,
     remember: bool,
+    trust_reads: bool,
     refresh: Option<oauth::RefreshGrant>,
 }
 impl Config {
@@ -152,8 +158,17 @@ impl Config {
         keys(
             &v,
             &[
-                "provider", "mode", "label", "address", "local", "path", "args", "digest",
-                "manual", "remember",
+                "provider",
+                "mode",
+                "label",
+                "address",
+                "local",
+                "path",
+                "args",
+                "digest",
+                "manual",
+                "remember",
+                "trustRoutineReads",
             ],
         )?;
         let p = Profile::reviewed(field(&v, "provider")?)?;
@@ -190,6 +205,13 @@ impl Config {
                     return Err(Error("LOCAL_APPROVAL"));
                 }
                 let addr = net::address(v["address"].as_str().ok_or(BAD)?, local)?;
+                // The built-in Dreamina route owns pricing and render approval.
+                // Re-adding the same host as a custom provider must not strip those safeguards.
+                if addr.host_str().is_some_and(|h| {
+                    matches!(h.trim_end_matches('.'), "www.dreamina.com" | "dreamina.com")
+                }) {
+                    return Err(Error("USE_DREAMINA_PROFILE"));
+                }
                 if local && mode != "none" {
                     return Err(Error("LOCAL_APPROVAL"));
                 }
@@ -202,6 +224,10 @@ impl Config {
                 (Some(net::address(p.address, false)?), None)
             }
         };
+        let trust_reads = v["trustRoutineReads"] == true;
+        if trust_reads && !matches!(p.id, "custom.http" | "chroma.comfyui-local") {
+            return Err(BAD);
+        }
         let remember = v["remember"] == true;
         if remember && (local || !matches!(mode, "oauth" | "token" | "key")) {
             return Err(BAD);
@@ -235,6 +261,7 @@ impl Config {
             local,
             manual,
             remember,
+            trust_reads,
             refresh: None,
             credential,
             expires: None,
@@ -297,7 +324,7 @@ impl Account {
         json!({"id":id,"provider":c.profile.id,"label":c.label,"verified":self.at,
             "mode":c.mode,"host":host,"revision":self.directory.revision,"legacy":self.directory.legacy_sse,
             "editorTools":self.counts(),"count":self.directory.names.len(),"local":c.local,"expires":c.expires,"expired":expired,
-            "remembered":self.revision.is_some(),"saveFailed":c.remember && self.revision.is_none(),
+            "remembered":self.revision.is_some(),"trustRoutineReads":c.trust_reads,"saveFailed":c.remember && self.revision.is_none(),
             "renewable":c.refresh.is_some(),"error":self.failure.map(|e|e.0)})
     }
 }
@@ -319,6 +346,7 @@ impl Drop for Pending {
 }
 #[derive(Default)]
 pub struct DirectorySession {
+    lifetime: Arc<tokio::sync::Notify>,
     accounts: BTreeMap<String, Account>,
     pending: Option<Pending>,
     saved: saved::Session,
@@ -470,6 +498,18 @@ impl DirectorySession {
 
     /// Only called for a manager peer after the broker verifies the executable.
     pub async fn request(&mut self, db: Db, method: &str, p: Value) -> Result<Value> {
+        let result = self.manager_request(db.clone(), method, p).await;
+        if result.is_ok()
+            && matches!(
+                method,
+                "servers.poll" | "servers.disconnect" | "servers.recheck" | "servers.progress"
+            )
+        {
+            self.publish(&db)?;
+        }
+        result
+    }
+    async fn manager_request(&mut self, db: Db, method: &str, p: Value) -> Result<Value> {
         match method {
             "servers.forgetUnavailable" => {
                 self.saved
@@ -560,6 +600,8 @@ impl DirectorySession {
                 Ok(json!({}))
             }
             "servers.actions" => self.actions(db, &p),
+            "servers.diagnostics" => self.diagnostics(db, &p),
+            "servers.quote" => self.request_quote(db, &p),
             "servers.create" => self.create(db, &p),
             "servers.tools" => {
                 let account = field(&p, "account")?;

@@ -10,10 +10,10 @@ Each editor lives in its own repository. This keeps its project files, release h
 
 | Editor | What you can make | Manual | Mac source with Hub |
 | --- | --- | --- | --- |
-| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.5) |
-| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.6) |
-| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.5) |
-| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.5) |
+| [OVP Studio](https://github.com/TheMarco/OVP-Studio) | Videos, titles and cuts | [Make your first cut](https://themarco.github.io/NeuralCreativeSuite/guides/video/manual/) | [0.10.0](https://github.com/TheMarco/OVP-Studio/tree/suite-mac-0.2.7) |
+| [NeuralChroma](https://github.com/TheMarco/NeuralChroma) | Photographs and layered images | [Work with layers](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/) | [1.8.0](https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.7) |
+| [NeuralVektor](https://github.com/TheMarco/Neural-Vektor) | Illustrations, paths and icons | [Edit a path](https://themarco.github.io/NeuralCreativeSuite/guides/vector/manual/) | [1.2.0](https://github.com/TheMarco/Neural-Vektor/tree/suite-mac-0.2.7) |
+| [Audacity Studio](https://github.com/TheMarco/Audacity-Studio) | Recordings, podcasts and mixes | [Make your first mix](https://themarco.github.io/NeuralCreativeSuite/guides/audio/manual/) | [4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/suite-mac-0.2.7) |
 
 ## Install the suite
 
@@ -25,17 +25,23 @@ Windows requires WebView2 and the Visual C++ v14 x64 runtime. Linux targets Ubun
 
 **Mac** · Install Hub first to choose your editors or get the complete kit.
 
-[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.6/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.6/Neural-Creative-Suite-0.2.6-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.6)
+[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.7/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.7/Neural-Creative-Suite-0.2.7-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.7)
 
-**Mac suite 0.2.6 includes Neural Hub 0.2.0 build 20 and NeuralChroma Mac 1.8.0 build 1.8.4.** On a fresh install, **All users** puts the apps in **Applications → Neural Creative Suite** if you can write to Applications. Choose **Only me** to keep them in your home folder. Each account keeps its own settings and connections.
+**Mac suite 0.2.7 includes Neural Hub 0.2.0 build 21 and NeuralChroma Mac 1.8.0 build 1.8.5.** On a fresh install, **All users** puts the apps in **Applications → Neural Creative Suite** if you can write to Applications. Choose **Only me** to keep them in your home folder. Each account keeps its own settings and connections.
 
 **Moving from an earlier Mac release?** Save your work and quit the suite. Download the complete Mac kit above, open **Install Neural Hub** and choose **All users → Move and Update**. Setup checks the installed editors, saves a private backup and keeps your projects and preferences in place. [View the step-by-step Mac guide.](docs/Installing%20on%20Mac.md)
 
 The Apple silicon installers are Developer ID signed and notarized by Apple. Hub and Audacity Studio require macOS 14 or later, NeuralChroma requires 15 or later, and NeuralVektor and OVP Studio require 27 or later. Each Mac editor installer includes Hub. Quit Hub and the editors with **⌘Q** before updating. Setup asks the idle service to exit and waits for active work. Older services can take five idle minutes to close. Setup retries automatically.
 
+## Request new media from an editor agent
+
+Mac suite 0.2.7 adds nine shared tools to the MCP servers in OVP Studio, Audacity Studio, NeuralChroma and NeuralVektor. Update Hub and your editors together. Reconnect your agent and ask it to list the providers available for the open document. Keep sign-ins in Hub. Review costs there before starting a generation.
+
+The [agent guide](docs/Editor%20agents.md) explains the access settings, price checks and import steps for each editor. Check provider history before retrying an uncertain result. Support depends on the provider, tool and current account permissions.
+
 ## Connect an agent to NeuralChroma Mac
 
-Update Neural Hub to build 20 and NeuralChroma Mac to 1.8.0 build 1.8.4. Open an image and choose **Agent → Connect Agent…** in NeuralChroma. Copy the setup for your client, restart the client and click **Start Local MCP Server**. Ask “What layers are in this image?” Choose **View Only**, **Allow Editing** or **Deny** above the canvas. A client can send previews and layer names to its AI service. Only approve requests you started.
+Update Neural Hub to build 21 and NeuralChroma Mac to 1.8.0 build 1.8.5. Open an image and choose **Agent → Connect Agent…** in NeuralChroma. Copy the setup for your client, restart the client and click **Start Local MCP Server**. Ask “What layers are in this image?” Choose **View Only**, **Allow Editing** or **Deny** above the canvas. A client can send previews and layer names to its AI service. Only approve requests you started.
 
 Use **Stop Server** to end access. Switching or closing the tab stops sharing. An edit already in progress can finish. Use **⌘Z** to undo and save when ready. The local server uses stdio. For external generation services, use **Manage Hub Connections…**. [Full setup instructions](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/#reference-mac-start-the-local-mcp-server)
 
@@ -123,6 +129,10 @@ scripts/check-intake-macos.sh
 ```
 
 For an editor build, run `scripts/sdk.sh` and export `NEURAL_HUB_SDK="$PWD/target/sdk"` before running the editor's build script. The SwiftUI app menu uses `HubConnectionCommands(manual: .chroma)` in its `.commands` block. The complete Mac kit includes all five manuals in Hub. Open an editor’s Help menu or choose **Neural Hub Help** for setup. The [handoff](docs/HANDOFF.md) covers all four editor builds.
+
+### Test an editor agent with a connected tool
+
+The [Mac agent guide](docs/Editor%20agents.md) covers the nine shared MCP calls, provider workflows, plan review, diagnostics and recovery. All four editors use the [same approval policy](docs/Editor%20agents.md#which-steps-need-approval). Recognized lookups on trusted servers run automatically. Possible charges or changes require review. The standard intake test checks all four enrolled SDK receivers. Run `scripts/check-intake-macos.sh --suite ..` with matching editor checkouts and local runtimes to verify edits and exports as well.
 
 ### Build local installers
 

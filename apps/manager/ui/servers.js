@@ -15,7 +15,7 @@ const serverDirectory = (() => {
     INVALID_LABEL:"Choose a short name without special formatting.",
     INVALID_PARAMS:"Check the address, name and sign-in method.",
     OAUTH_METADATA:"This service did not provide compatible sign-in details.",
-    SCOPE_REQUIRED:"The service refused access. Check that this account can use the service in the selected workspace.",
+    SCOPE_REQUIRED:"The service refused access. Choose Reconnect to review permissions and check your workspace access.",
     OAUTH_SCOPE_MISMATCH:"The service returned different permissions than Hub requested. Hub didn’t save the connection. Try signing in again or choose another sign-in method.",
     CLIENT_ID_REQUIRED:"Hub couldn’t start browser sign-in with this service. Try again later or choose another available sign-in method.",
     SIGN_IN_DENIED:"Sign-in was canceled or the response couldn’t be verified. Try again.",
@@ -217,6 +217,10 @@ const serverDirectory = (() => {
     const pairNote = note("");
     pairNote.id = "scenarioKeyHint";
     pairNote.setAttribute("role","status");
+    const trust = input("serverTrustReads","checkbox");
+    trust.checked = !!previous?.trustRoutineReads && !previous.local;
+    const trustChoice = field("Trust this server for free lookups",trust);
+    trustChoice.className = "server-confirm";
     const remember = input("serverRemember","checkbox");
     remember.checked = !previous || !!previous.remembered || !!previous.saveFailed;
     const rememberChoice = field("Remember this account on this computer",remember);
@@ -257,6 +261,7 @@ const serverDirectory = (() => {
     } else {
       if (editable) content.append(field("Server URL",address),note("Use HTTPS for a public server or a loopback URL for an app running on this computer."));
       else content.append(endpoint);
+      if (editable) content.append(trustChoice,note("Enable only if catalog searches, price checks, status checks and downloads are free and leave existing work unchanged. Hub can then run those steps automatically."));
       if (profile.modes.length > 1) content.append(field("Sign-in method",mode));
       content.append(secretField,pairField,pairNote,scopeNote,clientChoice,rememberChoice,rememberNote);
     }
@@ -310,7 +315,7 @@ const serverDirectory = (() => {
     }
     function lock(on) {
       here.busy = on;
-      for (const n of [path,args,name,address,secret,pair,manual,approval,back]) n.disabled = on;
+      for (const n of [path,args,name,address,secret,pair,manual,approval,trust,back]) n.disabled = on;
       sync();
     }
     async function inspectProgram() {
@@ -340,13 +345,15 @@ const serverDirectory = (() => {
       if (previous) params.replaceAccount = previous.id;
       if (!program && !rememberChoice.hidden) params.remember = remember.checked;
       if (editable && (!previous || address.value.trim())) params.address = address.value.trim();
+      if (editable) params.trustRoutineReads = trust.checked;
       if (program) Object.assign(params,here.review);
       if (!secretField.hidden) params.secret = secret.value.trim() + (pairField.hidden ? "" : ":" + pair.value.trim());
       secret.value = pair.value = "";
       begin("servers.start",params,profile,previous);
     }
     remember.onchange = changed;
-    path.oninput = args.oninput = address.oninput = mode.onchange = changed;
+    address.oninput = () => { trust.checked = false; changed(); };
+    path.oninput = args.oninput = mode.onchange = changed;
     approval.onchange = secret.oninput = pair.oninput = name.oninput = sync;
     sync();
   }
@@ -482,7 +489,7 @@ const serverDirectory = (() => {
     if (profile && !account.checking && !account.local && !account.expired && !snap.offline) {
       footer.append(button("Check again",() => begin("servers.recheck",{account:account.id},profile)));
     }
-    if (profile && !account.checking && !snap.offline && (account.saveFailed || account.expired || account.local || account.error)) {
+    if (profile && !account.checking && !snap.offline && (account.mode === "oauth" || account.saveFailed || account.expired || account.local || account.error || profile.id === "custom.http")) {
       footer.append(button(account.local ? "Review again" : "Reconnect",() => setup(profile,account)));
     }
     if (account.local) content.append(note("To check again, review the local server and approve a fresh check."));
@@ -511,6 +518,52 @@ const serverDirectory = (() => {
       search.oninput = filter;
       filter();
       content.append(tools);
+      if (a.provider !== "google.design") {
+        const panel = el("details","workflows");
+        const body = el("div");
+        panel.append(el("summary",null,"Editor workflows and diagnostics"),body);
+        panel.ontoggle = async () => {
+          if (!panel.open) return;
+          body.replaceChildren(note("Reading local diagnostics…"));
+          try {
+            const info = await invoke("servers.diagnostics",{account:a.id});
+            if (screen !== here || !panel.open) return;
+            body.replaceChildren(note("Connected means Hub can list tools. Verified means the editor received a validated result from this account and tool version. Other workflows are experimental."));
+            if (!info.tools.length) body.append(note("No compatible editor workflows found."));
+            for (const row of info.tools) {
+              const route = el("details");
+              const status = row.verified.length ? "Verified in " + row.verified.map(id => APPLABEL[id]).join(", ") : "Experimental";
+              const data = el("pre");
+              const review = row.approval === "automatic" ? "Runs automatically" :
+                row.approval === "quoteThenOnce" ? "Review price before rendering" : "Requires review";
+              route.append(el("summary",null,[row.name,row.step,row.kind,status,review].join(" · ")),
+                note("Enabled for " + (row.enabled.map(id => APPLABEL[id]).join(", ") || "no editors")),data);
+              route.ontoggle = async () => {
+                if (!route.open || data.textContent) return;
+                try {
+                  const schema = await invoke("servers.diagnostics",{account:a.id,toolId:row.toolId});
+                  data.textContent = schema.schema;
+                } catch (err) { if (screen === here) issue(err); }
+              };
+              body.append(route);
+            }
+            const report = el("details");
+            const value = el("textarea");
+            value.readOnly = true;
+            value.rows = 8;
+            value.value = info.report;
+            value.setAttribute("aria-label","Diagnostic report");
+            const copy = button("Copy report",async () => {
+              try { await navigator.clipboard.writeText(info.report); copy.textContent = "Copied"; }
+              catch { value.focus(); value.select(); copy.textContent = "Selected. Use Copy."; }
+            });
+            report.append(el("summary",null,"Review diagnostic report"),
+              note("Includes tool names, schema fingerprints, timestamps and error codes. Excludes prompts, files, credentials and provider job IDs."),value,copy);
+            body.append(report);
+          } catch (err) { body.replaceChildren(note("Could not read diagnostics. Close and reopen this section to retry.")); }
+        };
+        content.append(panel);
+      }
     } catch (e) { if (screen === here) issue(e); }
   }
 

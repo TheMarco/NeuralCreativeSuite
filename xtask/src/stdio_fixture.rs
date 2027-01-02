@@ -131,7 +131,7 @@ pub fn media_server() {
     }
 }
 
-pub async fn media_check() {
+pub async fn media_check(agent: bool) {
     assert!(std::env::var_os("NEURAL_HUB_DEV_ROOT").is_some());
     let mut c = Client::open().await.unwrap();
     if c.app != "manager" {
@@ -167,6 +167,26 @@ pub async fn media_check() {
         info["account"]["editorTools"],
         json!({"audacity":1,"ovp":3,"chroma":1,"vektor":1})
     );
+    if agent {
+        // Only a disposable development profile and our own fixture are used.
+        // Wait for all four enrolled processes to submit their own requests.
+        for _ in 0..600 {
+            let snapshot = c.request("state.snapshot", json!({})).await.unwrap();
+            if snapshot["requests"]
+                .as_array()
+                .unwrap()
+                .iter()
+                // Plan proposals are deliberately withdrawn by each receiver.
+                // Only the subsequent single request is a fixture approval.
+                .filter(|r| r["state"] == "open" && r["planId"].is_null())
+                .count()
+                == 4
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
     let requests = c.request("state.snapshot", json!({})).await.unwrap();
     let offers = requests["requests"]
         .as_array()
@@ -188,9 +208,12 @@ pub async fn media_check() {
             "vektor" => "d",
             _ => panic!(),
         };
-        assert_eq!(actions.len(), if target == "c" { 3 } else { 1 });
+        assert_eq!(actions.len(), if !agent && target == "c" { 3 } else { 1 });
         let t = actions.iter().find(|v| v["name"] == target).unwrap();
         assert_eq!(t["program"]["digest"], fp["digest"]);
+        if agent {
+            assert_eq!(t["agentEntries"], json!({"prompt":"offline test"}));
+        }
         let job=c.request("servers.create",json!({"id":offer["id"],"account":t["account"],"token":t["token"],"programDigest":fp["digest"],"args":{"prompt":"offline test"},"consent":"once"})).await.unwrap();
         for i in 0..300 {
             let s = c.request("state.snapshot", json!({})).await.unwrap();

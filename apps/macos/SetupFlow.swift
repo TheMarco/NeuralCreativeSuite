@@ -45,6 +45,7 @@ private struct SetupProgress: Decodable {
   var reviewScopes = ""
   private var approvedLogin: URL?
   var remember = true
+  var trustRoutineReads = false
   var canRemember: Bool { !local && (needsSecret || mode == "oauth") }
   var reuseAddress: Bool { profile?.id == "custom.http" && replacement != nil && trimmedAddress.isEmpty && mode != "none" }
   var manual = false
@@ -121,6 +122,7 @@ private struct SetupProgress: Decodable {
     mode = old.flatMap { profile.modes.contains($0.mode) ? $0.mode : nil } ?? profile.modes[0]
     clearCredentials()
     address = profile.address
+    trustRoutineReads = old?.trustRoutineReads == true && old?.local == false
     path = ""
     args = ""
     approved = false
@@ -201,6 +203,7 @@ private struct SetupProgress: Decodable {
       if let replacement { params["replaceAccount"] = replacement }
       if profile.editable && !reuseAddress { params["address"] = trimmedAddress }
       if canRemember { params["remember"] = remember }
+      if profile.editable { params["trustRoutineReads"] = trustRoutineReads }
       if let enteredCredential { params["secret"] = enteredCredential }
       if let review {
         params["path"] = review.path

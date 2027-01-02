@@ -20,6 +20,9 @@ bool hub_open_connections(void);
 char *hub_guide_directory(void);
 #endif
 char *hub_compose(const char *comma_separated_kinds, bool existing);
+// Blocking SDK for enrolled editor processes. Never forward a native import response.
+char *hub_agent_tools(void);
+char *hub_agent_call(const char *request_json);
 void hub_string_free(char *);
 char *hub_inventory(bool audio, const uint8_t *, size_t);
 // OVP only. A NULL receipt rechecks authorization, file digest and expiry.

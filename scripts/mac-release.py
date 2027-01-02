@@ -29,10 +29,10 @@ PACK = runpy.run_path(str(TOOLS / "package-installers-macos.py"))
 PRODUCTS = PACK["PRODUCTS"]
 PRODUCTS["hub"] = ("Neural Hub", "studio.neural.hub", "neural-manager")
 REPOS = dict(chroma="NeuralChroma", vektor="Neural-Vektor", audacity="Audacity-Studio", ovp="OVP-Studio")
-RELEASE = "0.2.6"
+RELEASE = "0.2.7"
 # Every editor statically links the Mac SDK that selects the signed install root.
-EDITOR_BUILDS = {"vektor": ("1.2.0", "14"), "chroma": ("1.8.0", "1.8.4"),
-                 "audacity": ("4.2.0", "18"), "ovp": ("0.10.0", "18")}
+EDITOR_BUILDS = {"vektor": ("1.2.0", "15"), "chroma": ("1.8.0", "1.8.5"),
+                 "audacity": ("4.2.0", "19"), "ovp": ("0.10.0", "19")}
 TEAM = "3ML6V62AF5"
 WORK = Path(os.environ.get("NEURAL_RELEASE_WORK", ROOT / f"target/public-mac-{RELEASE}")).resolve()
 SDK = WORK / "sdk"
@@ -251,6 +251,11 @@ def editor(role):
             "arm64-apple-macosx" + target, "-I", SDK, "-L", SDK, "-lNeuralHub", "-lhub_client",
             "-framework", "Security", SDK / "MacAppLease.o", *sorted(directory.glob("*.swift")), "-o", binary.with_suffix(".new"))
         binary.with_suffix(".new").replace(binary)
+        if role == "vektor":
+            # Install the JS bridge alongside the signed native client, even
+            # when reusing an earlier verified engine and library bundle.
+            for name in ["agent-hub.mjs", "hub-tools.json", "contract.mjs", "host.mjs", "mcp.mjs"]:
+                shutil.copyfile(root / "studio/engine" / name, res / "engine" / name)
         if role == "chroma":
             for name in ["AppIcon.icns", "icon.png"]:
                 shutil.copyfile(root / "modernization/desktop/src-tauri/icons" / name, res / name)
