@@ -20,6 +20,7 @@ import tempfile
 import time
 
 import help_runtime
+import media_notices
 import suite_guides
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -429,6 +430,7 @@ if __name__ == "__main__":
         run(sys.executable, TOOLS / "package-installers-macos.py", "--hub", app_for("hub"),
             "--editors", PRODUCT / "Editors", "--output", SETUPS, "--identity", SIGNING,
             "--release-signer", SIGNER, "--manuals", GUIDES)
+        media_notices.include(SETUPS / "Help Source")
     if args.step == "notarize-installers":
         notarize("Installers", [installer(role) for role in PRODUCTS], args.keychain_profile)
     if args.step == "verify":

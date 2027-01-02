@@ -19,6 +19,7 @@ import zipfile
 sys.dont_write_bytecode = True
 import desktop_release as native
 import help_runtime
+import media_notices
 
 ROOT = native.ROOT
 TOOLS = ROOT / "scripts"
@@ -213,6 +214,7 @@ def archive_kit(out, os, destination, pins):
         if data != (ROOT / rel).read_bytes():
             raise ValueError(f"Release helper differs from the Hub input: {rel}")
         dest_file.write_bytes(data)
+    media_notices.include(kit / "Source")
     shutil.copy2(TOOLS / "desktop-sources.json", kit / "Source")
     shutil.copy2(ROOT / "docs/Desktop installation.md", kit / "Read Me.md")
     shutil.copy2(kit / "Packages/hub/payload/Using Neural Hub.md", kit)

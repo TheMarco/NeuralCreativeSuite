@@ -86,6 +86,8 @@ For an optional reading highlight, open **Neural Hub → Local AI**. Review the 
 
 ## Standing on the shoulders of giants
 
+[Media component notices](licenses/media/Notices.txt) cover the additional audio, image and SVG libraries. The downloads include Symphonia source in the media notices folder.
+
 I built this suite on work that people have shared over decades. Thank you to the GIMP, Inkscape and Audacity communities, the developers of the media and graphics libraries, and everyone who translated a menu, wrote a guide, reported a bug or shared an editing idea. [Meet the people and projects behind the suite](https://themarco.github.io/NeuralCreativeSuite/credits.html).
 
 — [Marco van Hylckama Vlieg](https://ai-created.com/), AI & Design
