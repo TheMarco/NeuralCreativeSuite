@@ -162,60 +162,75 @@ private struct ReviewPlan: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Review \(rows.count) requests for \(rows.first?.app.name ?? "your editor")").font(.headline)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 12) {
-          ForEach(shots) { shot in
-            let label = model.accounts.first { $0.id == shot.action.account }?.label ?? "Disconnected"
-            Text(label + " · " + shot.action.name + " · " + String(shot.id.prefix(6))).font(.headline)
-            Text(verbatim: shot.text).textSelection(.enabled)
-            if let price = prices[shot.id]?.credits { Text("\(price) Dreamina credits").bold() }
-            Divider()
-          }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-      }
-      if let problem { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
-      else if !current { Text("This plan changed. Close it and review the remaining requests.") }
-      else if let total {
-        Text("Estimated total · \(total) Dreamina credits").bold()
-        Text("Hub rechecks each estimate and skips that video if it changes. Dreamina sets the final charge, even if a download fails.")
-      } else if canQuote {
-        Text("Getting prices on new Dreamina canvases. You can review the total before rendering.")
-      } else if !shots.isEmpty {
-        Text("Review these requests individually. A combined price is only available for Dreamina videos on the same account.")
-      }
-      HStack {
-        Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
-        Spacer()
-        if busy { ProgressView().controlSize(.small) }
-        if canQuote && current && problem == nil {
-          if total != nil {
-            Button("Render \(shots.count) videos") {
-              busy = true
-              Task { await submit() }
-            }.buttonStyle(StudioAction(primary: true)).disabled(busy)
-          } else {
-            ProgressView("Getting prices…").controlSize(.small)
-          }
-        }
-      }
+      shotList
+      priceSummary
+      controls
     }.padding(22).frame(width: 580, height: 560)
       .interactiveDismissDisabled(busy)
-      .task {
-        do {
-          var loaded: [Shot] = []
-          for row in rows {
-            let reply: CreativeResponse = try await model.broker.call("servers.actions", ["id": row.id])
-            guard reply.actions.count == 1, let action = reply.actions.first, action.agentEntries != nil else {
-              problem = "A tool or permission changed. Refresh the plan in the editor."
-              return
-            }
-            loaded.append(Shot(id: row.id, action: action))
-          }
-          shots = loaded
-          if canQuote && current { await quote() }
-        } catch { problem = error.localizedDescription }
-      }
+      .task { await loadShots() }
   }
+
+  private var shotList: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        ForEach(shots) { shot in
+          let label = model.accounts.first { $0.id == shot.action.account }?.label ?? "Disconnected"
+          Text(verbatim: [label, shot.action.name, String(shot.id.prefix(6))].joined(separator: " · ")).font(.headline)
+          Text(verbatim: shot.text).textSelection(.enabled)
+          if let price = prices[shot.id]?.credits { Text("\(price) Dreamina credits").bold() }
+          Divider()
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  @ViewBuilder private var priceSummary: some View {
+    if let problem { Text(problem).foregroundStyle(.red).textSelection(.enabled) }
+    else if !current { Text("This plan changed. Close it and review the remaining requests.") }
+    else if let total {
+      Text("Estimated total · \(total) Dreamina credits").bold()
+      Text("Hub rechecks each estimate and skips that video if it changes. Dreamina sets the final charge, even if a download fails.")
+    } else if canQuote {
+      Text("Getting prices on new Dreamina canvases. You can review the total before rendering.")
+    } else if !shots.isEmpty {
+      Text("Review these requests individually. A combined price is only available for Dreamina videos on the same account.")
+    }
+  }
+
+  private var controls: some View {
+    HStack {
+      Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+      Spacer()
+      if busy { ProgressView().controlSize(.small) }
+      if canQuote && current && problem == nil {
+        if total != nil {
+          Button("Render \(shots.count) videos") {
+            busy = true
+            Task { await submit() }
+          }.buttonStyle(StudioAction(primary: true)).disabled(busy)
+        } else {
+          ProgressView("Getting prices…").controlSize(.small)
+        }
+      }
+    }
+  }
+
+  private func loadShots() async {
+    do {
+      var loaded: [Shot] = []
+      for row in rows {
+        let reply: CreativeResponse = try await model.broker.call("servers.actions", ["id": row.id])
+        guard reply.actions.count == 1, let action = reply.actions.first, action.agentEntries != nil else {
+          problem = "A tool or permission changed. Refresh the plan in the editor."
+          return
+        }
+        loaded.append(Shot(id: row.id, action: action))
+      }
+      shots = loaded
+      if canQuote && current { await quote() }
+    } catch { problem = error.localizedDescription }
+  }
+
   private func quote() async {
     do {
       for shot in shots {
