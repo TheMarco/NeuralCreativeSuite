@@ -14,6 +14,7 @@ pub struct Hub {
     pub(crate) navigation: Option<(Instant, String, &'static str)>,
     pub(crate) plans: HashMap<String, Plan>,
     tickets: HashMap<String, Ticket>,
+    pub(crate) media_jobs: std::sync::Arc<tokio::sync::Semaphore>,
     spool: PathBuf,
 }
 impl Hub {
@@ -76,6 +77,9 @@ impl Hub {
             Self::validate_db(&db)?;
         }
         let tx = db.transaction()?;
+        tx.execute_batch(
+            "CREATE TABLE IF NOT EXISTS media_sources(job TEXT PRIMARY KEY,account TEXT NOT NULL)",
+        )?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS remembered_servers(id TEXT PRIMARY KEY, revision TEXT NOT NULL, sealed BLOB NOT NULL)")?;
         tx.execute("UPDATE jobs SET status=CASE WHEN status='queued' THEN 'failed' ELSE 'outcome_unknown' END,revision=revision+1,updated_ms=? WHERE status IN ('queued','dispatching','running','validating','cancel_requested')",[now()])?;
         tx.execute("UPDATE offers SET state='failed' WHERE state='queued'", [])?;
@@ -87,6 +91,7 @@ impl Hub {
             navigation: None,
             plans: HashMap::new(),
             tickets: HashMap::new(),
+            media_jobs: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
         };
         for entry in fs::read_dir(&hub.spool)? {
             let entry = entry?;
@@ -281,6 +286,12 @@ impl Hub {
             "INSERT INTO jobs VALUES ('user',?,?,?,?,?,?,?,1,?,'queued',1,NULL,?,?)",
             params![app, job, intent, pid, mac, cn, plan.op.id, epoch, at, at],
         )?;
+        if plan.op.provider == "mcp.media" {
+            tx.execute(
+                "INSERT INTO media_sources VALUES(?,?)",
+                params![job, field(&plan.args, "source")?],
+            )?;
+        }
         if let Some(o) = offer {
             changed(tx.execute("UPDATE offers SET state='queued',job=? WHERE id=? AND app=? AND state='open' AND expires>?",params![job,o,app,at])?)?
         }
@@ -297,6 +308,14 @@ impl Hub {
                 epoch,
             }),
         })
+    }
+    pub(crate) fn cancel_media(&mut self, account: &str) -> Result<()> {
+        let tx = self.db.transaction()?;
+        tx.execute("UPDATE jobs SET status='cancelled',revision=revision+1,updated_ms=? WHERE id IN (SELECT job FROM media_sources WHERE account=?) AND status IN ('queued','dispatching','running','validating','cancel_requested','ready') AND id IN (SELECT job FROM offers WHERE state IN ('queued','ready'))",params![now(),account])?;
+        tx.execute("UPDATE offers SET state='cancelled' WHERE job IN (SELECT job FROM media_sources WHERE account=?) AND state IN ('queued','ready')",[account])?;
+        tx.execute("DELETE FROM media_sources WHERE account=?", [account])?;
+        tx.commit()?;
+        Ok(())
     }
     pub fn online(&self) -> bool {
         self.db
@@ -342,7 +361,7 @@ impl Hub {
         };
         let at = now();
         let tx = self.db.transaction()?;
-        changed(tx.execute("UPDATE jobs SET status=?,revision=revision+1,updated_ms=? WHERE app=? AND id=? AND status='dispatching'",params![state,at,w.app,w.job])?)?;
+        changed(tx.execute("UPDATE jobs SET status=?,revision=revision+1,updated_ms=? WHERE app=? AND id=? AND status='dispatching'",params![if allowed && matches!(&product,Err(Error("OUTCOME_UNKNOWN"))){"outcome_unknown"}else{state},at,w.app,w.job])?)?;
         if state == "failed" {
             let reason = if !allowed {
                 "GRANT_REQUIRED"
@@ -418,7 +437,15 @@ impl Hub {
                     }
                 }
             }
-            if self.grant(app, catalog::lookup(&op)?)? != (cn, epoch) {
+            if self.grant(
+                app,
+                catalog::DELIVERIES
+                    .iter()
+                    .find(|v| v.id == op)
+                    .map(Ok)
+                    .unwrap_or_else(|| catalog::lookup(&op))?,
+            )? != (cn, epoch)
+            {
                 return Err(Error("GRANT_REQUIRED"));
             }
             let desc: String =

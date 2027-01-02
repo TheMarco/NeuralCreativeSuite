@@ -50,6 +50,8 @@ async fn hub(
             | "servers.register"
             | "servers.cancel"
             | "servers.tools"
+            | "servers.actions"
+            | "servers.create"
             | "servers.recheck"
             | "servers.forgetUnavailable"
             | "servers.disconnect"

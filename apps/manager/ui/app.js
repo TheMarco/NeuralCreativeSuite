@@ -3,7 +3,7 @@
 const APPS = ["chroma", "vektor", "audacity", "ovp"];
 const ROUTES = {
   apps: {title:"Apps", sub:"Open an editor or set up a shared tool."},
-  discover: { title: "Discover", sub: "Browse the capability catalog and preview results." },
+  discover: { title: "Discover", sub: "Preview local results or run a connected server tool for an open request." },
   connections: { title: "Connections", sub: "Check servers and choose which tools each editor can use." },
   activity: { title: "Activity", sub: "Track jobs and cancel queued work." },
   local: {title:"Local AI for help", sub:"Highlight the most relevant passage in each editor’s own manual."},
@@ -20,6 +20,8 @@ const OP_FIELDS = {
 const KINDS = {"icon.search.v1":"svg.v1","palette.local.v1":"paletteRoles.v1","palette.generate.v1":"paletteRoles.v1","audio.tone.v1":"audio.wav.v1","image.swatch.v1":"image.png.v1","font.search.v1":"fontMatches.v1","font.find.v1":"fontMatches.v1","icon.find.v1":"iconMatches.v1"};
 const REMOTE = new Set(["palette.generate.v1","icon.find.v1","font.find.v1"]);
 const APPLABEL = {chroma:"NeuralChroma", vektor:"NeuralVektor", audacity:"Audacity Studio", ovp:"OVP Studio",manager:"Neural Hub"};
+const KINDDESC = {"audio.wav.v1":"audio","image.png.v1":"image","video.mp4.v1":"video","svg.v1":"vector icon"};
+const remote = { reqId: "", actions: [], loading: false, error: "", inputs: {}, seq: 0 };
 const SAMPLE_QUERIES = ["star", "heart", "camera", "sun", "search", "music", "home"];
 
 const ui = {
@@ -305,6 +307,183 @@ function renderComposer() {
     });
   }
   renderResult();
+  renderRemote();
+}
+
+function activeOpenRequest() {
+  return snap.requests.find((r) => r.id === ui.requestId && r.app === ui.editor && r.state === "open");
+}
+
+function renderRemote() {
+  const panel = document.getElementById("remotePanel");
+  const note = document.getElementById("remoteNote");
+  const list = document.getElementById("remoteList");
+  if (!panel || !note || !list) return;
+  const req = activeOpenRequest();
+  if (!req) {
+    list.replaceChildren();
+    remote.reqId = ""; remote.key = ""; remote.actions = []; remote.inputs = {}; remote.error = ""; remote.loading = false; remote.seq++;
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  const key = JSON.stringify([req.id, snap.offline,
+    snap.servers.map(s=>[s.id,s.verified,s.expired,s.error,s.editorTools]),
+    snap.connections.filter(c=>c.operation?.startsWith("mcp.")).map(c=>[c.id,c.epoch])]);
+  if (key !== remote.key) {
+    list.replaceChildren();
+    remote.key = key;
+    remote.rendered = false;
+    remote.reqId = req.id; remote.actions = []; remote.error = ""; remote.inputs = {};
+    remote.loading = true;
+    note.textContent = "Checking connected servers for tools matching this request…";
+    const seq = ++remote.seq;
+    invoke("servers.actions", { id: req.id }).then((out) => {
+      if (seq !== remote.seq || remote.reqId !== req.id) return;
+      remote.loading = false;
+      remote.actions = (out && Array.isArray(out.actions)) ? out.actions : [];
+      withPreservedFocus(renderRemote);
+    }).catch((err) => {
+      if (seq !== remote.seq || remote.reqId !== req.id) return;
+      remote.loading = false;
+      remote.error = err && err.message ? err.message : String(err);
+      withPreservedFocus(renderRemote);
+    });
+    return;
+  }
+  if (remote.loading) { note.textContent = "Checking connected servers…"; return; }
+  if (remote.error) { note.textContent = "Couldn't list server tools: " + remote.error; return; }
+  if (!remote.actions.length) {
+    note.textContent = "No connected server tools match this request. Add a server in Connections.";
+    return;
+  }
+  note.textContent = remote.actions.length + " matched tool" + (remote.actions.length === 1 ? "" : "s") +
+    " for " + APPLABEL[req.app] + ". Each run is one-shot with your confirmation.";
+  if (remote.rendered) return;
+  remote.rendered = true;
+  remote.actions.forEach((a, i) => {
+    const host = (snap.servers || []).find((s) => s.id === a.account);
+    const label = host && host.label ? host.label : String(a.account);
+    const card = el("details", "row-card");
+    card.appendChild(el("summary", null, label + " · " + String(a.name) + " · " + KINDDESC[a.kind]));
+    card.appendChild(el("p", "microcopy", "Account: " + label + " · Type: " + String(a.kind) +
+      (KINDDESC[a.kind] ? " (" + KINDDESC[a.kind] + ")" : "")));
+    if (!a.declared) card.appendChild(el("p","microcopy","Format inferred from the name. A job number or unsupported file may require retrieval from the provider."));
+    if (a.kind === "svg.v1") card.appendChild(el("p","microcopy","Simple shapes and paths up to 32 KB and 33 elements. Use a viewBox and six-digit hex colors. No IDs, comments, version attributes, styles, links or transforms."));
+    const values = remote.inputs[i] || (remote.inputs[i] = Object.create(null));
+    (a.fields || []).forEach((f) => {
+      const wrap = el("div", "field");
+      const lab = el("label", null, String(f.name) + (f.required ? " (required)" : " (optional)"));
+      let input;
+      if (Array.isArray(f.choices) && f.choices.length) {
+        input = document.createElement("select");
+        input.append(new Option("Choose…", ""));
+        f.choices.forEach((c) => input.append(new Option(String(c), String(c))));
+        input.value = values[f.name] !== undefined ? String(values[f.name]) : "";
+        values[f.name] = input.value;
+        input.addEventListener("change", () => { values[f.name] = input.value; });
+      } else if (f.type === "boolean") {
+        input = document.createElement("select");
+        input.append(new Option("Choose…", ""));
+        input.append(new Option("true", "true"), new Option("false", "false"));
+        input.value = values[f.name] !== undefined ? String(values[f.name]) : "";
+        values[f.name] = input.value;
+        input.addEventListener("change", () => { values[f.name] = input.value; });
+      } else {
+        input = document.createElement("input");
+        input.type = (f.type === "integer" || f.type === "number") ? "number" : "text";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        if (values[f.name] !== undefined) input.value = values[f.name];
+        input.addEventListener("input", () => { values[f.name] = input.value; });
+      }
+      input.setAttribute("aria-label", String(f.name));
+      lab.appendChild(input);
+      wrap.appendChild(lab);
+      card.appendChild(wrap);
+    });
+    const run = el("button", "btn primary", "Run once…");
+    run.type = "button";
+    run.addEventListener("click", () => runRemote(a, i, run));
+    card.appendChild(run);
+    list.appendChild(card);
+  });
+}
+
+function buildRemoteArgs(action, values) {
+  const args = {};
+  for (const f of action.fields || []) {
+    const v = values[f.name];
+    if (v === undefined || v === null || v === "") {
+      if (f.required) throw new Error("Enter a value for " + f.name + ".");
+      continue;
+    }
+    if (f.type === "boolean") args[f.name] = (v === true || v === "true");
+    else if (f.type === "integer") {
+      const n = Number(v);
+      if (!Number.isSafeInteger(n)) throw new Error(f.name + " must be a whole number.");
+      args[f.name] = n;
+    } else if (f.type === "number") {
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error(f.name + " must be a number.");
+      args[f.name] = n;
+    } else args[f.name] = String(v);
+  }
+  if (!Object.keys(args).length) throw Error("Enter at least one value.");
+  return args;
+}
+
+async function runRemote(action, idx, btn) {
+  showError("");
+  let args;
+  try {
+    args = buildRemoteArgs(action, remote.inputs[idx] || {});
+  } catch (err) {
+    showError(err && err.message ? err.message : String(err));
+    return;
+  }
+  const req = activeOpenRequest();
+  if (!req) return;
+  const host = (snap.servers || []).find((s) => s.id === action.account);
+  const label = host && host.label ? host.label : String(action.account);
+  const dialog = document.getElementById("serverConsent");
+  const local = action.program ? "Launch this program with your user permissions? Only approve programs you trust.\n" +
+    [action.program.path, ...action.program.args].join(" ") + "\nSHA-256 " + action.program.digest + "\n" : "";
+  document.getElementById("serverConsentText").textContent = local + "Run " + String(action.name) +
+    " (" + String(action.kind) + ") on " + label + " (" + (host?.host || "local") + ") with " + JSON.stringify(args) +
+    " for " + APPLABEL[req.app] + "? " + (action.declared ? "" : "Format inferred from the tool name. A charge may apply even if Hub cannot import the result.");
+  if (dialog.open) return;
+  // Bind consent to this submitter. A queued close from a previous request
+  // must never authorize a second one when the dialog is opened again.
+  const consent = await new Promise((resolve) => {
+    const form = dialog.querySelector("form");
+    const finish = (event) => {
+      event.preventDefault();
+      form.onsubmit = dialog.oncancel = null;
+      dialog.close();
+      resolve(event.type === "submit" ? event.submitter?.value : "cancel");
+    };
+    form.onsubmit = dialog.oncancel = finish;
+    dialog.showModal();
+  });
+  if (consent !== "once" || activeOpenRequest()?.id !== req.id || remote.actions[idx]?.token !== action.token) return;
+  btn.disabled = true;
+  try {
+    const out = await invoke("servers.create", {
+      id: req.id, account: action.account, token: action.token, args, consent: "once", programDigest: action.program?.digest || ""
+    });
+    if (!out?.jobId) throw Error("No job receipt. Check Activity before retrying.");
+    if (ui.requestId === req.id) ui.requestId = "";
+    await refresh();
+    ui.result = { kind: "delivery", message: "Follow progress in Activity. Review the first compatible result in " + APPLABEL[req.app] + "." };
+    announce(ui.result.message);
+  } catch (err) {
+    ui.result = null;
+    showError(err && err.message ? err.message : String(err));
+  } finally {
+    btn.disabled = false;
+  }
+  renderResult();
 }
 
 function buildArgs() {
@@ -446,13 +625,22 @@ function renderCatalog() {
     return;
   }
   list.forEach((c) => {
-    const card = el("article", "card" + (c.status === "unverified" ? " locked" : ""));
+    const card = el("article", "card");
     card.appendChild(el("h3", null, c.name || c.id));
-    const badge = el("span", "badge " + (c.status === "available" ? "ok" : "lock"),
-      c.status === "available" ? "Available" : "Locked · pending verification");
-    card.appendChild(badge);
-    if (c.description) card.appendChild(el("p", null, c.description));
-    card.appendChild(el("p", "muted", "Category: " + (c.category || "—") + " · Apps: " + (c.apps || []).join(", ")));
+    const matched = snap.servers.filter(s => s.provider === c.id);
+    const status = c.status === "available" ? "Available" : matched.length ? "Account added" : "Connect in Connections";
+    card.appendChild(el("span", "badge", status));
+    if (ui.app === "all" || c.status === "available") {
+      if (c.description) card.appendChild(el("p",null,c.description));
+      card.appendChild(el("p","muted",(c.apps || []).map(id=>APPLABEL[id]).join(" · ")));
+    }
+    for (const account of matched) {
+      const n = account.editorTools?.[ui.app] || 0;
+      const info = account.expired ? "Sign in again" : account.error ? "Check failed" :
+        ui.app === "all" || c.id === "google.design" ? account.count + " server tools" :
+        n ? n + " compatible " + (n === 1 ? "tool" : "tools") : "No supported creation tools";
+      card.appendChild(el("p","muted",account.label + " · " + info));
+    }
     if (c.offline) card.appendChild(el("p", "muted", "Works offline."));
     if (c.id === "google.design" && snap.googleDisabled) card.appendChild(el("p","muted","Reconnect Google Design in Connections to use these tools."));
     else if (!c.offline && snap.offline && c.status==="available") card.appendChild(el("p","muted","Choose Go online in Settings to use this service."));
@@ -528,11 +716,12 @@ function renderActivity() {
   }
   snap.jobs.forEach((j) => {
     const card = el("div", "row-card");
-    card.appendChild(el("strong", null, APPLABEL[j.app] + " · " + (j.state==="outcome_unknown"?"Outcome unknown. Check provider history.":j.error || j.delivery || j.state)));
+    card.appendChild(el("strong", null, APPLABEL[j.app] + " · " + (j.state==="outcome_unknown"?"Outcome unknown. Check provider history.":j.error === "RESULT_UNAVAILABLE" ? "No supported file received. Check provider history before trying again." : j.error || j.delivery || j.state)));
     card.appendChild(el("span", "muted", (j.operation || "—") + " · revision " + (j.revision === undefined ? "—" : j.revision)));
     const btn = el("button", "btn secondary", "Cancel job");
     btn.type = "button";
-    btn.disabled = !(j.state === "queued" || j.state === "running" || j.state === "pending");
+    if (j.additionalResults) card.appendChild(el("p","microcopy","First compatible result returned. Check the provider for any others."));
+    btn.disabled = !["queued","dispatching","running","pending"].includes(j.state);
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       try {

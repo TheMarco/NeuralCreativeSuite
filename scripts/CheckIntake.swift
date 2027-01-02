@@ -4,6 +4,29 @@ import NeuralHub
 // Run with scripts/check-intake-macos.sh. No editor project or provider login is needed.
 @main struct CheckIntake {
   static func main() async throws {
+    if let editor = CommandLine.arguments.dropFirst().first {
+      let kind = ["chroma":"image.png.v1", "vektor":"svg.v1", "ovp":"video.mp4.v1", "audacity":"audio.wav.v1"][editor]!
+      let item = try await NeuralHub.create([kind], existing: true)
+      let info = try JSONSerialization.jsonObject(with: item.output) as! [String:Any]
+      precondition(info["kind"] as? String == kind)
+      if editor == "vektor" {
+        precondition((info["svg"] as? String)?.contains("<circle") == true && item.file == nil)
+      } else {
+        let data = try Data(contentsOf: item.file!)
+        switch editor {
+        case "chroma": precondition(data.starts(with: [137, 80, 78, 71]))
+        case "audacity": precondition(data.starts(with: Data("RIFF".utf8)))
+        case "ovp":
+          precondition(item.file!.pathExtension == "mp4" && data[4..<8] == Data("ftyp".utf8))
+          let valid = await NeuralHub.validateImport(item.id)
+          let recorded = await NeuralHub.recordImport(item.id, transaction: "test-video")
+          precondition(valid && recorded)
+        default: fatalError()
+        }
+      }
+      print("Verified Swift intake for \(editor) · \(kind)")
+      return
+    }
     for manual in HubManual.allCases {
       guard let url = await manual.localURL() else { fatalError("Missing manual for \(manual)") }
       let topic = manual == .hub ? "hub" : "\(manual.rawValue)/manual"

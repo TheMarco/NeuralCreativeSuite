@@ -247,6 +247,7 @@ impl Http {
     async fn open_legacy_stream(&mut self) -> Result<()> {
         let res = self
             .headers(self.client.get(self.url.clone()))?
+            .timeout(Duration::from_secs(220))
             .header("Accept", "text/event-stream")
             .send()
             .await
@@ -275,6 +276,9 @@ impl Http {
         if self.legacy.is_none() {
             if version == MODERN {
                 req = req.header("Mcp-Method", method);
+                if method == "tools/call" {
+                    req = req.header("Mcp-Name", field(&body["params"], "name")?);
+                }
             }
             if method != "initialize" {
                 req = req.header("Mcp-Protocol-Version", version);
@@ -282,6 +286,9 @@ impl Http {
             if let Some(v) = &self.session {
                 req = req.header("Mcp-Session-Id", v.clone())
             }
+        }
+        if method == "tools/call" {
+            req = req.timeout(Duration::from_secs(150));
         }
         let res = req.json(body).send().await.map_err(network_error)?;
         let code = res.status().as_u16();
@@ -315,7 +322,17 @@ impl Http {
         let v = if mime(&res).eq_ignore_ascii_case("text/event-stream") {
             Events::new(res)?.response(body).await?
         } else {
-            let data = bounded(res, if probe { 256 << 10 } else { LIMIT }).await?;
+            let data = bounded(
+                res,
+                if probe {
+                    256 << 10
+                } else if method == "tools/call" {
+                    32 << 20
+                } else {
+                    LIMIT
+                },
+            )
+            .await?;
             let result = hub_client::wire::parse(&data);
             if inspect && (data.is_empty() || result.is_err() && !json) {
                 return Err(Error("LEGACY_ONLY"));
@@ -408,6 +425,7 @@ struct Events {
     buffer: Vec<u8>,
     total: usize,
     offset: usize,
+    limit: usize,
 }
 impl Events {
     fn new(response: Response) -> Result<Self> {
@@ -419,6 +437,7 @@ impl Events {
             buffer: Vec::new(),
             total: 0,
             offset: 0,
+            limit: LIMIT,
         })
     }
     async fn next(&mut self) -> Result<(String, String)> {
@@ -454,14 +473,22 @@ impl Events {
                 .map_err(network_error)?
                 .ok_or(INVALID)?;
             self.total += chunk.len();
-            if self.total > LIMIT {
+            if self.total > self.limit {
                 return Err(TOO_LARGE);
             }
             self.buffer.extend(chunk);
         }
     }
     async fn response(&mut self, body: &Value) -> Result<Value> {
-        for _ in 0..64 {
+        if body["method"] == "tools/call" {
+            self.limit = self.total + (32 << 20);
+        }
+        let cap = if body["method"] == "tools/call" {
+            4096
+        } else {
+            64
+        };
+        for _ in 0..cap {
             let (kind, data) = self.next().await?;
             if !matches!(kind.as_str(), "" | "message") {
                 return Err(INVALID);

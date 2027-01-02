@@ -65,6 +65,7 @@ struct ServerAccount: Identifiable, Decodable {
   let host, error: String?
   let verified: Int64
   let expires: Int64?
+  let editorTools: [String: Int]?
   let count: Int
   let expired, local, legacy: Bool
   let remembered, saveFailed, checking, renewable: Bool?

@@ -66,10 +66,10 @@ extension Editor {
   }
   var receives: String {
     switch self {
-    case .chroma: "Palettes and color cards"
-    case .vektor: "Editable icons and palettes"
+    case .chroma: "Images and palettes"
+    case .vektor: "Editable SVG artwork and palettes"
     case .audacity: "Audio tracks"
-    case .ovp: "Images and audio"
+    case .ovp: "Video, images and audio"
     case .manager: "Tool results"
     }
   }

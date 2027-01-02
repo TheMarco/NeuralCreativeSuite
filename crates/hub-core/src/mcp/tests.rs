@@ -419,3 +419,317 @@ async fn offline_cancel_and_revoke_are_enforced() {
 }
 
 mod providers;
+
+#[tokio::test]
+async fn independent_editors_share_one_unknown_server_and_review_only_their_media() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use std::io::Read;
+    let (_d, db) = database(true);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let config = call_url(&listener);
+    let fake = tokio::spawn(async move {
+        let mut calls = vec![];
+        while calls.len() < 4 {
+            let (s, h, p) = read(&listener).await;
+            assert!(!h.contains("authorization:"));
+            let result = match p["method"].as_str().unwrap() {
+                "server/discover" => {
+                    json!({"serverInfo":{"name":"Mixed studio","version":"1"},"capabilities":{"tools":{}}})
+                }
+                "tools/list" => {
+                    let tools=["creative_generate_speech","textToVideo","generate_image","unlisted_brush","delete_audio","list_images"].iter().map(|name|{
+                        let mut tool=json!({"name":name,"description":"untrusted text","inputSchema":{"type":"object","required":["prompt"],"properties":{"prompt":{"type":"string"},"secret":{"type":"string","default":"do not forward"}}}});
+                        if *name=="unlisted_brush"{tool["outputSchema"]=json!({"type":"object","properties":{"data":{"type":"string","contentMediaType":"image/svg+xml"}}});}
+                        tool
+                    }).collect::<Vec<_>>();
+                    json!({"tools":tools})
+                }
+                "tools/call" => {
+                    assert_eq!(p["params"]["arguments"], json!({"prompt":"fixture"}));
+                    let tool = p["params"]["name"].as_str().unwrap();
+                    assert!(h
+                        .to_lowercase()
+                        .contains(&format!("mcp-name: {}", tool.to_lowercase())));
+                    assert!(!calls.contains(&tool.to_string()));
+                    calls.push(tool.to_string());
+                    let (mime,body)=match tool{
+                        "textToVideo"=>("video/mp4",include_bytes!("../../../../fixtures/editor/gray.mp4").to_vec()),
+                        "unlisted_brush"=>("image/svg+xml",br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 3L6 8"/></svg>"#.to_vec()),
+                        "creative_generate_speech"=>catalog::execute(catalog::lookup("audio.tone.v1").unwrap(),&json!({"frequency":220,"duration":0.1})).unwrap().media.unwrap(),
+                        "generate_image"=>catalog::execute(catalog::lookup("image.swatch.v1").unwrap(),&json!({"seed":"#337788"})).unwrap().media.unwrap(),
+                        _=>panic!("unapproved call")
+                    };
+                    json!({"content":[{"type":"resource","resource":{"mimeType":mime,"blob":STANDARD.encode(body)}}]})
+                }
+                _ => panic!("unexpected MCP method"),
+            };
+            let reply = json!({"jsonrpc":"2.0","id":p["id"],"result":result}).to_string();
+            if p["method"] == "tools/call" && p["params"]["name"] == "textToVideo" {
+                let note = format!(
+                    "data: {}\n\n",
+                    json!({"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}})
+                );
+                send(
+                    s,
+                    200,
+                    "Content-Type: text/event-stream\r\n",
+                    &format!("{}data: {reply}\n\n", note.repeat(100)),
+                )
+                .await;
+            } else {
+                send(s, 200, "Content-Type: application/json\r\n", &reply).await;
+            }
+        }
+    });
+    let mut session = DirectorySession::default();
+    let start = session
+        .request(db.clone(), "servers.start", config)
+        .await
+        .unwrap();
+    let connected = finish(&mut session, &db, &start).await.unwrap();
+    let account = &connected["account"]["id"];
+    assert_eq!(
+        connected["account"]["editorTools"],
+        json!({"ovp":3,"audacity":1,"vektor":1,"chroma":1})
+    );
+    let apps = [
+        ("ovp", "video.mp4.v1", "video/mp4"),
+        ("audacity", "audio.wav.v1", "audio/wav"),
+        ("vektor", "svg.v1", "image/svg+xml"),
+        ("chroma", "image.png.v1", "image/png"),
+    ];
+    let mut video_token = Value::Null;
+    let mut last_asset = String::new();
+    for (app, kind, mime) in apps {
+        let request = |method: &str, p: Value| {
+            db.lock()
+                .unwrap()
+                .request(app, "session", method, &p)
+                .unwrap()
+                .value
+        };
+        let offer = request(
+            "composer.open",
+            json!({"localContextId":id(),"acceptedKinds":["image.png.v1","svg.v1","audio.wav.v1","video.mp4.v1"],"inputIds":[]}),
+        );
+        let params = json!({"id":offer["id"]});
+        let actions = session
+            .request(db.clone(), "servers.actions", params.clone())
+            .await
+            .unwrap();
+        let list = actions["actions"].as_array().unwrap();
+        assert_eq!(list.len(), if app == "ovp" { 3 } else { 1 });
+        let action = list.iter().find(|act| act["kind"] == kind).unwrap();
+        assert_eq!(action["fields"].as_array().unwrap().len(), 1);
+        let mut create = json!({"id":offer["id"],"account":account,"token":action["token"],"args":{"prompt":"fixture"}});
+        assert!(session
+            .request(db.clone(), "servers.create", create.clone())
+            .await
+            .is_err());
+        create["consent"] = json!("once");
+        if app == "ovp" {
+            video_token = action["token"].clone();
+        } else {
+            let mut wrong = create.clone();
+            wrong["token"] = video_token.clone();
+            assert_eq!(
+                session.request(db.clone(), "servers.create", wrong).await,
+                Err(Error("POLICY_DENIED"))
+            );
+        }
+        assert!(db
+            .lock()
+            .unwrap()
+            .request(app, "session", "servers.create", &create)
+            .is_err());
+        let mut hidden = create.clone();
+        hidden["args"]["secret"] = json!("unexpected");
+        assert_eq!(
+            session.request(db.clone(), "servers.create", hidden).await,
+            Err(BAD)
+        );
+        let job = session
+            .request(db.clone(), "servers.create", create.clone())
+            .await
+            .unwrap();
+        assert!(session
+            .request(db.clone(), "servers.create", create)
+            .await
+            .is_err());
+        let mut status = request("composer.status", params.clone());
+        for _ in 0..300 {
+            if status["state"] != "queued" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            status = request("composer.status", params.clone());
+        }
+        assert_eq!(
+            status["state"],
+            "ready",
+            "{status:?} {:?}",
+            request("jobs.get", json!({"jobId":job["jobId"]}))
+        );
+        assert_eq!(status["output"]["kind"], kind);
+        assert_eq!(status["artifact"]["contentType"], mime);
+        last_asset = field(&status["artifact"], "id").unwrap().into();
+        let ticket = request("artifacts.open", json!({"artifactId":last_asset}));
+        let (mut file, _) = db
+            .lock()
+            .unwrap()
+            .redeem(app, "session", field(&ticket, "ticket").unwrap())
+            .unwrap();
+        let mut data = Vec::new();
+        file.read_to_end(&mut data).unwrap();
+        assert_eq!(
+            data.len() as u64,
+            status["artifact"]["bytes"].as_u64().unwrap()
+        );
+        assert!(!db.lock().unwrap().can_read("manager", &last_asset));
+        if app != "chroma" {
+            request("artifacts.ack", json!({"id":offer["id"],"receipt":id()}));
+        }
+    }
+    fake.await.unwrap();
+    session
+        .request(db.clone(), "servers.disconnect", json!({"account":account}))
+        .await
+        .unwrap();
+    assert!(!db.lock().unwrap().can_read("chroma", &last_asset));
+}
+
+#[tokio::test]
+async fn one_account_per_run_and_revoke_during_processing() {
+    for mode in ["disconnect", "grant", "schema", "offline", "lost"] {
+        let (_d, db) = database(true);
+        let mut session = DirectorySession::default();
+        let mut inputs = vec![];
+        for index in 0..2 {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut config = call_url(&listener);
+            config["label"] = json!(format!("Choice {index}"));
+            let (started, got_call) = tokio::sync::oneshot::channel();
+            let fake = tokio::spawn(async move {
+                for step in 0..5 {
+                    let (s, _, p) = read(&listener).await;
+                    let result = match p["method"].as_str().unwrap() {
+                        "server/discover" => {
+                            json!({"capabilities":{"tools":{}},"serverInfo":{"name":"test","version":"1"}})
+                        }
+                        "tools/list" => {
+                            json!({"tools":[{"name":"generate_audio","inputSchema":{"type":"object",
+                            "properties":{"text":{"type":if mode=="schema"&&step==3{"integer"}else{"string"}}}}}]})
+                        }
+                        "tools/call" => {
+                            started.send(()).unwrap();
+                            if mode == "lost" {
+                                return;
+                            }
+                            tokio::time::sleep(Duration::from_secs(10)).await;
+                            return;
+                        }
+                        _ => panic!("unexpected call"),
+                    };
+                    send(
+                        s,
+                        200,
+                        "Content-Type: application/json\r\n",
+                        &json!({"jsonrpc":"2.0","id":p["id"],"result":result}).to_string(),
+                    )
+                    .await;
+                }
+            });
+            let start = session
+                .request(db.clone(), "servers.start", config)
+                .await
+                .unwrap();
+            let info = finish(&mut session, &db, &start).await.unwrap();
+            inputs.push((info["account"]["id"].clone(), got_call, fake));
+        }
+        let req = |app, method, p: Value| {
+            db.lock()
+                .unwrap()
+                .request(app, "test", method, &p)
+                .unwrap()
+                .value
+        };
+        let offer = req(
+            "audacity",
+            "composer.open",
+            json!({"localContextId":id(),"inputIds":[],"acceptedKinds":["audio.wav.v1"]}),
+        );
+        let choices = session
+            .request(db.clone(), "servers.actions", json!({"id":offer["id"]}))
+            .await
+            .unwrap();
+        let rows = choices["actions"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        let (account, mut call, server) = inputs.pop().unwrap();
+        let row = rows.iter().find(|r| r["account"] == account).unwrap();
+        let mut p = json!({"id":offer["id"],"account":inputs[0].0,"token":row["token"],"args":{"text":"hello"},"consent":"once"});
+        assert!(session
+            .request(db.clone(), "servers.create", p.clone())
+            .await
+            .is_err());
+        p["account"] = account.clone();
+        session
+            .request(db.clone(), "servers.create", p)
+            .await
+            .unwrap();
+        if mode != "schema" {
+            timeout(Duration::from_secs(2), &mut call)
+                .await
+                .unwrap()
+                .unwrap();
+        }
+        match mode {
+            "grant" => {
+                let state = req("manager", "state.snapshot", json!({}));
+                let cn = state["connections"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|c| c["operation"] == "mcp.audio.v1")
+                    .unwrap();
+                req(
+                    "manager",
+                    "grants.set",
+                    json!({"app":"audacity","connectionId":cn["id"],"expectedEpoch":cn["epoch"],"enabled":false}),
+                );
+            }
+            "offline" => {
+                req("manager", "settings.set", json!({"offline":true}));
+            }
+            "disconnect" => {
+                session
+                    .request(db.clone(), "servers.disconnect", json!({"account":account}))
+                    .await
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let mut status = Value::Null;
+        for _ in 0..200 {
+            status = req("audacity", "composer.status", json!({"id":offer["id"]}));
+            if status["state"] != "queued" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(
+            status["state"] == "failed" || status["state"] == "cancelled",
+            "{mode} {status}"
+        );
+        assert!(status["artifact"].is_null());
+        if mode == "lost" {
+            let snapshot = req("manager", "state.snapshot", json!({}));
+            assert_eq!(snapshot["jobs"][0]["state"], "outcome_unknown");
+        }
+        if mode == "schema" {
+            assert!(call.try_recv().is_err());
+        }
+        assert!(inputs[0].1.try_recv().is_err());
+        server.abort();
+        inputs[0].2.abort();
+    }
+}

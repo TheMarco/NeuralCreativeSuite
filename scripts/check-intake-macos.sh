@@ -37,3 +37,21 @@ done
 "$bin/xtask" enroll "audacity=$bin/audio" "ovp=$bin/intake"
 "$bin/neural-manager" sample
 "$bin/intake"
+
+# Use one custom MCP connection for all four enrolled editor processes.
+# Open each editor's real set of accepted media, then switch to the Swift SDK
+# test receiver for that same principal to verify the resulting inbox.
+roles=(audacity ovp vektor chroma)
+openers=()
+receivers=()
+for role in "${roles[@]}"; do
+  cp "$bin/xtask" "$bin/open-$role"
+  cp "$bin/intake" "$bin/receive-$role"
+  openers+=("$role=$bin/open-$role")
+  receivers+=("$role=$bin/receive-$role")
+done
+"$bin/xtask" enroll "${openers[@]}"
+for role in "${roles[@]}"; do "$bin/open-$role" media-check; done
+"$bin/neural-manager" media-check
+"$bin/xtask" enroll "${receivers[@]}"
+for role in "${roles[@]}"; do "$bin/receive-$role" "$role"; done

@@ -1,12 +1,16 @@
 # Neural Creative Suite engineering notes
 
-**Windows and Linux suite 0.2.4 · Hub 0.2.0 build 2**
+**Windows and Linux suite 0.2.5 · Hub 0.2.0 build 3**
 
 The public x64 kits use the Tauri manager, per-user signed packages, and a desktop release list. See [setup](Desktop%20installation.md), [publishing and native acceptance](Releasing%20on%20Windows%20and%20Linux.md), and [the source pins](../scripts/desktop-sources.json). The Mac release has a separate installer and build number. Earlier test results below describe their respective snapshots.
 
-**Mac suite 0.2.4 · Hub 0.2.0 build 18**
+**Mac suite 0.2.5 · Hub 0.2.0 build 19**
 
-The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.4) uses a separate signed registry and profile from local development builds.
+The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.5) uses a separate signed registry and profile from local development builds.
+
+## Provider tools in suite 0.2.5
+
+The broker reads each connected directory and checks its actions against the requesting editor’s allowed formats. A call needs an open request, editor permission, a current tool and account, and one approval. The editor receives a checked file. Test discovery, revocation and output validation with the Hub core tests. Run the Mac intake check with the local MCP fixture and the Chromium manager check to exercise delivery and cancellation without a paid service.
 
 ## Website, manuals and interactive help
 

@@ -154,8 +154,15 @@
         <div id="resultBox" class="result" aria-live="polite" hidden></div>
       </div>
 
+      <div class="panel" id="remotePanel" hidden>
+        <h2>Connected server tools</h2>
+        <p class="muted" id="remoteNote">Open an editor request to see matched tools.</p>
+        <div id="remoteList" class="stack"></div>
+      </div>
+
       <div class="panel">
         <h2>Catalog</h2>
+        <p class="muted">Local and verified providers can be previewed here. Remote server tools run only for an open editor request above.</p>
         <div class="toolbar">
           <div class="field grow">
             <label for="searchInput">Search catalog</label>
@@ -249,6 +256,12 @@
   <div class="row"><button class="btn secondary" id="modelDismiss" autofocus>Cancel</button>
   <button class="btn primary" id="modelConfirm" disabled>Download</button></div>
 </dialog>
+<dialog id="serverConsent" aria-labelledby="serverConsentTitle"><form method="dialog">
+<h2 id="serverConsentTitle">Run once on a connected server?</h2><p id="serverConsentText" class="consent-details"></p>
+<p class="microcopy">The provider may charge for this run. Hub downloads the result for review. No project files are sent.</p>
+<div class="row"><button class="btn secondary" value="cancel" autofocus>Cancel</button>
+<button class="btn primary" value="once">Run once</button></div>
+</form></dialog>
 <dialog id="serverDialog" aria-labelledby="serverTitle">
   <header class="row-inline server-heading">
     <h2 id="serverTitle" tabindex="-1"></h2>

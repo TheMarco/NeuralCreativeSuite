@@ -17,3 +17,4 @@ hub-core.workspace = true
 tempfile.workspace = true
 schemars = "1"
 ring.workspace = true
+base64 = "0.22"

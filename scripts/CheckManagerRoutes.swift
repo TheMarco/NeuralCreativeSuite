@@ -100,6 +100,9 @@ import Foundation
   }
 
   @MainActor static func main() async throws {
+    let action = try JSONDecoder().decode(CreativeAction.self, from: Data(#"{"account":"test","token":"abc","declared":false,"name":"generate_speech","kind":"audio.wav.v1","fields":[{"name":"text","type":"string","required":true,"choices":[]},{"name":"rate","type":"number","required":false,"choices":[]}]}"#.utf8))
+    precondition(action.arguments([:]) == nil && action.arguments(["text": "x", "rate": "nan"]) == nil)
+    precondition(action.arguments(["text": "hello", "rate":"1.5"])?["rate"] as? Double == 1.5)
     let manager = Model()
     let unchanged = snapshot(["early"])
     precondition(manager.receive(snapshot(["early"], help: .ovp)))
@@ -134,7 +137,7 @@ import Foundation
       -> ServerAccount
     {
       ServerAccount(id: "work-id", provider: scenario.id, label: "Work", mode: "key",
-        revision: "", host: nil, error: error, verified: 0, expires: nil, count: 0,
+        revision: "", host: nil, error: error, verified: 0, expires: nil, editorTools: nil, count: 0,
         expired: expired, local: local, legacy: false, remembered: true, saveFailed: false, checking: false, renewable: false)
     }
     let old = previousAccount()

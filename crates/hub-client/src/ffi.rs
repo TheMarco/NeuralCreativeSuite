@@ -182,13 +182,16 @@ fn write_record(root: &std::path::Path, path: &std::path::Path, bytes: &[u8]) ->
         .map_err(unavailable)?;
     Ok(())
 }
-fn media_path(root: &std::path::Path, handle: &str, ext: &str) -> Result<PathBuf> {
+fn media_path(root: &std::path::Path, handle: &str, ext: &str, provider: bool) -> Result<PathBuf> {
     safe_offer(handle)?;
     let folder = root.join(handle);
     platform::private(&folder).map_err(unavailable)?;
     let name = match ext {
+        "wav" if provider => "Hub Audio.wav",
+        "png" if provider => "Hub Image.png",
         "wav" => "Reference Tone.wav",
         "png" => "Color Card.png",
+        "mp4" => "Hub Video.mp4",
         _ => return Err("UNSUPPORTED_OUTPUT".into()),
     };
     Ok(folder.join(name))
@@ -294,9 +297,14 @@ async fn review(handle: String, receipt: Option<String>) -> Result<()> {
         let ext = match asset.content_type.as_str() {
             "image/png" => "png",
             "audio/wav" => "wav",
+            "video/mp4" => "mp4",
             _ => return Err("UNSUPPORTED_OUTPUT".into()),
         };
-        checked_file(&media_path(&root, &handle, ext)?, &asset)?;
+        let provider = offer
+            .output
+            .as_ref()
+            .is_some_and(|out| out["providerMedia"] == true);
+        checked_file(&media_path(&root, &handle, ext, provider)?, &asset)?;
         if c.status(&handle).await?.state != "ready" {
             return Err("LEASE_EXPIRED".into());
         }
@@ -375,19 +383,20 @@ async fn compose(kinds: Vec<String>, existing: bool) -> Result<Value> {
             c.receive(&a, &mut b, 32768).await?;
             output = json!({"kind":kind,"svg":String::from_utf8(b).map_err(|_|"INVALID_ARTIFACT")?})
         }
-        ("audio.wav.v1" | "image.png.v1", Some(a)) => {
+        ("audio.wav.v1" | "image.png.v1" | "video.mp4.v1", Some(a)) => {
             let ext = match (kind.as_str(), a.content_type.as_str()) {
                 ("audio.wav.v1", "audio/wav") => "wav",
                 ("image.png.v1", "image/png") => "png",
+                ("video.mp4.v1", "video/mp4") if c.app == "ovp" => "mp4",
                 _ => return Err("INVALID_ARTIFACT".into()),
             };
-            let path = media_path(&root, &handle, ext)?;
+            let path = media_path(&root, &handle, ext, output["providerMedia"] == true)?;
             if path.exists() {
                 checked_file(&path, &a)?;
             } else {
                 let tmp = tempfile::NamedTempFile::new_in(&root).map_err(unavailable)?;
                 let mut f = tokio::fs::File::from_std(tmp.reopen().map_err(unavailable)?);
-                c.receive(&a, &mut f, if ext == "wav" { 200 << 20 } else { 64 << 20 })
+                c.receive(&a, &mut f, if ext == "png" { 64 << 20 } else { 200 << 20 })
                     .await?;
                 f.sync_all().await.map_err(unavailable)?;
                 drop(f);

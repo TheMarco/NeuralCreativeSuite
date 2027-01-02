@@ -143,11 +143,11 @@ def hub(source):
 {chapters["apps"]}
 <figure><img src="apps.png" alt="Apps in Neural Hub showing installed versions, Install and Open buttons, and Check for Updates" width="2100" height="1400" loading="lazy"><figcaption>Install only the editors you want. Installed editors open from the same list.</figcaption></figure></section>
 <section id="windows-linux"><h2>Windows and Linux setup</h2>
-<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get Hub and all four editors. <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.4">Suite 0.2.4</a> includes Neural Hub 0.2.0 build 2, OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. The standalone editor downloads have separate version numbers, connections and updates.</p>
+<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get Hub and all four editors. <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.5">Suite 0.2.5</a> includes Neural Hub 0.2.0 build 3, OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. The standalone editor downloads have separate version numbers, connections and updates.</p>
 <h3 id="windows-kit">Windows x64</h3>
-<p>Use Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. Verify the ZIP against the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/SHA256SUMS">published checksums</a>, then choose <strong>Extract All</strong>. The installer verifies signed package records. The Windows executable has no Authenticode signature.</p>
+<p>Use Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. Verify the ZIP against the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.5/SHA256SUMS">published checksums</a>, then choose <strong>Extract All</strong>. The installer verifies signed package records. The Windows executable has no Authenticode signature.</p>
 <h3 id="ubuntu-kit">Ubuntu 24.04 x86-64</h3>
-<p>Install the desktop libraries in the <a href="https://github.com/TheMarco/NeuralCreativeSuite/blob/desktop-v0.2.4/docs/Desktop%20installation.md">Ubuntu installation instructions</a>. Verify the tar.gz against the published checksum. Extract it with an archive tool that preserves executable permissions.</p>
+<p>Install the desktop libraries in the <a href="https://github.com/TheMarco/NeuralCreativeSuite/blob/desktop-v0.2.5/docs/Desktop%20installation.md">Ubuntu installation instructions</a>. Verify the tar.gz against the published checksum. Extract it with an archive tool that preserves executable permissions.</p>
 <h3 id="desktop-apps">Open the editors</h3>
 <ol><li>Quit any earlier Hub and editors. Open the extracted <strong>Installer</strong> folder. Keep <strong>Packages</strong> beside the setup program.</li>
 <li>Run <strong>Install Neural Hub</strong> as your own user. Check the five names and choose <strong>Install</strong>. Choose <strong>Open Neural Hub</strong>.</li>
@@ -173,7 +173,7 @@ def hub(source):
 <p>Check the program path, arguments and fingerprint before you continue. Only run software you trust. Keep keys out of URLs, names and arguments. Local ComfyUI needs a running MCP bridge.</p></section>
 <section id="local-ai"><h2>Set up local AI for help (LFM3)</h2>{chapters['local-ai']}</section>
 <section id="editors"><h2>Create in an editor</h2>{details}
-<h3 id="access">Control what each editor can use</h3><p>In Hub, select an editor in the sidebar to review its access. You can turn off access without changing artwork, clips or tracks you already imported. Paid generation and uploads use the editor’s own provider settings.</p>
+<h3 id="access">Control what each editor can use</h3><p>In Hub, select an editor in the sidebar to review its access. You can turn off access without changing artwork, clips or tracks you already imported. Each connected generation requires your approval. For uploads, use your provider’s own interface.</p>
 <p>Use <strong>Discover</strong> to try a tool without changing a project. A font or symbol search returns matches. It doesn’t install anything.</p></section>
 <section id="send"><h2>Send a result to video</h2>{chapters['send']}</section>
 <section id="repair"><h2>Repair setup</h2>

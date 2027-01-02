@@ -23,6 +23,42 @@ macro_rules! op {
         }
     };
 }
+// Manager-only media deliveries. These have independent grants and never
+// enter calls.prepare, preview.run, or the public list of callable operations.
+pub(crate) static DELIVERIES: &[Operation] = &[
+    op!(
+        "mcp.image.v1",
+        "mcp.media",
+        "Provider images",
+        &["chroma", "ovp"],
+        "image.png.v1",
+        "Provider images"
+    ),
+    op!(
+        "mcp.audio.v1",
+        "mcp.media",
+        "Provider audio",
+        &["audacity", "ovp"],
+        "audio.wav.v1",
+        "Provider audio"
+    ),
+    op!(
+        "mcp.video.v1",
+        "mcp.media",
+        "Provider video",
+        &["ovp"],
+        "video.mp4.v1",
+        "Provider video"
+    ),
+    op!(
+        "mcp.vector.v1",
+        "mcp.media",
+        "Provider vectors",
+        &["vektor"],
+        "svg.v1",
+        "Provider vectors"
+    ),
+];
 pub static OPS: &[Operation] = &[
     op!(
         "icon.search.v1",
@@ -163,10 +199,13 @@ pub fn cards(app: &str) -> Vec<Value> {
         }
     };
     for p in legacy()["providers"].as_array().unwrap() {
-        let apps: &[&str] = if matches!(p["id"].as_str(), Some("fal" | "scenario" | "replicate")) {
-            &["chroma", "audacity"]
-        } else {
-            &["chroma"]
+        // Discovery hints only. Execution is gated by the connected
+        // account's tools and the specific editor request.
+        let apps: &[&str] = match p["id"].as_str() {
+            Some("fal" | "scenario" | "replicate" | "huggingface" | "hedra") => {
+                &["chroma", "audacity", "ovp"]
+            }
+            _ => &["chroma", "ovp"],
         };
         add(
             p["definitionId"].as_str().unwrap(),
@@ -179,14 +218,14 @@ pub fn cards(app: &str) -> Vec<Value> {
     add(
         "dreamina.remote",
         "Dreamina",
-        &[],
+        &["chroma", "ovp"],
         "video",
         "Generate images and video with Dreamina.",
     );
     add(
         "recraft.remote",
         "Recraft",
-        DESIGN,
+        &["chroma", "vektor", "ovp"],
         "vector",
         "Vector illustration and graphic design.",
     );
@@ -198,7 +237,7 @@ pub fn cards(app: &str) -> Vec<Value> {
         add(
             id,
             n,
-            &["audacity"],
+            &["audacity", "ovp"],
             "audio",
             match id {
                 "audio.suno" => "Music and sound generation.",

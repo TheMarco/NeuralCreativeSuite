@@ -78,9 +78,9 @@ struct AudioProviderRoute: View {
     StudioSection("For audio work in Audacity Studio") {
       VStack(alignment: .leading, spacing: 8) {
         Text(
-          "Choose AI & MCP → AI & MCP Studio (Audio Generation)… → Connect, then select \(profile.name)."
+          "Choose AI & MCP → AI & MCP Studio (Audio Generation)… → Create in Neural Hub… to see compatible audio tools from \(profile.name)."
         ).fixedSize(horizontal: false, vertical: true)
-        Text("Audacity uses its own provider sign-in. No credentials are copied between apps.")
+        Text("Choose a tool and account in Hub. Audacity’s separate Connect option uses its own sign-in.")
           .font(.callout).foregroundStyle(StudioTheme.secondary).fixedSize(
             horizontal: false, vertical: true)
         OpenEditorButton(model: model, editor: .audacity)

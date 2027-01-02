@@ -339,6 +339,12 @@ mod native {
             self.abandoned = body["id"].as_str().map(str::to_owned);
         }
         pub async fn send(&mut self, body: &Value) -> Result<Value> {
+            let limit = if body["method"] == "tools/call" {
+                self.decoder = JsonRpcMessageCodec::new_with_max_length(32 << 20);
+                self.total + (32 << 20)
+            } else {
+                LIMIT
+            };
             let mut out = BytesMut::new();
             JsonRpcMessageCodec::new()
                 .encode(body, &mut out)
@@ -368,7 +374,7 @@ mod native {
                     return Err(Error("PROGRAM_FAILED"));
                 }
                 self.total += n;
-                if self.total > LIMIT {
+                if self.total > limit {
                     return Err(TOO_LARGE);
                 }
                 self.buffer.extend_from_slice(&buf[..n]);

@@ -1,6 +1,8 @@
 //! The native manager owns one DirectorySession per authenticated IPC session.
 //! No editor or renderer gets a general MCP proxy. No raw response enters SQLite.
+mod creative;
 mod local;
+mod media;
 mod net;
 mod oauth;
 mod profiles;
@@ -294,7 +296,7 @@ impl Account {
         let expired = c.expires.is_some_and(|t| t <= now());
         json!({"id":id,"provider":c.profile.id,"label":c.label,"verified":self.at,
             "mode":c.mode,"host":host,"revision":self.directory.revision,"legacy":self.directory.legacy_sse,
-            "count":self.directory.names.len(),"local":c.local,"expires":c.expires,"expired":expired,
+            "editorTools":self.counts(),"count":self.directory.names.len(),"local":c.local,"expires":c.expires,"expired":expired,
             "remembered":self.revision.is_some(),"saveFailed":c.remember && self.revision.is_none(),
             "renewable":c.refresh.is_some(),"error":self.failure.map(|e|e.0)})
     }
@@ -331,7 +333,27 @@ impl DirectorySession {
             if account.config.expires.is_some_and(|t| t <= now()) {
                 account.config.credential = None;
             }
-            rows.push(account.summary(id));
+            let info = account.summary(id);
+            if let Some(cards) = value.get_mut("catalog").and_then(Value::as_array_mut) {
+                let provider = account.config.profile.id;
+                // Known providers are discovery suggestions. The live directory
+                // can extend them, including for previously unknown servers.
+                if !cards.iter().any(|c| c["id"] == provider) {
+                    cards.push(json!({"id":provider,"name":account.config.profile.name,"apps":[],"category":"custom","description":"Connected MCP server","offline":false,"operations":[],"status":"unverified"}));
+                }
+                if let Some(card) = cards.iter_mut().find(|c| c["id"] == provider) {
+                    if let Some(apps) = card["apps"].as_array_mut() {
+                        for app in catalog::APPS {
+                            if info["editorTools"][app].as_u64().unwrap_or(0) > 0
+                                && !apps.iter().any(|v| v == app)
+                            {
+                                apps.push(json!(app));
+                            }
+                        }
+                    }
+                }
+            }
+            rows.push(info);
         }
         value["servers"] = Value::Array(rows);
         value["profiles"] = profiles::definitions()?;
@@ -424,6 +446,11 @@ impl DirectorySession {
                 }
                 self.finish_save(&db, &pending, &mut account).await?;
                 let summary = account.summary(&pending.account);
+                if !pending.recheck && self.accounts.contains_key(&pending.account) {
+                    db.lock()
+                        .map_err(|_| OFFLINE)?
+                        .cancel_media(&pending.account)?;
+                }
                 self.accounts.insert(pending.account.clone(), account);
                 Ok(json!({"phase":"connected","account":summary}))
             }
@@ -532,12 +559,23 @@ impl DirectorySession {
                 self.pending = None;
                 Ok(json!({}))
             }
+            "servers.actions" => self.actions(db, &p),
+            "servers.create" => self.create(db, &p),
             "servers.tools" => {
                 let account = field(&p, "account")?;
                 let a = self.accounts.get(account).ok_or(MISSING)?;
                 let mut info = a.summary(account);
                 info["checking"] = json!(self.saved.checking(account));
-                Ok(json!({"account":info,"tools":a.directory.names}))
+                let mut matches = BTreeMap::<&str, Vec<&str>>::new();
+                for action in &a.directory.actions {
+                    let roles = matches.entry(&action.name).or_default();
+                    for app in action.op.apps {
+                        if !roles.contains(app) {
+                            roles.push(app);
+                        }
+                    }
+                }
+                Ok(json!({"account":info,"tools":a.directory.names,"matches":matches}))
             }
             "servers.recheck" => {
                 let account = field(&p, "account")?;
@@ -570,6 +608,7 @@ impl DirectorySession {
                 } else if !self.accounts.contains_key(account) {
                     return Err(MISSING);
                 }
+                db.lock().map_err(|_| OFFLINE)?.cancel_media(account)?;
                 self.forget(&db, account)?;
                 self.accounts.remove(account);
                 Ok(json!({}))

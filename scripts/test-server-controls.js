@@ -9,10 +9,10 @@ async function checkServers(check, wait, get) {
   ];
   const account = {label:"<Sample>",id:"id",provider:"custom.http",local:true,count:1,verified:1000,mode:"none"};
   let approved,serverLost,serverVaultLocked,removed;
-  let offline = true, servers = [], start, pending, cancel, registration, delayPoll, waiting, inspected;
+  let offline = true, servers = [], start, pending, cancel, registration, delayPoll, waiting, inspected, reqs = [];
   window.__TAURI__.core.invoke = async (_, {method,params}) => {
     switch(method) {
-    case "state.snapshot": return {offline,servers,profiles,googleDisabled:true,serverLost,serverVaultLocked};
+    case "state.snapshot": return {offline,servers,profiles,googleDisabled:true,serverLost,serverVaultLocked,requests:structuredClone(reqs),catalog:[{id:"suite.image.swatch",name:"Color card",apps:["chroma","ovp"],operations:[],status:"available",category:"image",description:"Create a solid color card."}]};
     case "settings.set": offline=params.offline; return {};
     case "servers.forgetUnavailable": removed=params.confirmation; serverLost=null; return {};
     case "servers.inspect": inspected=params.path; return {...params,digest:"f".repeat(64)};
@@ -37,6 +37,9 @@ async function checkServers(check, wait, get) {
     case "servers.tools": return {account:servers[0],tools:["<plain-text>"]};
     case "servers.cancel": cancel=params.attempt; return {};
     case "servers.disconnect": servers=[]; return {};
+    case "servers.actions": if(params.id!=="r1")throw new Error("actions for wrong request"); return {actions:[{account:"remote",token:"opaque",name:"card",kind:"image.png.v1",fields:[{name:"seed",type:"string",required:true},{name:"count",type:"integer",required:false},{name:"exact",type:"boolean",required:false},{name:"style",type:"string",required:false,choices:["a","b"]}]}]};
+    case "servers.create": if(params.consent!=="once"||params.token!=="opaque"||typeof params.args.seed!=="string")throw new Error("create consent"); approved=params; return {jobId:"j1",state:"queued"};
+    case "jobs.get": return {state:"ready"};
     default: return {};
     }
   };
@@ -163,4 +166,33 @@ async function checkServers(check, wait, get) {
   btn("Sign in with browser").click(); await wait();
   check(start.replaceAccount==="work" && !start.secret,"reconnect created a duplicate");
   get("serverClose").click();
+
+  await wait();
+  approved = null;
+  servers = [{...account,id:"remote",editorTools:{chroma:1,vektor:0,audacity:0,ovp:1}}];
+  reqs = [{id:"r1",app:"chroma",state:"open",kinds:["image.png.v1"]}];
+  await refresh(); await wait();
+  const remoteList=get("remoteList");
+  const detail=remoteList.querySelector("details");
+  check(!!detail,"no action for matching editor");
+  detail.open=true;
+  const prompt=detail.querySelector("input");
+  prompt.value="draw";prompt.dispatchEvent(new Event("input"));
+  await refresh();
+  check(detail.isConnected && prompt.value==="draw","polling lost the draft");
+  detail.querySelector("button").click();await wait();
+  check(get("serverConsent").open && !approved,"missing one-shot approval");
+  const answer = async (choice) => {
+    const dialog = get("serverConsent");
+    check(dialog.open, "approval is not open");
+    dialog.querySelector('button[value="' + choice + '"]').click();
+    check(!dialog.open, "approval did not close");
+    await wait();
+  };
+  await answer("cancel");
+  check(!approved,"cancel sent the request");
+  detail.querySelector("button").click();await wait();
+  await answer("once");
+  check(approved?.args.seed==="draw" && Object.keys(approved.args).length===1,"wrong request fields");
+  reqs=[]; await refresh();
 }

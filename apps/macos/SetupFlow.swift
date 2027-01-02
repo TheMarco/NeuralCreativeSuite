@@ -9,6 +9,7 @@ private struct AttemptID: Decodable { let attempt: String }
 private struct ServerTools: Decodable {
   let account: ServerAccount
   let tools: [String]
+  let matches: [String: [Editor]]?
 }
 struct PublicClientInfo: Decodable {
   let redirect_uris: [String]
@@ -53,6 +54,7 @@ private struct SetupProgress: Decodable {
   var search = ""
   var toolSearch = ""
   var tools: [String] = []
+  var matches: [String: [Editor]] = [:]
   var message: String?
   var stage = ""
   var working: Bool { !stage.isEmpty }
@@ -181,6 +183,7 @@ private struct SetupProgress: Decodable {
       guard active, account?.id == item.id else { return }
       account = v.account
       tools = v.tools
+      matches = v.matches ?? [:]
     } catch { message = error.localizedDescription }
   }
   func connect() {

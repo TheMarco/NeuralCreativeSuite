@@ -227,7 +227,7 @@ const serverDirectory = (() => {
     const clientChoice = field("Advanced · Use my own registered client ID",manual);
     clientChoice.className = "server-confirm";
     const scopeNote = note({
-      "audio.suno":"Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.",
+      "audio.suno":"Suno requires API access and may include visuals. Connecting only lists tools. It won’t spend credits.",
       "chroma.magnific":"Magnific may include email, profile and offline access.",
       "chroma.higgsfield":"Use your Higgsfield account here. Developer API keys are for a separate service.",
       "chroma.replicate":"Replicate may ask for your API token on its own page. Return to Hub after you approve access."
@@ -452,6 +452,12 @@ const serverDirectory = (() => {
     const info = summary(account);
     const meta = el("p","muted",info);
     content.append(meta);
+    if (account.editorTools && typeof account.editorTools === "object") {
+      const apps = (typeof APPS !== "undefined" ? APPS : Object.keys(account.editorTools));
+      const parts = apps.filter((a) => account.editorTools[a] !== undefined).map((a) =>
+        ((typeof APPLABEL !== "undefined" && APPLABEL[a]) ? APPLABEL[a] : a) + ": " + account.editorTools[a]);
+      if (parts.length) content.append(note("Editor tools · " + parts.join(" · ")));
+    }
     const remove = button("Disconnect",() => {
       const confirm = page("Disconnect " + account.label + "?");
       content.append(el("p",null,account.provider === "google.design"
@@ -491,7 +497,12 @@ const serverDirectory = (() => {
       const tools = el("ul","server-tools");
       function filter() {
         const keys = names.filter(name => name.toLowerCase().includes(search.value.trim().toLowerCase()));
-        tools.replaceChildren(...keys.map(name => el("li",null,name)));
+        tools.replaceChildren(...keys.map(name => {
+          const match = reply.matches?.[name];
+          const suffix = Array.isArray(match) ? match.map(id=>APPLABEL[id]).join(" · ") :
+            a.provider === "google.design" ? "" : "Browse only";
+          return el("li",null,name + (suffix ? " · " + suffix : ""));
+        }));
         if (!keys.length) tools.append(el("li","muted",names.length ? "No matching tools." : "No tools listed."));
       }
       content.append(el("h3",null,a.verified ? count(a) + " · Checked " + new Date(a.verified).toLocaleString() : "Awaiting check"),

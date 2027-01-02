@@ -24,7 +24,7 @@ enum Topic: String, CaseIterable, Identifiable {
   }
   func contains(_ p: Provider) -> Bool {
     switch self {
-    case .image: return p.id.hasPrefix("chroma.") || p.id == "recraft.remote"
+    case .image: return p.id.hasPrefix("chroma.") || ["recraft.remote", "dreamina.remote"].contains(p.id)
     case .vector: return ["recraft.remote", "chroma.fal"].contains(p.id)
     case .audio:
       return p.id.hasPrefix("audio.")
@@ -71,7 +71,8 @@ struct Browse: View {
         }
         .buttonStyle(StudioAction())
       }
-      if model.choices.isEmpty {
+      CreativeChoices(model: model, request: request)
+      if model.choices.isEmpty && !model.accounts.contains(where: { ($0.editorTools?[request.app.id] ?? 0) > 0 }) {
         Text("No matching tools are enabled. Review this editor’s access to continue.")
         Button("Review Access") { model.selectEditor(request.app) }.buttonStyle(
           StudioAction(primary: true))

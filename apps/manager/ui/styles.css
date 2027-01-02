@@ -214,3 +214,10 @@ select { min-width: 0; width: 100%; }
 #updateCount { margin-left:auto; border-radius:20px; padding:2px 8px; background:var(--teal); color:white; font-size:12px; }
 #updatesList li { margin-block:6px; }
 #autoUpdates { width:auto; margin-right:6px; accent-color:var(--teal); }
+
+#remoteList details { display: block; }
+#remoteList summary { cursor: pointer; font-weight: 600; }
+#remoteList .field { margin-block: 10px; }
+#remoteList label { display: grid; gap: 4px; }
+#serverConsent { max-width: min(540px, 90vw); }
+.consent-details { max-height: 45vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

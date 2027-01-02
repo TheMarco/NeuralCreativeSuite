@@ -1,6 +1,6 @@
 # Install on this Mac
 
-[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/Neural-Creative-Suite-0.2.4-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.4)
+[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.5/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.5/Neural-Creative-Suite-0.2.5-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.5)
 
 Public installers from Neural Creative Suite are signed with Developer ID and notarized by Apple. Keep project backups when switching versions. A kit you compile yourself uses separate development signatures and a separate Hub profile.
 
@@ -8,7 +8,7 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 
 | App | Version | Minimum macOS |
 | --- | --- | --- |
-| Neural Hub | 0.2.0 build 18 | 14 |
+| Neural Hub | 0.2.0 build 19 | 14 |
 | Audacity Studio | 4.2.0 | 14 |
 | NeuralChroma Mac | 1.8.0 | 15 |
 | NeuralVektor | 1.2.0 | 27 |

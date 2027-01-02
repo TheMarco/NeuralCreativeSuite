@@ -274,7 +274,7 @@ private struct ProviderForm: View {
           } else if profile.id == "chroma.replicate" {
             Text("Replicate may ask for your API token on its own page. Return to Hub after you approve access.")
           } else if profile.id == "audio.suno" {
-            Text("Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.")
+            Text("Suno requires API access and may include visuals. Connecting only lists tools. It won’t spend credits.")
           } else if profile.id == "chroma.magnific" {
             Text("Magnific may include email, profile and offline access.")
           }
@@ -301,7 +301,7 @@ private struct ProviderForm: View {
       Text(
         profile.google
           ? "Hub checks the server for compatible tools. Preview Material colors, fonts and symbols in Discover. Color palettes can also go to Chroma and Vektor."
-          : "Hub requests the tool list. You can browse it here. Running this provider’s tools in the editors isn’t available through Hub yet."
+          : "Hub checks the tool list. Choose Create in Neural Hub in an editor to see compatible tools. You review the inputs and approve each run. Other tools are listed here for browsing."
       )
       if !profile.google {
         Text(
@@ -440,8 +440,8 @@ private struct ServerDetails: View {
     } else {
       Text(
         profile.program
-          ? "Hub checked this program and stopped it. Review the program again to repeat the check."
-          : "You can browse this server’s tools here. The editors can’t run them through Hub yet."
+          ? "The program has stopped. Review the program and its inputs before each run."
+          : "Choose Create in Neural Hub from an editor to run a matching tool. Browse only means Hub couldn’t verify a compatible output or input form."
       ).foregroundStyle(StudioTheme.secondary).fixedSize(horizontal: false, vertical: true)
     }
     if flow.model.snapshot.catalog.contains(where: {
@@ -468,6 +468,10 @@ private struct ServerDetails: View {
             Image(systemName: "wrench").foregroundStyle(StudioTheme.muted)
             Text(verbatim: name).textSelection(.enabled).font(.callout.monospaced())
             Spacer()
+            if !profile.google {
+              Text(flow.matches[name]?.map(\.name).joined(separator: " · ") ?? "Browse only")
+                .font(.caption).foregroundStyle(StudioTheme.secondary)
+            }
           }.padding(.horizontal, 13).frame(minHeight: 34)
           StudioRule()
         }

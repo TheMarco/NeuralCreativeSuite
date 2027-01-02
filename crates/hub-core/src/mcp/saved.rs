@@ -243,6 +243,9 @@ impl Session {
             )?)?;
         }
         tx.commit()?;
+        for (id, _) in &self.unreadable {
+            hub.cancel_media(id)?;
+        }
         self.unreadable.clear();
         self.confirmation.clear();
         self.missing = false;
@@ -401,6 +404,7 @@ impl DirectorySession {
                         revision: "",
                         legacy_sse: false,
                         names: vec![],
+                        actions: vec![],
                     },
                 },
             );

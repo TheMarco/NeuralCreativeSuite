@@ -57,9 +57,11 @@ struct Connection: Identifiable, Decodable {
 struct Job: Decodable, Identifiable {
   let jobId, state, operation: String
   let error, delivery: String?
+  var additionalResults: Bool? = nil
   var statusLabel: String {
     if let error { return HubFailure(code: error).localizedDescription }
     if state == "outcome_unknown" { return "Outcome unknown · Check provider history" }
+    if additionalResults == true && delivery == nil { return "First result ready · Check provider for more" }
     switch delivery {
     case "delivered": return "Imported in OVP Studio"
     case "offered": return "Waiting for OVP Studio"
@@ -141,7 +143,13 @@ struct Operation: Identifiable, Hashable {
       id: "icon.find.v1", name: "Material Symbols", kind: "iconMatches.v1", symbol: "shapes",
       tint: .blue),
   ]
-  static func named(_ id: String) -> Operation? { all.first { $0.id == id } }
+  static let deliveries: [Operation] = [
+    .init(id: "mcp.image.v1", name: "Provider images", kind: "image.png.v1", symbol: "photo", tint: .pink),
+    .init(id: "mcp.audio.v1", name: "Provider audio", kind: "audio.wav.v1", symbol: "waveform", tint: .cyan),
+    .init(id: "mcp.video.v1", name: "Provider video", kind: "video.mp4.v1", symbol: "film", tint: .purple),
+    .init(id: "mcp.vector.v1", name: "Provider vectors", kind: "svg.v1", symbol: "pencil.tip", tint: .mint),
+  ]
+  static func named(_ id: String) -> Operation? { (all + deliveries).first { $0.id == id } }
 }
 struct Submission: Identifiable {
   let id = UUID()
@@ -157,8 +165,9 @@ struct Submission: Identifiable {
   var serverSheet: SetupRoute?
   var showHelp = false
   var reviewingHelp = false
+  var reviewingCreative = false
   private var otherReview: Bool {
-    disclosure != nil || serverSheet != nil || showHelp || reviewingHelp
+    disclosure != nil || serverSheet != nil || showHelp || reviewingHelp || reviewingCreative
   }
   var modalPresented: Bool { otherReview || apps.review != nil }
   // A selected folder can finish loading after the user opens another page.
@@ -251,7 +260,8 @@ struct Submission: Identifiable {
     search = ""
     result = nil
     error = nil
-    if r != nil, choices.count == 1, let op = choices.first { choose(op) }
+    // A saved account can reconnect after the editor request arrives. Keep
+    // the chooser visible even if only one built-in tool is ready right now.
   }
   func refresh() async {
     guard !refreshing else { return }
@@ -336,6 +346,32 @@ struct Submission: Identifiable {
       } ?? false
     if s.op.remote && !approved { disclosure = s } else { Task { await submit(s, consent: nil) } }
   }
+  func trackDelivery(_ response: Output, to dest: Request) async {
+    do {
+        requestID = nil
+        completion = "Preparing the result for " + dest.app.name + "…"
+        if let job = response.jobId {
+          for _ in 0..<120 {
+            await refresh()
+            if let current = snapshot.jobs.first(where: { $0.id == job }) {
+              let status = current.state
+              if status == "ready" {
+                completion = "Ready to review in " + dest.app.name + "." + (current.additionalResults == true ? " Hub returned the first compatible file. Check the provider for additional results." : "")
+                return
+              }
+              if !["queued", "dispatching", "running"].contains(status) {
+                throw HubFailure(code: status == "outcome_unknown" ? "OUTCOME_UNKNOWN" : current.error ?? "REQUEST_ENDED")
+              }
+            }
+            try await Task.sleep(for: .milliseconds(400))
+          }
+        }
+        completion = "Check Activity for progress."
+    } catch {
+      completion = nil
+      self.error = error.localizedDescription
+    }
+  }
   func submit(_ s: Submission, consent: String?) async {
     guard !submitting else { return }
     submitting = true
@@ -349,25 +385,7 @@ struct Submission: Identifiable {
       if let dest = s.request {
         params["id"] = dest.id
         let response: Output = try await broker.call("composer.submit", params)
-        requestID = nil
-        completion = "Preparing the result for " + dest.app.name + "…"
-        if let job = response.jobId {
-          for _ in 0..<120 {
-            await refresh()
-            if let current = snapshot.jobs.first(where: { $0.id == job }) {
-              let status = current.state
-              if status == "ready" {
-                completion = "Ready to review in " + dest.app.name + "."
-                return
-              }
-              if !["queued", "dispatching", "running"].contains(status) {
-                throw HubFailure(code: current.error ?? "REQUEST_ENDED")
-              }
-            }
-            try await Task.sleep(for: .milliseconds(400))
-          }
-        }
-        completion = "Check Activity for progress."
+        await trackDelivery(response, to: dest)
       } else {
         let response: Output = try await broker.call("preview.run", params)
         if let job = response.jobId {

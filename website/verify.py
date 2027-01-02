@@ -30,9 +30,9 @@ def check_desktop_index():
             assert type(version["build"]) is int and 0 <= version["build"] < 2**32
 
     assert seen == {(platform, "x86_64", name) for platform in ("windows", "linux") for name in expected}
-    base = "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/"
-    assert {base + name for name in ("Neural-Creative-Suite-0.2.4-Windows-x64.zip",
-                                    "Neural-Creative-Suite-0.2.4-Linux-x64.tar.gz", "SHA256SUMS")} <= main.targets
+    base = "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.5/"
+    assert {base + name for name in ("Neural-Creative-Suite-0.2.5-Windows-x64.zip",
+                                    "Neural-Creative-Suite-0.2.5-Linux-x64.tar.gz", "SHA256SUMS")} <= main.targets
     guide = documents[root/"guides/hub/index.html"]
     assert "windows-linux" in guide.ids
     assert base.rstrip("/").replace("/download/", "/tag/") in main.targets & guide.targets

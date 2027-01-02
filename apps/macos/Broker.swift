@@ -95,7 +95,10 @@ struct HubFailure: LocalizedError {
     case "RATE_LIMITED": return "The service is busy. Wait before making another request."
     case "SCHEMA_CHANGED":
       return "The service changed its response. A compatible update is required."
-    case "PROVIDER_TIMEOUT": return "The provider did not respond in time."
+    case "PROVIDER_TIMEOUT": return "The provider did not respond in time. Check its history before trying again."
+    case "OUTCOME_UNKNOWN": return "The provider may have processed this request. Check its history before trying again to avoid a second charge."
+    case "INVALID_ARTIFACT", "UNSUPPORTED_OUTPUT", "RESULT_UNAVAILABLE":
+      return "The provider didn’t return a supported file. Check its history for a pending result before running again."
     case "PEER_DENIED", "HUB_TRANSLOCATED":
       if code == "HUB_TRANSLOCATED" || Bundle.main.bundleURL.pathComponents.contains("AppTranslocation") {
         return "macOS opened Hub from a temporary location. Quit Hub, run the latest Install Neural Hub, then choose Open Neural Hub. Your projects and settings stay in place."

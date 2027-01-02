@@ -109,7 +109,7 @@ const check=async(engine,browser)=>{
         const kit=page.locator("#"+platform+"-kit");
         assert.equal(await kit.isVisible(),os===platform);
         assert.equal(await kit.getAttribute("href"),
-          "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/Neural-Creative-Suite-0.2.4-"+file);
+          "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.5/Neural-Creative-Suite-0.2.5-"+file);
       }
       if(os!=="mac"){
         await widthCheck(os+" downloads");
@@ -119,9 +119,9 @@ const check=async(engine,browser)=>{
         }
       }
       if(os==="mac"){
-        const base="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/";
+        const base="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.5/";
         assert.equal(await page.getAttribute("#get-hub","href"),base+"Install-Neural-Hub-0.2.0-macOS-arm64.zip");
-        assert.equal(await page.getAttribute("#get-kit","href"),base+"Neural-Creative-Suite-0.2.4-macOS-arm64.zip");
+        assert.equal(await page.getAttribute("#get-kit","href"),base+"Neural-Creative-Suite-0.2.5-macOS-arm64.zip");
         assert(list.every(h=>h.startsWith(base+"Install-") && h.endsWith("-macOS-arm64.zip")));
       }else{
         assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));

@@ -1,6 +1,6 @@
 # Neural Hub for Mac
 
-Mac suite 0.2.4 includes Neural Hub 0.2.0 build 18 and the same four editors as 0.2.3. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub ends sessions you chose not to remember. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
+Mac suite 0.2.5 includes Neural Hub 0.2.0 build 19 with new OVP Studio, Audacity Studio and NeuralChroma builds. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub ends sessions you chose not to remember. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
 
 **All users** installs in **Applications → Neural Creative Suite**. **Only me** installs in **Home → Applications → Neural Creative Suite**. Each Mac account has its own settings and provider connections. To move a personal installation, open **Install Neural Hub** in the complete kit and choose **All users → Move and Update**. Keep the installers together. Setup backs up your original apps and keeps your settings and projects in place.
 
@@ -50,22 +50,35 @@ For your own server use **Add MCP Server** (⌘N). Choose **Custom URL** for a r
 
 Never paste a key into a URL, a program argument, a chat or a connection name. For regular sign-in, leave **Use my own registered client ID** off. Choose **Sign In with Browser**, approve the requested access on the service’s own page and return to Hub. If you opened the developer form by mistake, choose **Cancel** and start browser sign-in again. A client ID identifies an app. Never paste a password, API key or token there. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
 
+## Run a connected tool
+
+Update Hub and your installed suite editors together. Older editors may offer fewer formats or reject a result.
+
+1. In **Connections**, open **Manage** next to your account. The tool count includes everything the server lists. **Browse only** means Hub has no compatible editor action for that tool.
+2. Select the editor in Hub’s sidebar. Check access for the type of file you want. Open the destination project in your editor and choose **Create in Neural Hub…**.
+3. Expand the tool under the account you want. If two services do the same job, you choose which one gets the request. Fill in the fields and review the tool, account and values. Choose **Cancel** to go back or **Run once** to approve this request. Connecting, remembering a sign-in or enabling editor access never grants standing permission to run a generator.
+4. Check **Activity** and return to your editor to review the first compatible result. A provider may charge you even if its reply never arrives or the file cannot be imported. If the outcome is unknown, check your provider’s history before trying again. Hub won’t retry the generation or switch accounts for you.
+
+OVP Studio accepts MP4 video, images and audio. Audacity Studio receives audio, NeuralChroma receives images and NeuralVektor receives simple SVG artwork. Hub can convert JPEG, WebP and PNG images to PNG and supported MP3 and WAV audio to WAV. A provider that offers several file types can appear in several editors.
+
+Hub looks for tools with simple fields such as text, numbers, switches and menus. It can read a supported file in the response or fetch it from a public HTTPS link. Hub sends the inputs you review and leaves project files in the editor. Only approve local programs you trust with your user permissions. Tools that require file uploads, complex fields or polling a job number may need the provider’s own interface. If Hub inferred the format from a name, check the provider’s description before approving.
+
 ## Use an editor
 
-Start with **Create in Neural Hub…** in the editor to put something into a project. Hub shows only compatible choices. Click **Create for Review**, then return to the editor to review and apply the result. Select an editor on the left in Hub to see its instructions and permissions.
+Start with **Create in Neural Hub…** in the editor to put something into a project. Hub shows only compatible choices. Choose **Run once** for a connected tool or **Create for Review** for a built-in tool, then return to the editor to review and apply the result. Select an editor on the left in Hub to see its instructions and permissions.
 
 | Editor | Where to start | Available through Hub |
 |---|---|---|
-| NeuralChroma Mac | In the color dock below the swatches | Foreground palettes and a solid-color PNG |
-| NeuralVektor | AI & MCP → External MCP | Editable Lucide SVGs and color palettes |
-| Audacity Studio | AI & MCP → AI & MCP Studio (Audio Generation) | A reference tone for a new track |
-| OVP Studio | File → Create in Neural Hub… | Audio and image intake |
+| NeuralChroma Mac | In the color dock below the swatches | Provider images, foreground palettes and a solid-color PNG |
+| NeuralVektor | AI & MCP → External MCP | Simple SVG artwork, editable Lucide SVGs and color palettes |
+| Audacity Studio | AI & MCP → AI & MCP Studio (Audio Generation) | Provider audio or a reference tone for a new track |
+| OVP Studio | File → Create in Neural Hub… | MP4 video, audio and images |
 
 Google Design can supply Material colors to Chroma and Vektor. Hub asks before sending a color or search, unless that editor has remembered permission. To stop sharing, turn off access on the editor page. Existing projects keep their imported assets.
 
 **Discover** groups services by creative task. Expand **Preview tools in Hub** within a task to try a tool without editing a document. Names of fonts and symbols are search results. Hub does not install them.
 
-The other providers currently support connecting and inspecting their tools in Hub. Use the editors’ existing provider workflows for paid or uploading actions. Adding a provider in Hub does not change an editor’s existing login. Mac Voices stays in Audacity Studio.
+If a tool is browse only, use the provider’s own workflow. Adding a provider in Hub does not change an editor’s existing login. Mac Voices stays in Audacity Studio.
 
 ## Send an approved result to OVP Studio
 

@@ -124,6 +124,20 @@ struct ProviderRow: View {
   var account: ServerAccount?
   let action: String
   var compact = false
+  var editor: Editor?
+  private func summary(for editor: Editor) -> String {
+    guard let account else {
+      switch editor {
+      case .audacity: return "Audio"
+      case .vektor: return "SVG artwork"
+      case .chroma: return "Images"
+      default: return profile.category
+      }
+    }
+    let n = account.editorTools?[editor.id] ?? 0
+    let info = n > 0 ? "\(n) compatible tool\(n == 1 ? "" : "s")" : "No supported creation tools"
+    return [account.host, info].compactMap { $0 }.joined(separator: " · ")
+  }
   let select: () -> Void
   @State private var hovered = false
   var body: some View {
@@ -135,7 +149,7 @@ struct ProviderRow: View {
             1)
           if !compact {
             Text(
-              account.map { a in
+              editor.map { summary(for: $0) } ?? account.map { a in
                 a.label == profile.name
                   ? a.host ?? profile.category
                   : profile.name + "  ·  " + (a.host ?? profile.category)
@@ -147,7 +161,7 @@ struct ProviderRow: View {
         Spacer(minLength: 6)
         if let account {
           Label(
-            account.status,
+            editor != nil && !account.expired && account.error == nil && account.verified > 0 && account.checking != true && account.saveFailed != true ? "Connected" : account.status,
             systemImage: account.expired || account.error != nil
               ? "exclamationmark.circle" : "checkmark.circle"
           )
@@ -203,7 +217,7 @@ private struct EditorAccess: View {
             StepText(
               number: 3,
               text:
-                "Click Create for Review. Return to \(editor.name) to review and import the result."
+                "For a provider, choose Review request and Run once. For a built-in tool, click Create for Review. Review the result in \(editor.name)."
             )
             if editor == .audacity {
               Label(
@@ -221,7 +235,7 @@ private struct EditorAccess: View {
                 Image(systemName: op.symbol).frame(width: 24).foregroundStyle(StudioTheme.accent)
                 VStack(alignment: .leading, spacing: 3) {
                   Text(op.name).font(.headline)
-                  Text(op.remote ? "Google Design" : "On this Mac").font(.caption).foregroundStyle(
+                  Text(op.id.hasPrefix("mcp.") ? "Ask before each run" : op.remote ? "Google Design" : "On this Mac").font(.caption).foregroundStyle(
                     StudioTheme.secondary)
                 }
                 Spacer()
@@ -259,19 +273,30 @@ private struct EditorAccess: View {
         Text(
           "Turning a tool off stops new requests and pending deliveries. Items already in a project stay there. Only tools with a compatible editor action appear here."
         ).font(.callout).foregroundStyle(StudioTheme.secondary)
-        let external = model.providers.filter { p in
-          !p.google && model.snapshot.catalog.contains { $0.id == p.id && $0.apps.contains(editor) }
+        let known = model.providers.filter { p in
+          !p.google && !p.custom && model.snapshot.catalog.contains { $0.id == p.id && $0.apps.contains(editor) }
         }
-        if !external.isEmpty {
-          StudioSection("Additional providers  ·  Browse server tools in Hub") {
-            ForEach(external) { p in
-              ProviderRow(
-                profile: p,
-                action: model.accounts.contains(where: { $0.provider == p.id })
-                  ? "Manage" : "Connect…"
-              ) {
-                model.openServer(p)
+        let connected = model.accounts.filter { a in
+          (a.editorTools?[editor.id] ?? 0) > 0 || known.contains { $0.id == a.provider }
+        }
+        let available = known.filter { p in !connected.contains { $0.provider == p.id } }
+        if !connected.isEmpty {
+          StudioSection("Connected providers") {
+            ForEach(connected) { account in
+              if let p = model.provider(account.provider) {
+                ProviderRow(profile: p, account: account, action: "Manage", editor: editor) {
+                  model.addServer(p.id, account: account)
+                }
               }
+            }
+          }
+          Text("Create in Neural Hub shows tools that can send a compatible file back. Other tools are available to browse in Connections.")
+            .font(.callout).foregroundStyle(StudioTheme.secondary)
+        }
+        if !available.isEmpty {
+          StudioSection("More providers to connect") {
+            ForEach(available) { p in
+              ProviderRow(profile: p, action: "Connect…", editor: editor) { model.addServer(p.id) }
             }
           }
         }

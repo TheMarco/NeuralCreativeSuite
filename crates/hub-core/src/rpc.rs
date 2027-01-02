@@ -33,7 +33,11 @@ impl Hub {
         let manager = app == "manager";
         let mut connections = vec![];
         let mut ops = vec![];
-        for op in OPS.iter().filter(|o| manager || o.eligible(app)) {
+        for op in OPS
+            .iter()
+            .chain(catalog::DELIVERIES.iter().filter(|_| manager))
+            .filter(|o| manager || o.eligible(app))
+        {
             let cn = self.local(op)?;
             let epoch: i64 =
                 self.db
@@ -54,6 +58,9 @@ impl Hub {
                 .filter(|a| !op.local() && self.remembered(a, &cn))
                 .collect();
             connections.push(json!({"operation":op.id,"remembered":remembered,"id":cn,"name":if op.local(){op.name}else{op.description},"state":if op.local(){"ready"}else{"ask before sending"},"apps":apps,"eligible":if manager{op.apps}else{&[]},"epoch":if manager{epoch}else{0}}));
+            if op.provider == "mcp.media" {
+                continue;
+            }
             ops.push(json!({"id":op.id,"operationRevision":1,"connectionId":cn,"kind":op.kind,"name":op.name,"offline":op.local()}));
         }
         Ok(json!({"connections":connections,"operations":ops}))
@@ -82,13 +89,15 @@ impl Hub {
                     CASE WHEN j.app='ovp' AND own.state='accepted' THEN 'imported'
                          WHEN ? AND shared.state='accepted' THEN 'delivered'
                          WHEN ? AND shared.state='ready' AND shared.expires>? THEN 'offered'
-                         WHEN own.state='accepted' THEN 'received' END
+                         WHEN own.state='accepted' THEN 'received' END,
+                    coalesce(json_extract(r.descriptor,'$.additionalResults'),0)
              FROM jobs j LEFT JOIN results r ON r.job=j.id LEFT JOIN offers own ON own.job=j.id
              LEFT JOIN handoffs h ON h.origin=j.app AND h.source=j.id LEFT JOIN offers shared ON shared.job=h.job
              WHERE j.app=? OR ? ORDER BY j.updated_ms DESC LIMIT 100"
         )?.query_map(params![manager,manager,now(),app,manager], |r|Ok(json!({
             "jobId":r.get::<_,String>(0)?,"app":r.get::<_,String>(1)?,"state":r.get::<_,String>(2)?,
             "operation":r.get::<_,String>(3)?,"revision":r.get::<_,i64>(4)?,
+            "additionalResults":r.get::<_,bool>(7)?,
             "error":r.get::<_,Option<String>>(5)?,"delivery":r.get::<_,Option<String>>(6)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
         s["jobs"] = json!(jobs);
@@ -157,7 +166,7 @@ impl Hub {
             Some(o),
         )
     }
-    fn consent(&self, pid: &str, choice: &str) -> Result<()> {
+    pub(crate) fn consent(&self, pid: &str, choice: &str) -> Result<()> {
         let plan = self
             .plans
             .get(pid)
@@ -228,6 +237,7 @@ impl Hub {
                     .ok_or(Error("INVALID_PARAMS"))?;
                 let mut kinds: Vec<_> = OPS
                     .iter()
+                    .chain(catalog::DELIVERIES)
                     .filter(|op| {
                         op.eligible(app)
                             && requested.iter().any(|k| k == op.kind)

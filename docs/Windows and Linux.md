@@ -22,9 +22,15 @@ In **Connections**, choose **Go online** if prompted. Select **Add MCP server**,
 
 Choose **Review** to see a server’s tools. This check sends no project and runs no generation. An editor can offer only the operations it supports. Its own provider sign-in may still be required. Choose which editors can request operations, review each result and apply it in the editor.
 
-**Suite 0.2.4 includes Hub 0.2.0 build 2.** Choose Dreamina or paste a remote MCP endpoint in **Custom URL**. Check the sign-in service, browser destination, server receiving the token and permissions before choosing **Trust and continue**. Leave **Remember this account** on to reconnect online after restart. Hub protects saved sign-ins with Windows Credential Manager or the Linux Secret Service. If the system store is unavailable, Hub keeps the new connection for this session only. Disconnect removes the saved sign-in locally. Local servers require approval each time.
+**Suite 0.2.5 includes Hub 0.2.0 build 3.** Choose Dreamina or paste a remote MCP endpoint in **Custom URL**. Check the sign-in service, browser destination, server receiving the token and permissions before choosing **Trust and continue**. Leave **Remember this account** on to reconnect online after restart. Hub protects saved sign-ins with Windows Credential Manager or the Linux Secret Service. If the system store is unavailable, Hub keeps the new connection for this session only. Disconnect removes the saved sign-in locally. Local servers require approval each time.
 
 Closing an editor leaves Hub connections in place. In kits without the Remember option, quitting Hub clears them. When access expires, choose **Review → Reconnect**. If a check fails temporarily, use **Check Again**. Disconnect an account to end its session. **Settings → Work offline** pauses network checks.
+
+## Create with a connected provider
+
+Open **Create in Neural Hub…** in a suite editor. Choose a compatible tool and account. Review the values and click **Run once**. OVP Studio can receive MP4 video, images and audio. Audacity Studio receives audio, NeuralChroma receives images and NeuralVektor receives simple SVGs. Review the result in the editor before importing it.
+
+A server can list tools that need uploads, a separate job lookup or unsupported file formats. These may only be available to browse. If a call loses its reply, check the provider’s history before spending credits again.
 
 ## Help and local AI
 

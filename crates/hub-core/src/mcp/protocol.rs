@@ -1,4 +1,4 @@
-//! Read-only negotiation. Directory entries are untrusted names, never permissions.
+//! MCP negotiation and bounded creative calls. Directory entries are untrusted names, never permissions.
 use super::*;
 use net::{Http, INVALID, LIMIT, TOO_LARGE};
 use std::collections::HashSet;
@@ -68,7 +68,13 @@ impl Transport {
         let mut reply = match self {
             Self::Web(http) => http.send(&request, version).await?,
             Self::Program(process) => timeout(
-                Duration::from_secs(if probe { 3 } else { 10 }),
+                Duration::from_secs(if probe {
+                    3
+                } else if method == "tools/call" {
+                    150
+                } else {
+                    10
+                }),
                 process.send(&request),
             )
             .await
@@ -156,9 +162,46 @@ impl Transport {
         Ok((version, sse))
     }
 
+    pub(super) async fn invoke(
+        &mut self,
+        provider: &str,
+        action: &creative::Action,
+        args: Value,
+        guard: &(impl Fn() -> bool + Sync),
+    ) -> Result<Value> {
+        let (revision, _) = self.negotiate(provider == "chroma.replicate").await?;
+        let result = async {
+            let mut current = Vec::new();
+            self.list(provider, revision, &mut current).await?;
+            if !current.iter().any(|t| action.matches(t)) {
+                return Err(SCHEMA);
+            }
+            if !guard() {
+                return Err(Error("POLICY_DENIED"));
+            }
+            // Never retry a generation. A lost reply may still mean a paid job.
+            self.rpc(
+                revision,
+                "tools/call",
+                json!({"name":action.name,"arguments":args}),
+            )
+            .await
+            .map_err(|e| match e.0 {
+                "AUTH_REQUIRED" | "SCOPE_REQUIRED" | "RATE_LIMITED" | "PROVIDER_ERROR" => e,
+                _ => Error("OUTCOME_UNKNOWN"),
+            })
+        }
+        .await;
+        if let Self::Web(h) = self {
+            h.close(revision).await;
+        }
+        result
+    }
+
     pub async fn directory(&mut self, provider: &str) -> Result<Directory> {
         let (revision, legacy_sse) = self.negotiate(provider == "chroma.replicate").await?;
-        let result = self.list(provider, revision).await;
+        let mut actions = Vec::new();
+        let result = self.list(provider, revision, &mut actions).await;
         if let Self::Web(h) = self {
             h.close(revision).await;
         }
@@ -166,10 +209,16 @@ impl Transport {
             revision,
             legacy_sse,
             names: result?,
+            actions,
         })
     }
 
-    async fn list(&mut self, provider: &str, version: &str) -> Result<Vec<String>> {
+    async fn list(
+        &mut self,
+        provider: &str,
+        version: &str,
+        actions: &mut Vec<creative::Action>,
+    ) -> Result<Vec<String>> {
         let mut cursors = HashSet::new();
         let mut names = HashSet::new();
         let mut params = json!({});
@@ -212,6 +261,9 @@ impl Transport {
                         return Err(SCHEMA);
                     }
                 }
+                if provider != "google.design" {
+                    actions.extend(creative::Action::discover(tool));
+                }
                 // No display of untrusted descriptions, links, markup, instructions,
                 // schemas, server icons or defaults. No $ref is ever resolved.
             }
@@ -239,4 +291,5 @@ pub(super) struct Directory {
     pub revision: &'static str,
     pub legacy_sse: bool,
     pub names: Vec<String>,
+    pub actions: Vec<creative::Action>,
 }

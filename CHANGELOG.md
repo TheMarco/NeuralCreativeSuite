@@ -1,5 +1,14 @@
 # Neural Hub changes
 
+## Suite 0.2.5 · Connected media tools
+
+Hub 0.2.0 build 19 on Mac and build 3 on Windows and Linux. Update Hub and your suite editors together. Existing standalone releases and projects are unchanged.
+
+- See supported tools for each editor, including compatible tools from custom servers. Choose the account and review the values before approving each generation.
+- Receive MP4 video, images and audio in OVP Studio, audio in Audacity Studio, images in NeuralChroma and simple SVGs in NeuralVektor. Review the first compatible file before adding it to a project.
+- Check Activity if a provider cannot deliver a usable file. A provider may charge for a generation even when the reply is lost. Check its history before retrying.
+- Complex inputs, uploads, unsupported formats and jobs requiring a later lookup may remain browse only. Tests use local providers and cannot guarantee third-party availability.
+
 ## Suite 0.2.4 · Hub connections on Mac, Windows and Linux
 
 Neural Hub 0.2.0 build 18 for Apple silicon Mac and build 2 for Windows x64 and Linux x86-64. The four editor versions are unchanged.

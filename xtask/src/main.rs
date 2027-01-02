@@ -312,6 +312,10 @@ async fn main() {
     match args.get(1).map(String::as_str) {
         #[cfg(all(unix, debug_assertions))]
         Some("fixture-stdio" | "fixture-slow") => stdio_fixture::serve(args[1] == "fixture-slow"),
+        #[cfg(all(unix, debug_assertions))]
+        Some("fixture-media") => stdio_fixture::media_server(),
+        #[cfg(all(unix, debug_assertions))]
+        Some("media-check") => stdio_fixture::media_check().await,
         Some("demo") => demo().await,
         Some("sample") => println!("{}", sample().await),
         Some("generate") => schemas(true),
