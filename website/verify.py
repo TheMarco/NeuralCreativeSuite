@@ -21,7 +21,7 @@ def check_desktop_index():
         assert record["format"] == "neural-desktop-updates-v1" and record["channel"] == "stable"
         assert record["os"] in {"windows","linux"} and record["arch"] in {"x86_64","aarch64"}
         assert {k: v["version"] for k, v in record["packages"].items()} == expected
-        assert record["packages"]["hub"]["build"] == 2
+        assert {role: data["build"] for role, data in record["packages"].items()} == {"hub": 3, "audacity": 2, "chroma": 2, "ovp": 2, "vektor": 1}
         for role, version in record["packages"].items():
             key = (record["os"], record["arch"], role)
             assert key not in seen

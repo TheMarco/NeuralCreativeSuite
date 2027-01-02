@@ -243,7 +243,7 @@ impl Session {
             )?)?;
         }
         tx.commit()?;
-        for (id, _) in &self.unreadable {
+        for id in self.unreadable.keys() {
             hub.cancel_media(id)?;
         }
         self.unreadable.clear();
