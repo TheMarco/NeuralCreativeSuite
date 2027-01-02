@@ -119,9 +119,9 @@ const check=async(engine,browser)=>{
         }
       }
       if(os==="mac"){
-        const base="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.5/";
+        const base="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.6/";
         assert.equal(await page.getAttribute("#get-hub","href"),base+"Install-Neural-Hub-0.2.0-macOS-arm64.zip");
-        assert.equal(await page.getAttribute("#get-kit","href"),base+"Neural-Creative-Suite-0.2.5-macOS-arm64.zip");
+        assert.equal(await page.getAttribute("#get-kit","href"),base+"Neural-Creative-Suite-0.2.6-macOS-arm64.zip");
         assert(list.every(h=>h.startsWith(base+"Install-") && h.endsWith("-macOS-arm64.zip")));
       }else{
         assert(list.every(h=>h.startsWith("https://github.com/TheMarco/") && (os==="windows"?/\.(exe|zip)$/:/\.deb$/).test(h)));

@@ -1,6 +1,6 @@
 # Neural Hub for Mac
 
-Mac suite 0.2.5 includes Neural Hub 0.2.0 build 19 with new OVP Studio, Audacity Studio and NeuralChroma builds. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub ends sessions you chose not to remember. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
+Mac suite 0.2.6 includes Neural Hub 0.2.0 build 20 and NeuralChroma Mac 1.8.0 build 1.8.4. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub ends sessions you chose not to remember. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
 
 **All users** installs in **Applications → Neural Creative Suite**. **Only me** installs in **Home → Applications → Neural Creative Suite**. Each Mac account has its own settings and provider connections. To move a personal installation, open **Install Neural Hub** in the complete kit and choose **All users → Move and Update**. Keep the installers together. Setup backs up your original apps and keeps your settings and projects in place.
 
@@ -11,6 +11,12 @@ Open the ZIP and run **Install Neural Hub**. Choose **Show in Finder** to locate
 Starting with Mac build 13, Hub checks for newer builds of itself and your installed editors at launch and every six hours while open. Offline Mode keeps the check local. Going online also checks the suite website. Choose **Review Update** to open **Apps**, or **Remind Me Tomorrow** to hide the banner for those builds. A newer build can still appear. Turn off **Settings → Automatically check for updates** to check manually instead. A check never downloads an installer, quits an app or sends your project.
 
 **Check for Updates** looks in the selected installers folder and, when network access is enabled, on the suite website. Use **Change Folder…** to switch to a newer kit. If you see **Update Hub first…**, finish that step and reopen **Apps**. Save your work and quit the editor before updating it. The Mac kit’s **Read Me** covers system requirements and recovery.
+
+## Connect an agent to NeuralChroma Mac
+
+Update Neural Hub to build 20 and NeuralChroma Mac to 1.8.0 build 1.8.4. Open an image and choose **Agent → Connect Agent…** in NeuralChroma. Copy the setup for your client, restart the client and click **Start Local MCP Server**. Ask “What layers are in this image?” Choose **View Only**, **Allow Editing** or **Deny** above the canvas. A client can send previews and layer names to its AI service. Only approve requests you started.
+
+Use **Stop Server** to end access. Switching or closing the tab stops sharing. An edit already in progress can finish. Use **⌘Z** to undo and save when ready. The local server uses stdio. For external generation services, use **Manage Hub Connections…**. [Full setup instructions](https://themarco.github.io/NeuralCreativeSuite/guides/image/manual/#reference-mac-start-the-local-mcp-server)
 
 ## Open Hub from any editor
 

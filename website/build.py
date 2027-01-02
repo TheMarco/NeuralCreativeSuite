@@ -55,14 +55,15 @@ mac_entries = {entry["product"]: entry for entry in mac_index["releases"]}
 mac_products = {"video":("ovp","OVP-Studio","27.0"),"audio":("audacity","Audacity-Studio","14.0"),
                 "image":("chroma","NeuralChroma-Mac","15.0"),"vector":("vektor","NeuralVektor","27.0")}
 suite_release = "https://github.com/TheMarco/NeuralCreativeSuite/releases/"
-suite_tag = "v0.2.5"
+suite_tag = "v0.2.6"
 if not embedded:
     # Public OAuth client metadata for providers that support hosted registration.
     copy(SOURCE/"neural-hub.json","neural-hub.json")
     copy(SOURCE/"desktop-updates.json","desktop-updates.json")
     assert set(mac_entries)=={"hub","ovp","audacity","chroma","vektor"}
     assert mac_entries["hub"]["version"] == "0.2.0"
-    assert mac_entries["hub"]["build"] == "19"
+    assert mac_entries["hub"]["build"] == "20"
+    assert mac_entries["chroma"]["build"] == "1.8.4"
     assert all(row["hubBuild"] == mac_entries["hub"]["build"] for row in mac_entries.values())
     assert all(row["tag"] == suite_tag for row in mac_entries.values())
 copy(SOURCE/"connections.png","guides/hub/connections.png")

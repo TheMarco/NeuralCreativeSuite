@@ -29,9 +29,9 @@ PACK = runpy.run_path(str(TOOLS / "package-installers-macos.py"))
 PRODUCTS = PACK["PRODUCTS"]
 PRODUCTS["hub"] = ("Neural Hub", "studio.neural.hub", "neural-manager")
 REPOS = dict(chroma="NeuralChroma", vektor="Neural-Vektor", audacity="Audacity-Studio", ovp="OVP-Studio")
-RELEASE = "0.2.5"
+RELEASE = "0.2.6"
 # Every editor statically links the Mac SDK that selects the signed install root.
-EDITOR_BUILDS = {"vektor": ("1.2.0", "14"), "chroma": ("1.8.0", "1.8.3"),
+EDITOR_BUILDS = {"vektor": ("1.2.0", "14"), "chroma": ("1.8.0", "1.8.4"),
                  "audacity": ("4.2.0", "18"), "ovp": ("0.10.0", "18")}
 TEAM = "3ML6V62AF5"
 WORK = Path(os.environ.get("NEURAL_RELEASE_WORK", ROOT / f"target/public-mac-{RELEASE}")).resolve()

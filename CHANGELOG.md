@@ -1,5 +1,11 @@
 # Neural Hub changes
 
+## Mac suite 0.2.6 · Connect Agent in NeuralChroma
+
+NeuralChroma Mac 1.8.0 build 1.8.4 adds **Agent → Connect Agent…**, with setup for Codex CLI, Claude Code and other stdio MCP clients. Share one open tab with view or edit permission. Inspect layers, preview the canvas, add text and shapes, adjust layers, crop, rotate and flip. The editor rejects stale edits. Use ordinary Undo to reverse one. Switching tabs ends sharing.
+
+Neural Hub 0.2.0 build 20 includes the updated help and installer information. Update both apps. The other three Mac editors keep their existing builds. Windows and Linux stay on suite 0.2.5.
+
 ## Suite 0.2.5 · Connected media tools
 
 Hub 0.2.0 build 19 on Mac and build 3 on Windows and Linux. Update Hub and your suite editors together. Existing standalone releases and projects are unchanged.

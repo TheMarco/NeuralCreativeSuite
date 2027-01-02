@@ -4,9 +4,9 @@
 
 The public x64 kits use the Tauri manager, per-user signed packages, and a desktop release list. See [setup](Desktop%20installation.md), [publishing and native acceptance](Releasing%20on%20Windows%20and%20Linux.md), and [the source pins](../scripts/desktop-sources.json). The Mac release has a separate installer and build number. Earlier test results below describe their respective snapshots.
 
-**Mac suite 0.2.5 · Hub 0.2.0 build 19**
+**Mac suite 0.2.6 · Hub 0.2.0 build 20**
 
-The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.5) uses a separate signed registry and profile from local development builds.
+The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.6) uses a separate signed registry and profile from local development builds.
 
 ## Provider tools in suite 0.2.5
 
@@ -70,7 +70,7 @@ Hub, its client and the Swift module are version 0.2.0. The wire version is 1.0 
 | [Audacity Studio 4.2.0](https://github.com/TheMarco/Audacity-Studio/tree/codex/neural-hub) | `org.audacityteam.audacity-studio` | `ab18e7d905f4` |
 | [OVP Studio 0.10.0](https://github.com/TheMarco/OVP-Studio/tree/codex/neural-hub) | `org.ovp.studio.macos` | `790c826bb511` |
 
-Use the complete Chroma integration branch. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The optional reading model now runs only in Hub. Editor-specific walkthroughs and offline search still run in the editor. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
+For local agent support, use the pinned [NeuralChroma Mac 0.2.6 source](https://github.com/TheMarco/NeuralChroma/tree/suite-mac-0.2.6) from the suite manifest. It contains the native shell, the shared SDK integration and the build hooks. The [early patch](chroma-macos.patch) only documents the first integration and should be skipped when building from the branch. The optional reading model now runs only in Hub. Editor-specific walkthroughs and offline search still run in the editor. The Windows and Linux sources follow the editor versions above except for Audacity Studio Desktop, which uses 0.6.0. The public downloads remain on the previous releases.
 
 **Provider compatibility.** Keep Chroma's direct transports, OAuth, stdio and recipe resolution, Vektor provider sessions, and both Audacity clients until their separate compatibility tests pass. OVP received no provider client or new V5 command. Its project import remains the authority. Inbound editing agents keep their existing boundaries. Hub does not reroute a failed Hub request to an old client.
 

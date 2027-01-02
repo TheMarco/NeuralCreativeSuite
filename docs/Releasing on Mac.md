@@ -10,7 +10,7 @@ The signed release helper reads an Ed25519 key from the login Keychain. It signs
 
 ## Prepare inputs
 
-Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac-0.2.5` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
+Use a clean work directory per release. Set `NEURAL_RELEASE_WORK` to that directory and `SUITE_INPUTS` to a separate folder containing the four editor repositories checked out at their pinned revisions. By default the work directory is `target/public-mac-0.2.6` under this repository. Set `NOTARY_PROFILE` to an existing notarytool Keychain profile name.
 
 1. Build the four native runtimes using their own locked dependencies and the [Mac build notes](HANDOFF.md#rebuild-the-mac-suite). Put the four complete, locally signed editor bundles in `$NEURAL_RELEASE_WORK/RuntimeBases`. Use matching engine builds, icons, licenses and deployment targets. The release script makes its own copies and omits Vektor's optional Inkscape converter.
 2. Build OVP Studio's site in its checkout with `python3 website/build.py`. Regenerate the other editor manuals in their repositories if needed.
@@ -23,6 +23,10 @@ python3 website/verify.py
 ```
 
 Confirm the app and installer version numbers, build numbers, deployment floors, signed key pin and the release tag before starting. Use a new build number for changed executables. For the next version, update the suite version and asset links in the release script, shell bundle metadata, website builder, site templates and download tests together.
+
+### NeuralChroma local MCP in suite 0.2.6
+
+Stage the verified 0.2.5 editor bundles in Products/Editors. Regenerate the embedded manuals, run `sdk`, skip `prepare` and run `build hub chroma`. Hub build 20 and NeuralChroma build 1.8.4 change. Keep the three other editor binaries and their 0.2.5 source tags. Verify the signed stdio handshake, 14 tools, per-tab consent and stale edit handling. Reissue all five installers and verify upgrades from build 19.
 
 ### Provider tools in suite 0.2.5
 

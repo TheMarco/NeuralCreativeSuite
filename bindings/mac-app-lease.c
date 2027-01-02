@@ -4,6 +4,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <fcntl.h>
 #include <libproc.h>
+#include <crt_externs.h>
 #include <string.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -14,6 +15,13 @@ void neural_app_hold_launch_lease(void) {
     char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
     if (proc_pidpath(getpid(), path, sizeof(path)) <= 0 ||
         !strstr(path, ".app/Contents/MacOS/")) return;
+    // The NeuralChroma stdio bridge can stay idle for the lifetime of an
+    // external MCP host. It never opens a document or enters the GUI. Only
+    // this specific entry point may run without pinning the editor on disk.
+    const char *exe = strrchr(path, '/');
+    if (exe && strcmp(exe, "/gimp-next-desktop") == 0 &&
+        *_NSGetArgc() >= 2 && strcmp((*_NSGetArgv())[1], "--mcp-stdio") == 0)
+        return;
     // The kernel releases this descriptor on exit. Workers must not inherit it.
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     struct stat file, current;
