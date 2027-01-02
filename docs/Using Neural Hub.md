@@ -1,6 +1,6 @@
 # Neural Hub for Mac
 
-Mac suite 0.2.3 includes Neural Hub 0.2.0 build 17 and four rebuilt editors. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub clears provider sessions. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
+Mac suite 0.2.4 includes Neural Hub 0.2.0 build 18 and the same four editors as 0.2.3. Save your work and quit Hub and the editors with **⌘Q**. Quitting Hub ends sessions you chose not to remember. Setup asks an idle service to close automatically. Before build 17, allow five idle minutes for the service to close.
 
 **All users** installs in **Applications → Neural Creative Suite**. **Only me** installs in **Home → Applications → Neural Creative Suite**. Each Mac account has its own settings and provider connections. To move a personal installation, open **Install Neural Hub** in the complete kit and choose **All users → Move and Update**. Keep the installers together. Setup backs up your original apps and keeps your settings and projects in place.
 
@@ -33,18 +33,22 @@ If the model is unavailable, keep using the manual. For a missing helper, reinst
 
 ## Connect a provider
 
-1. Open **Neural Hub** and click **Connections** in the sidebar. Search by provider name or scroll through the 14 providers. Click **Connect…** on the one you want.
+1. Open **Neural Hub** and click **Connections** in the sidebar. Search by name or scroll through the provider list. Click **Connect…** on the one you want.
 2. If Hub is offline, click **Enable Network**. This changes Hub’s own network setting. You still decide when to connect.
 3. Choose the sign-in method shown. Use the browser for an account or enter a key in the masked field. For Google Design, just click **Connect**. Hugging Face also offers a public connection.
 4. **Connected** means the server returned a tool list. Open **Manage** to inspect the list, check it again or disconnect. A provider may offer more tools than an editor can use.
 
 Use **Browser sign-in** first. If you manage Scenario API credentials, Mac build 15 adds **Key and secret**. Copy the two values from the same team into separate masked fields. Leave encoding to Hub. For Higgsfield, use browser sign-in. If Replicate asks for an API token, enter it on Replicate’s own page.
 
-**Do I have to reconnect every time?** You can close and reopen any editor while Hub stays open. After you quit Hub, open **Connections** and sign in again. If access expires during a session, open **Manage → Reconnect…** in Mac build 15 or later. The last verified list stays in place until the new one arrives. **Add Account…** creates a separate entry. For local servers, choose **Review Again…** to give fresh approval.
+**Dreamina and custom browser sign-in.** Choose **Dreamina → Connect… → Sign In with Browser**. The server is `https://www.dreamina.com/mcp` and Dreamina signs you in at `dreamina.capcut.com`. For an unlisted service, choose **Add MCP Server → Custom URL**, paste the full HTTPS MCP address and choose **Browser sign-in**. Check the server that will receive the access token, the sign-in service, the page that will open and the permissions. Choose **Trust & Continue** only if you recognize them. For servers without compatible browser sign-in, use the method your provider documents.
+
+**Do I have to reconnect every time?** Leave **Remember this account** on to save a remote sign-in on this Mac. Keychain protects the key that encrypts your sign-in. Hub checks the tool list when you reopen Hub online. If the provider allows renewal, Hub can refresh access without opening a browser. Choose **Manage → Disconnect** to remove the saved sign-in. Disable Remember for a single session. If Keychain is locked, unlock it and reopen Hub. Only remove unreadable sign-ins if you’re ready to sign in again.
+
+Mac build 17 and earlier need a fresh sign-in after you quit Hub. You can close and reopen any editor while Hub stays open. If access expires during a session, open **Manage → Reconnect…** in Mac build 15 or later. The last verified list stays in place until the new one arrives. **Add Account…** creates a separate entry. For local servers, choose **Review Again…** to give fresh approval.
 
 For your own server use **Add MCP Server** (⌘N). Choose **Custom URL** for a remote HTTPS endpoint or an approved local address. Choose **Local program** for a standalone MCP executable. Review the resolved path, arguments and SHA-256 fingerprint. A program runs with your Mac user permissions. Use only software you trust. The Local ComfyUI preset needs a running MCP bridge.
 
-Neural Hub keeps provider sign-ins only while Hub is open. Never paste a key into a URL, a program argument, a chat or a connection name. For regular sign-in, leave **Use my own registered client ID** off. Choose **Sign In with Browser**, approve the requested access on the service’s own page and return to Hub. If you opened the developer form by mistake, choose **Cancel** and start browser sign-in again. A client ID identifies an app. Never paste a password, API key or token there. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
+Never paste a key into a URL, a program argument, a chat or a connection name. For regular sign-in, leave **Use my own registered client ID** off. Choose **Sign In with Browser**, approve the requested access on the service’s own page and return to Hub. If you opened the developer form by mistake, choose **Cancel** and start browser sign-in again. A client ID identifies an app. Never paste a password, API key or token there. Disconnecting clears access in Hub. Manage the provider’s own authorizations on its website.
 
 ## Use an editor
 
@@ -71,7 +75,7 @@ The other providers currently support connecting and inspecting their tools in H
 
 ## Troubleshooting
 
-For **Magnific** and **Suno**, use Mac build 14 or later. Leave the advanced client ID option off. Magnific may include email, profile and offline access. Suno requires API access to list tools and may include visuals. Review the permissions in your browser. Hub discards refresh tokens. Listing tools won’t generate media or spend credits.
+For **Magnific** and **Suno**, use Mac build 14 or later. Leave the advanced client ID option off. Magnific may include email, profile and offline access. Suno requires API access to list tools and may include visuals. Review the permissions in your browser. Listing tools won’t generate media or spend credits.
 
 If Hub cannot reach a provider, check **Settings → Offline Mode** and the exact MCP address. If a server rejects a credential, use the account for that server. Click **?** for help. If two editors are waiting, choose the intended one under **Waiting for you**.
 

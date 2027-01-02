@@ -17,17 +17,17 @@ Each editor lives in its own repository. This keeps its project files, release h
 
 ## Install the suite
 
-**Windows and Linux** · Choose the complete kit to use Neural Hub with all four editors. Extract the whole archive. Open **Installer → Install Neural Hub** and then launch the editors from **Apps**. Individual editor downloads run independently.
+**Windows and Linux** · Choose the complete 0.2.4 kit to use Neural Hub 0.2.0 build 2 with all four editors. Extract the whole archive. Open **Installer → Install Neural Hub** and then launch the editors from **Apps**. Individual editor downloads run independently.
 
-[**Windows x64 ZIP**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Windows-x64.zip) · [**Linux x86-64 tar.gz**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz) · [Requirements and setup](docs/Desktop%20installation.md) · [Release notes and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2) · [Source revisions](scripts/desktop-sources.json)
+[**Windows x64 ZIP**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/Neural-Creative-Suite-0.2.4-Windows-x64.zip) · [**Linux x86-64 tar.gz**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/Neural-Creative-Suite-0.2.4-Linux-x64.tar.gz) · [Requirements and setup](docs/Desktop%20installation.md) · [Release notes and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.4) · [Source revisions](scripts/desktop-sources.json)
 
 Windows requires WebView2 and the Visual C++ v14 x64 runtime. Linux targets Ubuntu 24.04 with the desktop libraries listed in the setup guide. Both installers verify signed packages. The Windows executable has no Authenticode signature.
 
 **Mac** · Install Hub first to choose your editors or get the complete kit.
 
-[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.3/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.3/Neural-Creative-Suite-0.2.3-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.3)
+[**Download Neural Hub for Mac**](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/Neural-Creative-Suite-0.2.4-macOS-arm64.zip) · [All installers and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.4)
 
-**Mac suite 0.2.3 includes Neural Hub 0.2.0 build 17 and rebuilt copies of all four editors.** On a fresh install, **All users** puts the apps in **Applications → Neural Creative Suite** if you can write to Applications. Choose **Only me** to keep them in your home folder. Each account keeps its own settings and connections.
+**Mac suite 0.2.4 includes Neural Hub 0.2.0 build 18 and the same four editors as 0.2.3.** On a fresh install, **All users** puts the apps in **Applications → Neural Creative Suite** if you can write to Applications. Choose **Only me** to keep them in your home folder. Each account keeps its own settings and connections.
 
 **Moving from an earlier Mac release?** Save your work and quit the suite. Download the complete Mac kit above, open **Install Neural Hub** and choose **All users → Move and Update**. Setup checks the installed editors, saves a private backup and keeps your projects and preferences in place. [View the step-by-step Mac guide.](docs/Installing%20on%20Mac.md)
 
@@ -44,11 +44,13 @@ Automatic checks run at launch and about every six hours on Windows, Linux and M
 Configure a Model Context Protocol (MCP) server in one place and choose which compatible editors can use it. Each editor keeps control of its own documents. You decide whether to apply a result.
 
 1. Open **Neural Hub → Connections** or choose **Manage Hub Connections…** from an editor’s app menu.
-2. Choose **Connect…** next to one of the 14 providers. For a custom server, choose **Add MCP Server** and enter its URL or select a local program.
+2. Choose **Connect…** next to a provider. For a custom server, choose **Add MCP Server** and enter its URL or select a local program.
 3. For **Browser sign-in**, choose **Sign In with Browser** and approve access on the provider’s own site. Hub build 12 and later handle registration automatically. Use build 14 or later for Magnific and Suno. The advanced client ID option is for developers who registered their own app.
 4. Select an editor in the sidebar to check its access. In the editor, choose **Create in Neural Hub…** to start a compatible task.
 
-Provider sign-ins last until Hub quits or the provider expires access. You can restart an editor while Hub stays open. Starting with Mac build 15, **Reconnect…** updates the selected entry after the server returns a new tool list. For Scenario’s manual setup, use **Key and secret**. Browser sign-in remains the simplest option.
+**New in suite 0.2.4.** Choose **Dreamina** or paste an HTTPS MCP URL under **Add MCP Server**. For a custom server, review the server, sign-in service and browser address before granting access. **Remember this account** protects sign-ins using the operating system’s credential store and reconnects online. Disconnect removes the saved sign-in. Tool discovery sends no project and starts no generation.
+
+In Mac builds through 17 and Windows and Linux build 1, quitting Hub ends all provider sessions. Sign in once after upgrading to remember a remote account. You can restart an editor while Hub stays open. Starting with Mac build 15, **Reconnect…** updates the selected entry after the server returns a new tool list. For Scenario’s manual setup, use **Key and secret**. Browser sign-in remains the simplest option.
 
 [Hub manual](https://themarco.github.io/NeuralCreativeSuite/guides/hub/) · [Install on Mac](docs/Installing%20on%20Mac.md) · [Use Hub](docs/Using%20Neural%20Hub.md) · [Release notes](CHANGELOG.md) · [Build and verification notes](docs/HANDOFF.md)
 
@@ -62,7 +64,7 @@ Provider sign-ins last until Hub quits or the provider expires access. You can r
 | Audacity Studio | Listen to a mono 48 kHz reference tone before adding it as a track. |
 | Neural Hub | Connect a provider, inspect tools, check local fonts, explore Google Design resources and control editor access. |
 
-Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rust service starts on demand for the current user. Provider sign-ins and keys last for the session. Connecting a server lists its tools. Paid generation and uploads still use the editors’ existing provider settings. Account migration and charge recovery have been tested with fixtures only.
+Hub starts offline. The Mac manager and four Mac integrations use SwiftUI. A Rust service starts on demand for the current user. Connecting a server lists its tools. Paid generation and uploads still use the editors’ existing provider settings. Account migration and charge recovery have been tested with fixtures only.
 
 ## The shared website
 

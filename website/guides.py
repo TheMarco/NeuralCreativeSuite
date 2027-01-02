@@ -143,18 +143,18 @@ def hub(source):
 {chapters["apps"]}
 <figure><img src="apps.png" alt="Apps in Neural Hub showing installed versions, Install and Open buttons, and Check for Updates" width="2100" height="1400" loading="lazy"><figcaption>Install only the editors you want. Installed editors open from the same list.</figcaption></figure></section>
 <section id="windows-linux"><h2>Windows and Linux setup</h2>
-<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get Hub and all four editors. <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2">Suite 0.2.2</a> includes Neural Hub 0.2.0, OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. The standalone editor downloads have separate version numbers, connections and updates.</p>
+<p>Choose the <a href="../../index.html#downloads">suite kit</a> to get Hub and all four editors. <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.4">Suite 0.2.4</a> includes Neural Hub 0.2.0 build 2, OVP Studio 0.10.0, NeuralChroma 1.8.0, NeuralVektor 1.2.0 and Audacity Studio 0.6.0. The standalone editor downloads have separate version numbers, connections and updates.</p>
 <h3 id="windows-kit">Windows x64</h3>
-<p>Use Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. Verify the ZIP against the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/SHA256SUMS">published checksums</a>, then choose <strong>Extract All</strong>. The installer verifies signed package records. The Windows executable has no Authenticode signature.</p>
+<p>Use Microsoft Edge WebView2 and the Microsoft Visual C++ v14 x64 Redistributable. Verify the ZIP against the <a href="https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/SHA256SUMS">published checksums</a>, then choose <strong>Extract All</strong>. The installer verifies signed package records. The Windows executable has no Authenticode signature.</p>
 <h3 id="ubuntu-kit">Ubuntu 24.04 x86-64</h3>
-<p>Install the desktop libraries in the <a href="https://github.com/TheMarco/NeuralCreativeSuite/blob/desktop-v0.2.2/docs/Desktop%20installation.md">Ubuntu installation instructions</a>. Verify the tar.gz against the published checksum. Extract it with an archive tool that preserves executable permissions.</p>
+<p>Install the desktop libraries in the <a href="https://github.com/TheMarco/NeuralCreativeSuite/blob/desktop-v0.2.4/docs/Desktop%20installation.md">Ubuntu installation instructions</a>. Verify the tar.gz against the published checksum. Extract it with an archive tool that preserves executable permissions.</p>
 <h3 id="desktop-apps">Open the editors</h3>
 <ol><li>Quit any earlier Hub and editors. Open the extracted <strong>Installer</strong> folder. Keep <strong>Packages</strong> beside the setup program.</li>
 <li>Run <strong>Install Neural Hub</strong> as your own user. Check the five names and choose <strong>Install</strong>. Choose <strong>Open Neural Hub</strong>.</li>
 <li>In <strong>Apps</strong>, open the editor you want. A standalone or copied editor can’t use this registration.</li></ol>
 <h3 id="desktop-mcp">Connect a provider</h3>
 <p>Open <strong>Connections → Add MCP server</strong>. Choose <strong>Go online</strong> if prompted. Select a provider and use the sign-in option it offers. Approve access on the provider’s site. Choose <strong>Review</strong> to see its tools. You can add a custom URL or trusted local program here too.</p>
-<p>Restarting an editor keeps the Hub session. When you quit Hub or access expires, use <strong>Review → Reconnect</strong>. Each editor decides which tools it can run. Listing a service’s tools does not run them.</p>
+<p>Restarting an editor keeps the Hub session. Leave <strong>Remember this account</strong> on to reconnect when Hub opens online. Windows Credential Manager or Linux Secret Service protects saved sign-ins. If access expires, use <strong>Review → Reconnect</strong>. Each editor decides which tools it can run. Listing a service’s tools does not run them.</p>
 <h3 id="desktop-updates">Help and updates</h3>
 <p>Choose <strong>Local AI</strong> to review the optional model download and enable it for selected editors. The optional model requires SSE4.2, AVX, AVX2, FMA and F16C on x86-64. The editor’s manual works offline without the model.</p>
 <p>Open <strong>Apps → Check for Updates</strong>. Online checks compare signed versions locally. Offline checks use the original installer folder. When a newer build is available, save and quit, extract the new kit and run setup again. Keep your projects outside the installation.</p>
@@ -181,6 +181,6 @@ def hub(source):
     return dict(
         title='One',accent='Hub.',example='MCP server',art='apps.png',
         alt='Apps in Neural Hub on Mac with all four suite editors and their versions',
-        intro='Open your editors in Apps. Set up a service in Connections and use it from compatible editors. Sign-ins last until you quit Hub or the provider expires access.',
+        intro='Open your editors in Apps. Set up a service in Connections and use it from compatible editors. With Remember this account, Hub can reconnect when you open it online.',
         primary=('#apps','Manage your apps','arrow-right'),
         version='Neural Hub 0.2.0 · Mac, Windows and Linux',content=content)

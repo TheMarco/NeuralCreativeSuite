@@ -18,7 +18,11 @@ struct CheckInstaller {
       guard CommandLine.arguments.count == 2 else {
         throw SetupError("Pass the installers directory.")
       }
-      try await run(URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath())
+      // Use the same path as setup, even when Foundation shortens /private/tmp to /tmp.
+      guard let folder = SetupFiles.canonical(URL(fileURLWithPath: CommandLine.arguments[1])) else {
+        throw SetupError("Cannot resolve the installers directory.")
+      }
+      try await run(folder)
     } catch {
       FileHandle.standardError.write(
         Data("Installation check failed — \(error.localizedDescription)\n".utf8))

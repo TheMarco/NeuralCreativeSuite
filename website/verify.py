@@ -21,6 +21,7 @@ def check_desktop_index():
         assert record["format"] == "neural-desktop-updates-v1" and record["channel"] == "stable"
         assert record["os"] in {"windows","linux"} and record["arch"] in {"x86_64","aarch64"}
         assert {k: v["version"] for k, v in record["packages"].items()} == expected
+        assert record["packages"]["hub"]["build"] == 2
         for role, version in record["packages"].items():
             key = (record["os"], record["arch"], role)
             assert key not in seen
@@ -29,9 +30,9 @@ def check_desktop_index():
             assert type(version["build"]) is int and 0 <= version["build"] < 2**32
 
     assert seen == {(platform, "x86_64", name) for platform in ("windows", "linux") for name in expected}
-    base = "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.2/"
-    assert {base + name for name in ("Neural-Creative-Suite-0.2.2-Windows-x64.zip",
-                                    "Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz", "SHA256SUMS")} <= main.targets
+    base = "https://github.com/TheMarco/NeuralCreativeSuite/releases/download/desktop-v0.2.4/"
+    assert {base + name for name in ("Neural-Creative-Suite-0.2.4-Windows-x64.zip",
+                                    "Neural-Creative-Suite-0.2.4-Linux-x64.tar.gz", "SHA256SUMS")} <= main.targets
     guide = documents[root/"guides/hub/index.html"]
     assert "windows-linux" in guide.ids
     assert base.rstrip("/").replace("/download/", "/tag/") in main.targets & guide.targets
@@ -127,7 +128,7 @@ for page in root.rglob("*.html"):
     documents[page]=parsed
 data=json.loads((root/"assets/library.js").read_text().partition(" = ")[2].strip()[:-1])
 assert len(data['terms'])==len(data['topics'])
-assert len(data['providers'])==14
+assert len(data['providers'])==15 and 'Dreamina' in data['providers']
 assert len(set(k for k,_,_,_ in data['topics']))==5
 manual=(root/"guides/image/manual/index.html").read_text()
 assert len(re.findall(r'<dt><a href="#',manual))>=283

@@ -55,14 +55,14 @@ mac_entries = {entry["product"]: entry for entry in mac_index["releases"]}
 mac_products = {"video":("ovp","OVP-Studio","27.0"),"audio":("audacity","Audacity-Studio","14.0"),
                 "image":("chroma","NeuralChroma-Mac","15.0"),"vector":("vektor","NeuralVektor","27.0")}
 suite_release = "https://github.com/TheMarco/NeuralCreativeSuite/releases/"
-suite_tag = "v0.2.3"
+suite_tag = "v0.2.4"
 if not embedded:
     # Public OAuth client metadata for providers that support hosted registration.
     copy(SOURCE/"neural-hub.json","neural-hub.json")
     copy(SOURCE/"desktop-updates.json","desktop-updates.json")
     assert set(mac_entries)=={"hub","ovp","audacity","chroma","vektor"}
     assert mac_entries["hub"]["version"] == "0.2.0"
-    assert mac_entries["hub"]["build"] == "17"
+    assert mac_entries["hub"]["build"] == "18"
     assert all(row["hubBuild"] == mac_entries["hub"]["build"] for row in mac_entries.values())
     assert all(row["tag"] == suite_tag for row in mac_entries.values())
 copy(SOURCE/"connections.png","guides/hub/connections.png")
@@ -196,8 +196,8 @@ for key,(name,repo,current,integrated,icon,hub) in PROJECTS.items():
     assert any(t[:2]==[key,hub] for t in topics),key
     write(reader.guide_path(key),page)
 names=[row["name"] for row in json.loads((ROOT/"catalog/chroma.json").read_text())["providers"]]
-names = ["Google Design",*names,"Recraft","ElevenLabs","Suno","Local speech server"]
-assert len(set(names))==14
+names = ["Google Design",*names,"Dreamina","Recraft","ElevenLabs","Suno","Local speech server"]
+assert len(set(names))==15
 hub=reader.render("hub",(ROOT/"docs/NeuralHubHelp.html").read_text(),icons)
 hub=hub.replace('<!-- PROVIDERS -->',''.join('<li>'+html.escape(name)+'</li>' for name in names))
 write(reader.guide_path("hub"),hub)

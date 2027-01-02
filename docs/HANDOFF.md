@@ -1,12 +1,12 @@
 # Neural Creative Suite engineering notes
 
-**Windows and Linux suite 0.2.2 · Hub 0.2.0 build 1**
+**Windows and Linux suite 0.2.4 · Hub 0.2.0 build 2**
 
 The public x64 kits use the Tauri manager, per-user signed packages, and a desktop release list. See [setup](Desktop%20installation.md), [publishing and native acceptance](Releasing%20on%20Windows%20and%20Linux.md), and [the source pins](../scripts/desktop-sources.json). The Mac release has a separate installer and build number. Earlier test results below describe their respective snapshots.
 
-**Mac suite 0.2.3 · Hub 0.2.0 build 17**
+**Mac suite 0.2.4 · Hub 0.2.0 build 18**
 
-The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.3) uses a separate signed registry and profile from local development builds.
+The Apple silicon apps use native SwiftUI and a local Rust broker. Editors keep their existing bundle identifiers and can share preferences with previously installed copies. Use project backups when switching versions. The [public Mac release](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.4) uses a separate signed registry and profile from local development builds.
 
 ## Website, manuals and interactive help
 
@@ -153,6 +153,12 @@ cargo test -p hub-core google::tests::live -- --ignored --nocapture
 - The offline demo runs a real broker and five separately identified fixture processes. It checks one broker epoch, SVG and palette delivery, commit replay, a 48,000-sample WAV handoff, receipt replay and a conflicting receipt. The separate Swift check also rejects altered media and duplicate delivery through the C ABI. Claude reviewed broker state handling and handoff retries. Corrections include grant binding, expired-offer renewal, late acknowledgements and invalidating a timed-out stream.
 - Interactive checks used isolated copies of the Mac apps and disposable projects. In Vektor the star became editable artwork at revision 2. Undo and redo reached revisions 3 and 4 with the manager closed. Rejecting the palette proposal preserved revision 4. In Chroma the foreground stayed unchanged until choosing a role. Both apps showed primary `#00687A` for the same Google seed. The XCF worker round trip returned 1024 × 768 pixels. The permission shortcut opened a Vektor-only view, and the offline font lookup marked Inter as installed.
 - Audacity reviewed and added a one-second 440 Hz take, then undid the edit. The explicit handoff imported a 96,044-byte WAV into an OVP project at revision 1. The timeline stayed empty. Reopening preserved the media and a second intake found nothing pending. These GUI checks occurred during development. Later packaging and receipt changes received the focused checks above.
+
+### Remembered sign-ins in suite 0.2.4
+
+Only the authenticated Hub manager can request a remembered connection. A signed broker stores a random encryption key in macOS Keychain, Windows Credential Manager or Linux Secret Service. The local database holds a separate encrypted record for each saved account. Debug builds cannot use the shipping credential store. Use an isolated, enrolled test kit to check saving and relaunch on each OS. An unavailable store must fall back to session-only access for a new connection. Confirm that local addresses and programs never reconnect automatically.
+
+Verify the Dreamina preset and a pasted HTTPS endpoint. Compare the advertised destination, issuer, browser origin and scopes before approving. Check startup online and offline, access expiry with and without a refresh token, a network failure during renewal, disconnect, and replacement with Remember off. For a disposable test account, confirm a missing key can be recovered through the explicit removal dialog. Never delete a user’s keychain or live records for testing.
 
 ### Live provider record
 

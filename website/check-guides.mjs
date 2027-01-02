@@ -87,7 +87,7 @@ export async function checkGuides({page,url,open,img,widthCheck,engine}){
       await page.evaluate(()=>{location.hash='image-trace-1'});
       await at('image-trace-1');
     }
-    if(key==='hub')assert.equal(await page.locator('article .providers li').count(),14);
+    if(key==='hub')assert.equal(await page.locator('article .providers li').count(),15);
     for(const w of [1101,901,768,390,320]){
       await page.setViewportSize({width:w,height:845});
       await page.evaluate(()=>scrollTo(0,0)); await settle();

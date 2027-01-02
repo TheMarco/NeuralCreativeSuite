@@ -2,12 +2,12 @@
   "format": 1,
   "releases": [
     {
-      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"windows\",\"packages\":{\"audacity\":{\"build\":1,\"version\":\"0.6.0\"},\"chroma\":{\"build\":1,\"version\":\"1.8.0\"},\"hub\":{\"build\":1,\"version\":\"0.2.0\"},\"ovp\":{\"build\":1,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
-      "signature": "4d67894c61689e1639a3266df3ef15b19bee8c2300aacfd25628231e1bfff80d03d21a2a256f71c42176387fcdb14e3c36490acd3b1ca9fd24b0d8c03194b20b"
+      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"windows\",\"packages\":{\"audacity\":{\"build\":1,\"version\":\"0.6.0\"},\"chroma\":{\"build\":1,\"version\":\"1.8.0\"},\"hub\":{\"build\":2,\"version\":\"0.2.0\"},\"ovp\":{\"build\":1,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
+      "signature": "8541cef4bd17806f07bf6f54d44e39755bc4b567da93cea856d4fa27909703f181d00792fe8cbfec61a7990b0c83f0b69b7e4068ab3cecfd288b9e4bc571a505"
     },
     {
-      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"linux\",\"packages\":{\"audacity\":{\"build\":1,\"version\":\"0.6.0\"},\"chroma\":{\"build\":1,\"version\":\"1.8.0\"},\"hub\":{\"build\":1,\"version\":\"0.2.0\"},\"ovp\":{\"build\":1,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
-      "signature": "cb44a9d170933431c5f7a87746997f8094d510d999d2378f1eebadd9648b528ff767c8fa75537ef7847cbf030d73031db76fb08eee6b7edde4371b5762ae730e"
+      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"linux\",\"packages\":{\"audacity\":{\"build\":1,\"version\":\"0.6.0\"},\"chroma\":{\"build\":1,\"version\":\"1.8.0\"},\"hub\":{\"build\":2,\"version\":\"0.2.0\"},\"ovp\":{\"build\":1,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
+      "signature": "7391c85f1eb71fc7dbca248558d1ca504f8f9c488f6db0cd53539f187e99dc009a6dbb5037c8129d10332bde449dd73deb465ff1c868d378ca08474864813408"
     }
   ]
 }

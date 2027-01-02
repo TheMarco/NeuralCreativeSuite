@@ -1,6 +1,6 @@
 # Install on this Mac
 
-[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.3/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.3/Neural-Creative-Suite-0.2.3-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.3)
+[Download Neural Hub](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/Install-Neural-Hub-0.2.0-macOS-arm64.zip) · [Complete offline kit](https://github.com/TheMarco/NeuralCreativeSuite/releases/download/v0.2.4/Neural-Creative-Suite-0.2.4-macOS-arm64.zip) · [Release notes and SHA-256 checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/v0.2.4)
 
 Public installers from Neural Creative Suite are signed with Developer ID and notarized by Apple. Keep project backups when switching versions. A kit you compile yourself uses separate development signatures and a separate Hub profile.
 
@@ -8,7 +8,7 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 
 | App | Version | Minimum macOS |
 | --- | --- | --- |
-| Neural Hub | 0.2.0 build 17 | 14 |
+| Neural Hub | 0.2.0 build 18 | 14 |
 | Audacity Studio | 4.2.0 | 14 |
 | NeuralChroma Mac | 1.8.0 | 15 |
 | NeuralVektor | 1.2.0 | 27 |
@@ -21,7 +21,7 @@ These builds require a Mac with Apple silicon. Check the macOS version in **Appl
 
 ## Move an existing installation
 
-1. Save your projects and quit the editors and Hub with **⌘Q**. Ask anyone else using these apps on this Mac to quit them. Quitting Hub ends your provider sessions.
+1. Save your projects and quit the editors and Hub with **⌘Q**. Ask anyone else using these apps on this Mac to quit them. Sign-ins without **Remember this account** end when you quit Hub.
 2. Download the **complete offline kit** above. Extract the ZIP and keep the installers together. Open **Installers → Install Neural Hub**.
 3. Choose **All users**. Check the list of apps. If asked, click **Choose Installers Folder…** and select the kit’s **Installers** folder.
 4. Choose **Move and Update**. Leave setup open while it checks each app. It installs the rebuilt versions of the editors you already have, then saves the personal copies in a folder named **Previous Suite … .noindex** under `~/Library/Application Support/NeuralHub`. Settings, projects and models stay in their current locations.
