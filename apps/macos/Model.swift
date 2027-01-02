@@ -77,11 +77,17 @@ struct Request: Identifiable, Decodable {
   let app: Editor
   let kinds: [String]
 }
+struct UnavailableSignIns: Decodable {
+  let confirmation: String
+  let count: Int
+}
 struct Snapshot: Decodable {
+  var serverLost: UnavailableSignIns?
   var manageAccess: Editor?
   var manageHelp: Editor?
   var profiles: [Provider]?
   var servers: [ServerAccount]?
+  var serverVaultLocked: Bool?
   var googleDisabled: Bool?
   let offline: Bool
   let catalog: [Listing]

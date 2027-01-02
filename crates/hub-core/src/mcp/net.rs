@@ -175,6 +175,9 @@ pub(super) struct Credential {
     value: Zeroizing<String>,
 }
 impl Credential {
+    pub(super) fn stored(&self) -> &str {
+        &self.value
+    }
     pub fn valid_part(secret: &str) -> bool {
         !secret.is_empty()
             && secret.len() <= 16384

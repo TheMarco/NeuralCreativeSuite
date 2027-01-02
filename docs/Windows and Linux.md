@@ -22,7 +22,9 @@ In **Connections**, choose **Go online** if prompted. Select **Add MCP server**,
 
 Choose **Review** to see a server’s tools. This check sends no project and runs no generation. An editor can offer only the operations it supports. Its own provider sign-in may still be required. Choose which editors can request operations, review each result and apply it in the editor.
 
-Closing an editor leaves Hub connections in place. Quitting Hub clears them. When access expires, choose **Review → Reconnect**. If a check fails temporarily, use **Check Again**. Disconnect an account to end its session. **Settings → Work offline** pauses network checks.
+**Suite 0.2.4 includes Hub 0.2.0 build 2.** Choose Dreamina or paste a remote MCP endpoint in **Custom URL**. Check the sign-in service, browser destination, server receiving the token and permissions before choosing **Trust and continue**. Leave **Remember this account** on to reconnect online after restart. Hub protects saved sign-ins with Windows Credential Manager or the Linux Secret Service. If the system store is unavailable, Hub keeps the new connection for this session only. Disconnect removes the saved sign-in locally. Local servers require approval each time.
+
+Closing an editor leaves Hub connections in place. In kits without the Remember option, quitting Hub clears them. When access expires, choose **Review → Reconnect**. If a check fails temporarily, use **Check Again**. Disconnect an account to end its session. **Settings → Work offline** pauses network checks.
 
 ## Help and local AI
 

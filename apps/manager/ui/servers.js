@@ -10,6 +10,7 @@ const serverDirectory = (() => {
   };
   const errors = {
     OFFLINE:"Hub is offline. Go online to check a server.",
+    VAULT_LOCKED:"Unlock your system credential store and reopen Hub to save this sign-in.",
     AUTH_REQUIRED:"The server requires sign-in. Check the selected method and credentials.",
     INVALID_LABEL:"Choose a short name without special formatting.",
     INVALID_PARAMS:"Check the address, name and sign-in method.",
@@ -106,19 +107,36 @@ const serverDirectory = (() => {
   function render() {
     profiles = snap.profiles || [];
     accounts = [...(snap.servers || [])].sort((a,b) => b.verified - a.verified);
-    const key = JSON.stringify([profiles,accounts,snap.offline]);
+    const key = JSON.stringify([profiles,accounts,snap.offline,snap.serverVaultLocked,snap.serverLost]);
     if (key === last) return;
     last = key;
     const root = get("serverDirectory");
     root.replaceChildren();
     get("addServer").disabled = !profiles.length;
+    if (snap.serverLost) {
+      const {count,confirmation} = snap.serverLost;
+      root.append(note("Hub couldn’t open " + count + " saved sign-in(s). Check your system credential store before removing them."),
+        button("Remove unreadable sign-ins…",() => {
+          const here = page("Remove unreadable sign-ins from this computer?");
+          content.append(note("You’ll need to sign in to those services again. Working connections stay in place."));
+          footer.append(button("Cancel",close),button("Remove",async () => {
+            try {
+              await invoke("servers.forgetUnavailable",{confirmation});
+              if (screen === here) close();
+              void refresh();
+            } catch (e) { if (screen === here) issue(e); }
+          },"danger"));
+        }));
+    }
+    if (snap.serverVaultLocked) root.append(note("Some saved sign-ins are unavailable. Unlock your system credential store and reopen Hub."));
     if (snap.offline) root.append(note("Offline mode pauses server checks. You can still review saved tool lists."));
     if (!accounts.length && !snap.offline) root.append(note("No servers connected yet. Start with a provider or your own URL."));
     for (const a of accounts) {
       const row = el("div","server-row");
       const info = el("div");
       info.append(el("strong",null,a.label),note(summary(a)));
-      const status = a.expired ? "Sign in again" : a.error ? "Check failed" : count(a);
+      const status = a.checking ? "Reconnecting…" : a.expired || ["AUTH_REQUIRED","REAUTH_REQUIRED"].includes(a.error) ? "Sign in again"
+        : a.error ? "Check failed" : a.saveFailed ? "Session only" : a.verified ? count(a) : "Saved";
       const action = button("Review",() => details(a));
       action.setAttribute("aria-label","Review " + a.label);
       row.append(info,el("span","microcopy",status),action);
@@ -199,12 +217,18 @@ const serverDirectory = (() => {
     const pairNote = note("");
     pairNote.id = "scenarioKeyHint";
     pairNote.setAttribute("role","status");
+    const remember = input("serverRemember","checkbox");
+    remember.checked = !previous || !!previous.remembered || !!previous.saveFailed;
+    const rememberChoice = field("Remember this account on this computer",remember);
+    rememberChoice.className = "server-confirm";
+    const rememberNote = note("Hub protects your sign-in with the system credential store. It reconnects when you open Hub online and renews access when the provider allows it. Disconnect removes the saved sign-in.");
+    if (previous && !previous.local && profile.id === "custom.http") address.placeholder = "Leave blank to reuse this server";
     const manual = input("serverManual","checkbox");
     const clientChoice = field("Advanced · Use my own registered client ID",manual);
     clientChoice.className = "server-confirm";
     const scopeNote = note({
       "audio.suno":"Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.",
-      "chroma.magnific":"Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in.",
+      "chroma.magnific":"Magnific may include email, profile and offline access.",
       "chroma.higgsfield":"Use your Higgsfield account here. Developer API keys are for a separate service.",
       "chroma.replicate":"Replicate may ask for your API token on its own page. Return to Hub after you approve access."
     }[profile.id] || "");
@@ -234,7 +258,7 @@ const serverDirectory = (() => {
       if (editable) content.append(field("Server URL",address),note("Use HTTPS for a public server or a loopback URL for an app running on this computer."));
       else content.append(endpoint);
       if (profile.modes.length > 1) content.append(field("Sign-in method",mode));
-      content.append(secretField,pairField,pairNote,scopeNote,clientChoice);
+      content.append(secretField,pairField,pairNote,scopeNote,clientChoice,rememberChoice,rememberNote);
     }
     content.append(consent,note("Hub checks the tool list. The check doesn’t run a tool or send your project. Only supported actions appear in editors."));
     footer.append(back,connect);
@@ -272,13 +296,15 @@ const serverDirectory = (() => {
       secret.setAttribute("aria-invalid", String(combined));
       secretField.firstChild.textContent = both ? "Scenario API key" : modeLabel(profile,mode.value) || "Credential";
       clientChoice.hidden = mode.value !== "oauth";
+      rememberChoice.hidden = local() || !(needsKey || mode.value === "oauth");
+      rememberNote.hidden = rememberChoice.hidden || !remember.checked;
       scopeNote.hidden = clientChoice.hidden || !scopeNote.textContent;
       endpoint.textContent = profile.address;
       review.hidden = !here.review;
       consent.hidden = program ? !here.review : !restricted;
       inspect.disabled = here.busy || !path.value.trim();
       connect.textContent = program ? "Run once and check" : mode.value === "oauth" ? "Sign in with browser" : "Connect";
-      connect.disabled = here.busy || !name.value.trim() || (editable && !address.value.trim()) ||
+      connect.disabled = here.busy || !name.value.trim() || (editable && !address.value.trim() && !(previous && profile.id === "custom.http" && !previous.local)) ||
         (program && !here.review) || (restricted && !approval.checked) || (needsKey && !secret.value.trim()) ||
         (both && !pair.value.trim()) || combined;
     }
@@ -312,12 +338,14 @@ const serverDirectory = (() => {
       const params = {provider:profile.id, label:name.value.trim(), local:local(), mode:mode.value,
         manual:mode.value === "oauth" && manual.checked};
       if (previous) params.replaceAccount = previous.id;
-      if (editable) params.address = address.value.trim();
+      if (!program && !rememberChoice.hidden) params.remember = remember.checked;
+      if (editable && (!previous || address.value.trim())) params.address = address.value.trim();
       if (program) Object.assign(params,here.review);
       if (!secretField.hidden) params.secret = secret.value.trim() + (pairField.hidden ? "" : ":" + pair.value.trim());
       secret.value = pair.value = "";
       begin("servers.start",params,profile,previous);
     }
+    remember.onchange = changed;
     path.oninput = args.oninput = address.oninput = mode.onchange = changed;
     approval.onchange = secret.oninput = pair.oninput = name.oninput = sync;
     sync();
@@ -361,6 +389,26 @@ const serverDirectory = (() => {
           announce(result.account.label + " connected");
           void refresh();
           void details(result.account);
+          return;
+        }
+        if (value.phase === "review") {
+          status.textContent = "Check these addresses. Only continue if you trust this server to receive an access token from the sign-in service.";
+          const {issuer, login, resource, scopes} = value;
+          content.append(note("MCP server"),el("code","server-address",resource),
+            note("Sign-in service"),el("code","server-address",issuer),note("Browser opens"),el("code","server-address",login),note("Permissions · " + (scopes || "Provider defaults")));
+          const approve = button("Trust and continue",async () => {
+            if (screen !== here || approve.disabled) return;
+            approve.disabled = true;
+            try {
+              await invoke("servers.approve",{attempt:here.attempt,resource,issuer,login,scopes});
+              if (screen !== here) return;
+              approve.remove();
+              status.textContent = "Preparing browser sign-in…";
+              content.replaceChildren(status);
+              void poll();
+            } catch (e) { fail(e); }
+          },"primary");
+          footer.append(approve);
           return;
         }
         if (value.phase === "registration") {
@@ -408,7 +456,7 @@ const serverDirectory = (() => {
       const confirm = page("Disconnect " + account.label + "?");
       content.append(el("p",null,account.provider === "google.design"
         ? "This also turns off Google Design actions and cancels pending results for all editors."
-        : "This removes the tool list and sign-in from this Hub session. You can add the server again."));
+        : "This removes the tool list and saved sign-in from this computer. You can add the server again."));
       const ok = button("Disconnect",async () => {
         ok.disabled = true;
         try {
@@ -422,15 +470,18 @@ const serverDirectory = (() => {
       footer.append(button("Keep connected",() => details(account)),ok);
     },"danger");
     footer.append(remove);
-    if (profile && !account.local && !account.expired && !snap.offline) {
+    if (account.saveFailed) content.append(note("Connected for this session only. Unlock your system credential store and choose Reconnect to save this sign-in."));
+    if (account.remembered) content.append(note(account.mode === "oauth" && !account.renewable
+      ? "Saved on this computer. Sign in again when this permission expires." : "Saved on this computer."));
+    if (profile && !account.checking && !account.local && !account.expired && !snap.offline) {
       footer.append(button("Check again",() => begin("servers.recheck",{account:account.id},profile)));
     }
-    if (profile && !snap.offline && (account.expired || account.local || account.error)) {
+    if (profile && !account.checking && !snap.offline && (account.saveFailed || account.expired || account.local || account.error)) {
       footer.append(button(account.local ? "Review again" : "Reconnect",() => setup(profile,account)));
     }
     if (account.local) content.append(note("To check again, review the local server and approve a fresh check."));
     if (account.expired) content.append(note(snap.offline ? "Your sign-in expired. Go online and choose Reconnect." : "Your sign-in expired. Choose Reconnect to sign in again."));
-    if (account.error) content.append(note("The latest check failed. This list is from the last successful check."));
+    if (account.error) content.append(note("The latest check failed. Choose Check again or Reconnect when you’re online."));
     try {
       const reply = await invoke("servers.tools",{account:account.id});
       if (screen !== here) return;
@@ -443,7 +494,7 @@ const serverDirectory = (() => {
         tools.replaceChildren(...keys.map(name => el("li",null,name)));
         if (!keys.length) tools.append(el("li","muted",names.length ? "No matching tools." : "No tools listed."));
       }
-      content.append(el("h3",null,count(a) + " · Checked " + new Date(a.verified).toLocaleString()),
+      content.append(el("h3",null,a.verified ? count(a) + " · Checked " + new Date(a.verified).toLocaleString() : "Awaiting check"),
         note("These are the names the server supplied. You can use compatible actions in your editor."));
       if (names.length > 6) content.append(field("Search tools",search));
       search.oninput = filter;

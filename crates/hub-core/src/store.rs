@@ -76,6 +76,7 @@ impl Hub {
             Self::validate_db(&db)?;
         }
         let tx = db.transaction()?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS remembered_servers(id TEXT PRIMARY KEY, revision TEXT NOT NULL, sealed BLOB NOT NULL)")?;
         tx.execute("UPDATE jobs SET status=CASE WHEN status='queued' THEN 'failed' ELSE 'outcome_unknown' END,revision=revision+1,updated_ms=? WHERE status IN ('queued','dispatching','running','validating','cancel_requested')",[now()])?;
         tx.execute("UPDATE offers SET state='failed' WHERE state='queued'", [])?;
         tx.commit()?;

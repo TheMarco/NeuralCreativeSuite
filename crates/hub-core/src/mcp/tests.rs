@@ -80,7 +80,7 @@ fn catalog_profiles_cover_every_server_and_pin_destinations() {
             assert!(Config::parse(p).is_ok(), "{id} {mode}")
         }
     }
-    assert_eq!(profiles.len(), 16);
+    assert_eq!(profiles.len(), 17);
     for p in catalog::cards("manager")
         .iter()
         .filter(|p| p["offline"] != true)
@@ -358,7 +358,7 @@ async fn authentication_outage_and_modern_errors_never_downgrade() {
             let (s, _, p) = read(&l).await;
             send(s,code,"Content-Type: application/json\r\nLocation: https://example.com/\r\n",&json!({"jsonrpc":"2.0","id":p["id"],"error":{"code":-32022,"data":{"supported":["2030-01-01"]}}}).to_string()).await
         };
-        let (_, result) = tokio::join!(fake, c.verify(progress, Policy(db.clone())));
+        let (_, result) = tokio::join!(fake, c.verify(Some(progress), Policy(db.clone())));
         assert_eq!(result.err(), Some(Error(kind)));
         drop(sender);
     }

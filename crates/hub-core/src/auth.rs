@@ -185,6 +185,14 @@ impl Attempt {
         redirect: Url,
         resource_id: String,
     ) -> Result<(Self, Url)> {
+        Self::with_review(reg, redirect, resource_id, None)
+    }
+    pub(crate) fn with_review(
+        reg: Registration,
+        redirect: Url,
+        resource_id: String,
+        approved_login: Option<url::Origin>,
+    ) -> Result<(Self, Url)> {
         let bad = Error("AUTH_REQUIRED");
         // URL parsing inserts a slash on a bare origin. OAuth resource identifiers
         // are compared as strings, so retain the spelling from verified metadata.
@@ -219,7 +227,9 @@ impl Attempt {
         };
         if reg.client_id.is_empty()
             || reg.client_id.len() > 1024
-            || (reg.authorize.origin() != reg.issuer.origin() && !eleven)
+            || (reg.authorize.origin() != reg.issuer.origin()
+                && !eleven
+                && approved_login != Some(reg.authorize.origin()))
             || reg.token.origin() != reg.issuer.origin()
             || redirect.scheme() != "http"
             || redirect.host_str() != Some("127.0.0.1")

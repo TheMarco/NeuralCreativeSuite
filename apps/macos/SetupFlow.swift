@@ -16,7 +16,7 @@ struct PublicClientInfo: Decodable {
 private struct SetupProgress: Decodable {
   let phase: String
   let account: ServerAccount?
-  let authorize: String?
+  let authorize, resource, issuer, login, scopes: String?
   let registration: PublicClientInfo?
   let cimd: Bool?
 }
@@ -38,6 +38,14 @@ private struct SetupProgress: Decodable {
   var args = ""
   var approved = false
   var review: ProgramReview?
+  var reviewResource = ""
+  var reviewIssuer = ""
+  var reviewLogin = ""
+  var reviewScopes = ""
+  private var approvedLogin: URL?
+  var remember = true
+  var canRemember: Bool { !local && (needsSecret || mode == "oauth") }
+  var reuseAddress: Bool { profile?.id == "custom.http" && replacement != nil && trimmedAddress.isEmpty && mode != "none" }
   var manual = false
   var clientID = ""
   var redirect: String?
@@ -81,7 +89,7 @@ private struct SetupProgress: Decodable {
     else { return false }
     if account != nil { return true }
     if profile.program { return review != nil && approved }
-    if profile.editable && trimmedAddress.isEmpty { return false }
+    if profile.editable && trimmedAddress.isEmpty && !reuseAddress { return false }
     if local && (!approved || mode != "none") { return false }
     return !needsSecret || enteredCredential != nil
   }
@@ -106,6 +114,7 @@ private struct SetupProgress: Decodable {
     self.profile = profile
     account = nil
     replacement = old?.id
+    remember = old?.remembered == true || old?.saveFailed == true || old == nil
     label = old?.label ?? profile.name
     mode = old.flatMap { profile.modes.contains($0.mode) ? $0.mode : nil } ?? profile.modes[0]
     clearCredentials()
@@ -187,7 +196,8 @@ private struct SetupProgress: Decodable {
         "provider": profile.id, "mode": mode, "label": label, "local": local, "manual": manual,
       ]
       if let replacement { params["replaceAccount"] = replacement }
-      if profile.editable { params["address"] = trimmedAddress }
+      if profile.editable && !reuseAddress { params["address"] = trimmedAddress }
+      if canRemember { params["remember"] = remember }
       if let enteredCredential { params["secret"] = enteredCredential }
       if let review {
         params["path"] = review.path
@@ -198,6 +208,7 @@ private struct SetupProgress: Decodable {
     clearCredentials()
     approved = false
     message = nil
+    approvedLogin = nil
     stage = "checking"
     let tag = UUID()
     generation = tag
@@ -214,13 +225,26 @@ private struct SetupProgress: Decodable {
           let v: SetupProgress = try await model.broker.call(
             "servers.progress", ["attempt": start.attempt])
           guard generation == tag, active else { return }
+          if v.phase == "review" && approvedLogin != nil {
+            try await Task.sleep(for: .milliseconds(200))
+            continue
+          }
           stage = v.phase
+          if v.phase == "review" {
+            guard profile.id == "custom.http", let resource = v.resource,
+              let issuer = v.issuer, let login = v.login, let scopes = v.scopes else { throw HubFailure(code: "OAUTH_METADATA") }
+            reviewResource = resource
+            reviewLogin = login
+            reviewIssuer = issuer
+            reviewScopes = scopes
+          }
           if let auth = v.authorize {
             guard let url = URL(string: auth), url.scheme == "https", url.user == nil,
               url.password == nil,
-              let issuer = profile.issuer.flatMap(URL.init(string:)),
-              url.host == issuer.host
-                || (profile.id == "audio.elevenlabs" && url.host == "elevenlabs.io"),
+              url.fragment == nil, url.host != nil,
+              let issuer = profile.issuer.flatMap(URL.init(string:)) ?? approvedLogin,
+              issuer.scheme == "https", (url.port ?? 443) == (issuer.port ?? 443),
+              url.host == issuer.host || (profile.id == "audio.elevenlabs" && url.host == "elevenlabs.io"),
               NSWorkspace.shared.open(url)
             else { throw HubFailure(code: "BROWSER_UNAVAILABLE") }
           }
@@ -251,6 +275,21 @@ private struct SetupProgress: Decodable {
         message = setupMessage(error)
         if let item = account { await load(item) }
         await model.refresh()
+      }
+    }
+  }
+  func approveSignIn() {
+    guard let attempt, stage == "review", let issuer = URL(string: reviewLogin) else { return }
+    approvedLogin = issuer
+    let request = ["attempt": attempt, "issuer": reviewIssuer, "login": reviewLogin, "resource": reviewResource, "scopes": reviewScopes]
+    stage = "checking"
+    Task {
+      do {
+        let _: Ack = try await model.broker.call("servers.approve", request)
+      } catch {
+        guard self.attempt == attempt else { return }
+        stop()
+        message = setupMessage(error)
       }
     }
   }

@@ -14,6 +14,7 @@ struct Connections: View {
 
 private struct ServerDirectory: View {
   @Bindable var model: Model
+  @State private var removal: UnavailableSignIns?
   var body: some View {
     let connectedIDs = Set(model.accounts.map(\.provider))
     let profiles = model.providers.filter {
@@ -36,6 +37,23 @@ private struct ServerDirectory: View {
       StudioRule()
       ScrollView {
         VStack(alignment: .leading, spacing: 15) {
+          if let lost = model.snapshot.serverLost {
+            Label("Hub couldn’t open \(lost.count) saved sign-in(s). Check your login keychain before removing them.", systemImage: "lock.trianglebadge.exclamationmark")
+            Button("Remove Unreadable Sign-ins…") { removal = lost }
+              .confirmationDialog("Remove unreadable sign-ins from this Mac?", isPresented: Binding(
+                get: { removal != nil }, set: { if !$0 { removal = nil } }), presenting: removal) { selected in
+                  Button("Remove", role: .destructive) {
+                    Task { await model.write("servers.forgetUnavailable", ["confirmation": selected.confirmation]) }
+                  }
+                  Button("Cancel", role: .cancel) {}
+                } message: { _ in
+                  Text("You’ll need to sign in to those services again. Working connections stay in place.")
+                }
+          }
+          if model.snapshot.serverVaultLocked == true {
+            Label("Some saved sign-ins are locked or unavailable. Unlock your login keychain and reopen Hub.", systemImage: "lock")
+              .foregroundStyle(StudioTheme.pending)
+          }
           if !active.isEmpty {
             StudioSection("Your connections") {
               ForEach(active) { account in

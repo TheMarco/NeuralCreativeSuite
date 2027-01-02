@@ -38,7 +38,16 @@ struct ServerSetup: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           if let p = flow.profile {
-            if flow.stage == "registration" {
+            if flow.stage == "review" {
+              Text("Check these addresses before signing in").font(.headline)
+              Text("Only continue if you trust this server to receive an access token from the sign-in service.")
+              ForEach([("MCP server", flow.reviewResource), ("Sign-in service", flow.reviewIssuer), ("Browser opens", flow.reviewLogin), ("Permissions", flow.reviewScopes.isEmpty ? "Provider defaults" : flow.reviewScopes)], id: \.0) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                  Text(row.0).foregroundStyle(StudioTheme.secondary)
+                  Text(row.1).font(.callout.monospaced()).textSelection(.enabled)
+                }
+              }
+            } else if flow.stage == "registration" {
               ClientRegistration(flow: flow)
             } else if flow.working && flow.stage != "inspecting" {
               ConnectingStatus(flow: flow, profile: p)
@@ -81,7 +90,7 @@ struct ServerSetup: View {
               Text(
                 item.provider == "google.design"
                   ? "This stops Google Design requests in Hub and the editors. You can reconnect from Connections."
-                  : "Hub will forget this session and its tool list. To revoke provider access, use your account on the provider’s website."
+                  : "Hub will remove this sign-in from this Mac and forget its tool list. To revoke provider access, use your account on the provider’s website."
               )
             }
         } else if flow.profile != nil && flow.fromPicker && !flow.working {
@@ -95,7 +104,9 @@ struct ServerSetup: View {
         if flow.working {
           Button("Cancel") { flow.stop() }.buttonStyle(StudioAction()).keyboardShortcut(
             .cancelAction)
-          if flow.stage == "registration" {
+          if flow.stage == "review" {
+            Button("Trust & Continue") { flow.approveSignIn() }.buttonStyle(StudioAction(primary: true))
+          } else if flow.stage == "registration" {
             Button("Continue") { flow.register() }.buttonStyle(StudioAction(primary: true))
               .keyboardShortcut(.defaultAction).disabled(flow.clientID.isEmpty)
           }
@@ -192,7 +203,7 @@ private struct ProviderForm: View {
       if profile.editable {
         VStack(alignment: .leading, spacing: 5) {
           Text("MCP server URL").font(StudioTheme.titleFont)
-          TextField("Paste the full MCP endpoint", text: $flow.address)
+          TextField(flow.reuseAddress ? "Leave blank to reuse this server" : "Paste the full MCP endpoint", text: $flow.address)
             .textFieldStyle(.roundedBorder).accessibilityLabel("MCP server URL")
             .onChange(of: flow.address) { _, _ in
               flow.approved = false
@@ -265,7 +276,7 @@ private struct ProviderForm: View {
           } else if profile.id == "audio.suno" {
             Text("Suno requires API access and may include visuals. Hub only lists tools. It won’t create music or spend credits.")
           } else if profile.id == "chroma.magnific" {
-            Text("Magnific may include email, profile and offline access. Hub discards the refresh token when you sign in.")
+            Text("Magnific may include email, profile and offline access.")
           }
           Toggle("Advanced · Use my own registered client ID", isOn: $flow.manual)
             .toggleStyle(.checkbox)
@@ -277,6 +288,13 @@ private struct ProviderForm: View {
           .foregroundStyle(StudioTheme.active)
       }
     }
+    if flow.canRemember {
+      Toggle("Remember this account on this Mac", isOn: $flow.remember).toggleStyle(.checkbox)
+      Text(flow.remember
+        ? "Hub uses Keychain to protect this sign-in. It reconnects when you open Hub online and renews access when the provider allows it. Disconnect removes the saved sign-in."
+        : "You’ll need to connect again after quitting Hub.")
+        .font(.callout).foregroundStyle(StudioTheme.secondary).fixedSize(horizontal: false, vertical: true)
+    }
     StudioRule()
     VStack(alignment: .leading, spacing: 6) {
       Text("What happens next").font(StudioTheme.titleFont)
@@ -287,7 +305,7 @@ private struct ProviderForm: View {
       )
       if !profile.google {
         Text(
-          "This connection lasts until you quit Hub. Checking the list sends no project files and runs no generation."
+          "Checking the list sends no project files and runs no generation."
         ).font(.callout).foregroundStyle(StudioTheme.secondary)
       }
     }.fixedSize(horizontal: false, vertical: true)
@@ -386,7 +404,7 @@ private struct ServerDetails: View {
   let account: ServerAccount
   @Environment(\.dismiss) private var dismiss
   var body: some View {
-    let failed = account.expired || account.error != nil
+    let failed = account.expired || account.error != nil || account.verified == 0 || account.checking == true
     NetworkNotice(flow: flow)
     HStack {
       Label(
@@ -397,10 +415,16 @@ private struct ServerDetails: View {
       Spacer()
       Text(account.time).foregroundStyle(StudioTheme.secondary).font(.callout)
     }
+    if account.saveFailed == true {
+      Label("Connected for this session only. Unlock Keychain and choose Reconnect to save this account.", systemImage: "lock")
+    } else if account.remembered == true {
+      Label(account.mode == "oauth" && account.renewable != true
+        ? "Saved on this Mac. Sign in again when this permission expires." : "Saved on this Mac", systemImage: "lock.shield")
+    }
     if let host = account.host { LabeledContent("Server", value: host) }
     LabeledContent(
       "Connection",
-      value: profile.modeName(account.mode) + "  ·  MCP " + account.revision
+      value: profile.modeName(account.mode) + (account.revision.isEmpty ? "" : "  ·  MCP " + account.revision)
         + (account.legacy ? "  ·  SSE" : ""))
     if profile.google {
       HStack {
@@ -417,7 +441,7 @@ private struct ServerDetails: View {
       Text(
         profile.program
           ? "Hub checked this program and stopped it. Review the program again to repeat the check."
-          : "You can browse this server’s tools for this session. The editors can’t run them through Hub yet."
+          : "You can browse this server’s tools here. The editors can’t run them through Hub yet."
       ).foregroundStyle(StudioTheme.secondary).fixedSize(horizontal: false, vertical: true)
     }
     if flow.model.snapshot.catalog.contains(where: {

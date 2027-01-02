@@ -115,6 +115,8 @@ async function refresh() {
       servers: Array.isArray(next.servers) ? next.servers : [],
       profiles: Array.isArray(next.profiles) ? next.profiles : [],
       googleDisabled: !!next.googleDisabled,
+      serverVaultLocked: !!next.serverVaultLocked,
+      serverLost: next.serverLost,
       offline: !!next.offline,
       catalog: Array.isArray(next.catalog) ? next.catalog : [],
       connections: Array.isArray(next.connections) ? next.connections : [],

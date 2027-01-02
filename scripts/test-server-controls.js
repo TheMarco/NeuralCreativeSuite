@@ -1,24 +1,30 @@
 // Chromium fixture for check-model-ui.py. No network or real credentials.
 async function checkServers(check, wait, get) {
   const profiles = [
-    {id:"custom.http",name:"Custom URL",modes:["none","token"],address:""},
+    {id:"custom.http",name:"Custom URL",modes:["oauth","none","token"],address:""},
     {id:"custom.stdio",name:"Local program",modes:["stdio"],address:""},
     {id:"chroma.scenario",name:"Scenario",modes:["oauth","key","token"],address:"https://mcp.scenario.com/mcp"},
     {id:"chroma.huggingface",name:"Hugging Face Spaces",modes:["none","key","oauth"],address:"https://huggingface.co/mcp"},
     {id:"fixture",name:"Browser service",modes:["oauth","token"],address:"https://example.org"}
   ];
   const account = {label:"<Sample>",id:"id",provider:"custom.http",local:true,count:1,verified:1000,mode:"none"};
+  let approved,serverLost,serverVaultLocked,removed;
   let offline = true, servers = [], start, pending, cancel, registration, delayPoll, waiting, inspected;
   window.__TAURI__.core.invoke = async (_, {method,params}) => {
     switch(method) {
-    case "state.snapshot": return {offline,servers,profiles,googleDisabled:true};
+    case "state.snapshot": return {offline,servers,profiles,googleDisabled:true,serverLost,serverVaultLocked};
     case "settings.set": offline=params.offline; return {};
+    case "servers.forgetUnavailable": removed=params.confirmation; serverLost=null; return {};
     case "servers.inspect": inspected=params.path; return {...params,digest:"f".repeat(64)};
     case "servers.start":
       start=structuredClone(params);
       if (params.mode==="token") return new Promise(done=>{pending=done;});
       return {attempt:"a"};
+    case "servers.approve": approved = params; return {};
     case "servers.poll":
+      if (start.provider==="custom.http" && start.mode==="oauth" && !approved && !delayPoll) {
+        return {phase:"review",resource:start.address,issuer:"https://issuer.example/",login:"https://login.example",scopes:"mcp:read"};
+      }
       if (delayPoll) return new Promise(resolve=>{waiting=resolve;});
       if (start.mode==="oauth" && start.manual && !registration) {
         return {phase:"registration",registration:{redirect_uris:["http://localhost/cb"]}};
@@ -43,6 +49,14 @@ async function checkServers(check, wait, get) {
   }
   await refresh();
   setRoute("connections");
+  serverVaultLocked=true; await refresh();
+  check(get("serverDirectory").textContent.includes("Unlock your system credential store"),"missing locked vault warning");
+  serverVaultLocked=false;
+  serverLost={count:1,confirmation:"nonce"}; await refresh();
+  get("serverDirectory").querySelector("button").click();
+  check(!removed && btn("Remove"),"missing confirmation");
+  btn("Remove").click(); await wait();
+  check(removed==="nonce" && !serverLost,"unavailable removal");
   get("addServer").click();
   check(!start && offline && btn("Go online"),"offline consent");
   btn("Go online").click();
@@ -75,11 +89,21 @@ async function checkServers(check, wait, get) {
   check(!dialog.open && cancel==="late","orphaned connection after cancel");
   get("addServer").click(); choose("custom.http");
   delayPoll = true;
+  fill("serverMode","none","change");
   fill("serverAddress","https://example.org");
   btn("Connect").click(); await wait();
   btn("Cancel").click(); waiting({phase:"ready"}); await wait();
   check(!dialog.open && !servers.length && cancel==="a","late poll committed after cancel");
   delayPoll=false;
+  get("addServer").click(); choose("custom.http");
+  fill("serverAddress","https://example.org/mcp");
+  check(get("serverRemember").checked,"remember by default");
+  get("serverRemember").click();
+  btn("Sign in with browser").click(); await wait();
+  check(!start.remember && dialog.textContent.includes("https://login.example") && !approved,"review before browser");
+  btn("Trust and continue").click(); await wait();
+  check(approved.issuer==="https://issuer.example/" && approved.scopes==="mcp:read" && approved.resource===start.address && approved.login==="https://login.example","review lost binding");
+  btn("Disconnect").click(); btn("Disconnect").click(); await wait();
   get("addServer").click(); choose("chroma.scenario");
   check(get("serverMode").value === "oauth" && get("serverKeySecret").parentNode.hidden,"Scenario default login");
   fill("serverMode","key","change");
@@ -120,7 +144,7 @@ async function checkServers(check, wait, get) {
   fill("serverMode","oauth","change");
   check(!get("serverManual").checked,"another sign-in method resets the OAuth choice");
   btn("Sign in with browser").click(); await wait();
-  check(start.manual===false && !get("serverClient") && btn("Disconnect"),"normal sign-in requires no client ID");
+  check(start.remember===true && start.manual===false && !get("serverClient") && btn("Disconnect"),"normal sign-in requires no client ID");
   btn("Disconnect").click(); btn("Disconnect").click(); await wait();
   get("addServer").click(); choose("fixture");
   get("serverManual").click();

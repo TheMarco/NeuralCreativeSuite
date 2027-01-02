@@ -126,6 +126,16 @@ impl Profile {
                     "https://github.com/comfyanonymous/ComfyUI",
                 )
             }
+            "dreamina.remote" => {
+                p.name = "Dreamina";
+                p.address = "https://www.dreamina.com/mcp";
+                oauth("https://dreamina.capcut.com", "canvas:mcp:read");
+                (
+                    "dreamina.remote",
+                    "AI images and video",
+                    "https://dreamina.capcut.com/tools/dreamina-mcp",
+                )
+            }
             "recraft.remote" => {
                 p.name = "Recraft";
                 p.address = "https://mcp.recraft.ai/mcp";
@@ -166,7 +176,7 @@ impl Profile {
             }
             "custom.http" => {
                 p.name = "Custom URL";
-                p.modes = &["none", "token"];
+                p.modes = &["oauth", "none", "token"];
                 (
                     "custom.http",
                     "Streamable HTTP",

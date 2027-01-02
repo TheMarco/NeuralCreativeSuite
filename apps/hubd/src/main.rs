@@ -233,7 +233,10 @@ impl Server {
                         }
                         let mut value = reply.value;
                         if extras {
-                            directory.snapshot(&mut value).map(|()| value)
+                            directory
+                                .maintain(this.db.clone(), &mut value)
+                                .await
+                                .map(|()| value)
                         } else {
                             Ok(value)
                         }
@@ -353,6 +356,7 @@ async fn main() -> io::Result<()> {
         });
         }}
     }
+    hub_core::mcp::drain_renewal().await;
     server.help.shutdown();
     while server.help.busy() {
         tokio::time::sleep(Duration::from_millis(25)).await;

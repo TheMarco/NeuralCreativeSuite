@@ -1,5 +1,13 @@
 # Neural Hub changes
 
+## Suite 0.2.4 · Hub connections on Mac, Windows and Linux
+
+Neural Hub 0.2.0 build 18 for Apple silicon Mac and build 2 for Windows x64 and Linux x86-64. The four editor versions are unchanged.
+
+- Connect to Dreamina in **Connections**, or paste a compatible HTTPS MCP URL and review where browser sign-in will take you.
+- Leave **Remember this account** on to reconnect when Hub opens online. Hub can renew access when a provider supplies a refresh token. Turn it off for a single session.
+- Disconnect removes the saved sign-in on this computer. Local programs and loopback servers still need your approval. Browsing tools does not add new editor actions.
+
 ## Suite 0.2.3 · Apple silicon Mac
 
 - Choose **All users** to install in Applications, or **Only me** to install in your home folder. Settings, models and provider connections stay private to each account.

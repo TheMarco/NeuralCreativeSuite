@@ -25,6 +25,7 @@ struct Provider: Identifiable, Decodable, Hashable {
     case "chroma.comfyui-local": "point.3.connected.trianglepath.dotted"
     case "recraft.remote": "point.topleft.down.to.point.bottomright.curvepath"
     case "audio.elevenlabs": "waveform"
+    case "dreamina.remote": "film.stack"
     case "audio.suno": "music.note"
     case "audio.tts-local": "text.bubble"
     case "custom.stdio": "terminal"
@@ -66,14 +67,22 @@ struct ServerAccount: Identifiable, Decodable {
   let expires: Int64?
   let count: Int
   let expired, local, legacy: Bool
+  let remembered, saveFailed, checking, renewable: Bool?
   var time: String {
-    Date(timeIntervalSince1970: Double(verified) / 1000).formatted(
+    guard verified > 0 else { return "Awaiting check" }
+    return Date(timeIntervalSince1970: Double(verified) / 1000).formatted(
       date: .abbreviated, time: .shortened)
   }
   var toolCount: String { count == 1 ? "1 tool" : "\(count) tools" }
-  var canRecheck: Bool { !local && !expired }
-  var canReconnect: Bool { !canRecheck || error != nil }
-  var status: String { expired ? "Sign in again" : error == nil ? toolCount : "Check failed" }
+  var canRecheck: Bool { checking != true && !local && !expired }
+  var canReconnect: Bool { checking != true && (!canRecheck || error != nil || saveFailed == true) }
+  var status: String {
+    if checking == true { return "Reconnecting…" }
+    if expired || error == "AUTH_REQUIRED" || error == "REAUTH_REQUIRED" { return "Sign in again" }
+    if error != nil { return "Check failed" }
+    if verified == 0 { return "Saved" }
+    return saveFailed == true ? "Session only" : toolCount
+  }
 }
 struct SetupRoute: Identifiable {
   let id = UUID()

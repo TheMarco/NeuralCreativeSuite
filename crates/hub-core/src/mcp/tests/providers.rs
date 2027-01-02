@@ -183,8 +183,8 @@ async fn all_remote_authentication_modes_reach_the_directory_without_exposing_cr
                 .unwrap_or_else(|_| panic!("timeout: {id} / {mode}"));
         }
     }
-    assert_eq!(providers.len(), 12);
-    assert_eq!(browsers, 11);
+    assert_eq!(providers.len(), 13);
+    assert_eq!(browsers, 13);
 }
 
 #[test]

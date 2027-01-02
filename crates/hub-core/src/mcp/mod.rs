@@ -6,7 +6,9 @@ mod oauth;
 mod profiles;
 mod protocol;
 mod releases;
+mod saved;
 pub use releases::MacDownload;
+pub use saved::drain_renewal;
 #[cfg(test)]
 mod tests;
 use super::*;
@@ -101,8 +103,17 @@ async fn update_index(db: Db, app: &str, params: &Value, url: &'static str) -> R
 }
 
 enum Phase {
+    Review {
+        resource: String,
+        issuer: String,
+        login: String,
+        scopes: String,
+    },
     Checking,
-    Register { document: Value, cimd: bool },
+    Register {
+        document: Value,
+        cimd: bool,
+    },
     Browser(Option<Url>),
 }
 struct Progress {
@@ -126,6 +137,8 @@ struct Config {
     credential: Option<Credential>,
     expires: Option<i64>,
     manual: bool,
+    remember: bool,
+    refresh: Option<oauth::RefreshGrant>,
 }
 impl Config {
     fn parse(mut v: Value) -> Result<Self> {
@@ -137,7 +150,8 @@ impl Config {
         keys(
             &v,
             &[
-                "provider", "mode", "label", "address", "local", "path", "args", "digest", "manual",
+                "provider", "mode", "label", "address", "local", "path", "args", "digest",
+                "manual", "remember",
             ],
         )?;
         let p = Profile::reviewed(field(&v, "provider")?)?;
@@ -186,6 +200,10 @@ impl Config {
                 (Some(net::address(p.address, false)?), None)
             }
         };
+        let remember = v["remember"] == true;
+        if remember && (local || !matches!(mode, "oauth" | "token" | "key")) {
+            return Err(BAD);
+        }
         let credential = match mode {
             "key" if p.id == "chroma.scenario" => {
                 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -214,23 +232,32 @@ impl Config {
             program,
             local,
             manual,
+            remember,
+            refresh: None,
             credential,
             expires: None,
             profile: p,
         })
     }
-    async fn verify(mut self, mut progress: Progress, policy: Policy) -> Result<Account> {
+    async fn verify(mut self, mut progress: Option<Progress>, policy: Policy) -> Result<Account> {
         policy.check()?;
         let mut t = if let Some(program) = self.program.clone() {
             Transport::Program(Box::new(local::Local::launch(program, &policy).await?))
         } else {
             let url = self.endpoint.clone().ok_or(BAD)?;
             if self.mode == "oauth" && self.credential.is_none() {
-                let (key, until) =
-                    oauth::sign_in(&self.profile, &url, self.manual, &mut progress, &policy)
-                        .await?;
+                let (key, until, refresh) = oauth::sign_in(
+                    &self.profile,
+                    &url,
+                    self.manual,
+                    self.remember,
+                    progress.as_mut().ok_or(Error("AUTH_REQUIRED"))?,
+                    &policy,
+                )
+                .await?;
                 self.credential = Some(key);
                 self.expires = Some(until);
+                self.refresh = refresh;
             }
             Transport::Web(Box::new(
                 Http::new(url, self.local, self.credential.clone(), policy.clone()).await?,
@@ -245,6 +272,9 @@ impl Config {
             directory,
             at: now(),
             failure: None,
+            revision: None,
+            next_attempt: 0,
+            followup: saved::Followup::Idle,
         })
     }
 }
@@ -253,6 +283,9 @@ struct Account {
     directory: Directory,
     at: i64,
     failure: Option<Error>,
+    revision: Option<String>,
+    next_attempt: i64,
+    followup: saved::Followup,
 }
 impl Account {
     fn summary(&self, id: &str) -> Value {
@@ -262,12 +295,15 @@ impl Account {
         json!({"id":id,"provider":c.profile.id,"label":c.label,"verified":self.at,
             "mode":c.mode,"host":host,"revision":self.directory.revision,"legacy":self.directory.legacy_sse,
             "count":self.directory.names.len(),"local":c.local,"expires":c.expires,"expired":expired,
-            "error":self.failure.map(|e|e.0)})
+            "remembered":self.revision.is_some(),"saveFailed":c.remember && self.revision.is_none(),
+            "renewable":c.refresh.is_some(),"error":self.failure.map(|e|e.0)})
     }
 }
 struct Pending {
     id: String,
     account: String,
+    previous: Option<String>,
+    recheck: bool,
     task: Option<JoinHandle<Result<Account>>>,
     phase: Arc<Mutex<Phase>>,
     sender: mpsc::Sender<String>,
@@ -283,6 +319,7 @@ impl Drop for Pending {
 pub struct DirectorySession {
     accounts: BTreeMap<String, Account>,
     pending: Option<Pending>,
+    saved: saved::Session,
 }
 impl DirectorySession {
     pub fn snapshot(&mut self, value: &mut Value) -> Result<()> {
@@ -301,7 +338,7 @@ impl DirectorySession {
         Ok(())
     }
     fn start(&mut self, config: Config, account: String, policy: Policy) -> Result<Value> {
-        if self.pending.is_some() {
+        if self.pending.is_some() || self.saved.checking(&account) {
             return Err(Error("CONNECTION_BUSY"));
         }
         if !self.accounts.contains_key(&account) && self.accounts.len() >= 32 {
@@ -317,7 +354,7 @@ impl DirectorySession {
         let task = tokio::spawn(async move {
             let guard = policy.clone();
             tokio::select! {
-                v=timeout(Duration::from_secs(850),config.verify(progress,policy))=>v.map_err(|_|Error("PROVIDER_TIMEOUT"))?,
+                v=timeout(Duration::from_secs(850),config.verify(Some(progress),policy))=>v.map_err(|_|Error("PROVIDER_TIMEOUT"))?,
                 e=async{loop{
                     tokio::time::sleep(Duration::from_millis(500)).await;
                     if let Err(e)=guard.check(){break e}
@@ -328,6 +365,8 @@ impl DirectorySession {
         let v = json!({"attempt":tag});
         self.pending = Some(Pending {
             id: tag,
+            previous: self.accounts.get(&account).and_then(|a| a.revision.clone()),
+            recheck: false,
             account,
             task: Some(task),
             phase,
@@ -347,6 +386,14 @@ impl DirectorySession {
         if !pending.task.as_ref().is_some_and(JoinHandle::is_finished) {
             let mut phase = pending.phase.lock().unwrap();
             return Ok(match &mut *phase {
+                Phase::Review {
+                    resource,
+                    issuer,
+                    login,
+                    scopes,
+                } => {
+                    json!({"phase":"review","resource":resource,"issuer":issuer,"login":login,"scopes":scopes})
+                }
                 Phase::Checking => json!({"phase":"checking"}),
                 Phase::Register { document, cimd } => {
                     json!({"phase":"registration","registration":document,"cimd":cimd})
@@ -370,17 +417,23 @@ impl DirectorySession {
             .await
             .map_err(|_| Error("PROVIDER_ERROR"))?;
         match result {
-            Ok(account) => {
+            Ok(mut account) => {
                 Policy(db.clone()).check()?;
                 if account.config.profile.id == "google.design" {
                     db.lock().unwrap().google_enabled(true)?
                 }
+                self.finish_save(&db, &pending, &mut account).await?;
                 let summary = account.summary(&pending.account);
                 self.accounts.insert(pending.account.clone(), account);
                 Ok(json!({"phase":"connected","account":summary}))
             }
             Err(e) => {
                 if let Some(a) = self.accounts.get_mut(&pending.account) {
+                    if pending.recheck && e == Error("AUTH_REQUIRED") && a.config.refresh.is_some()
+                    {
+                        a.followup = saved::Followup::Renew;
+                        a.next_attempt = 0;
+                    }
                     a.failure = Some(e)
                 }
                 Err(e)
@@ -391,6 +444,11 @@ impl DirectorySession {
     /// Only called for a manager peer after the broker verifies the executable.
     pub async fn request(&mut self, db: Db, method: &str, p: Value) -> Result<Value> {
         match method {
+            "servers.forgetUnavailable" => {
+                self.saved
+                    .forget_unavailable(&db, field(&p, "confirmation")?)?;
+                Ok(json!({}))
+            }
             "servers.inspect" => {
                 keys(&p, &["path", "args"])?;
                 let program = local::Program::parse(&p)?;
@@ -401,6 +459,14 @@ impl DirectorySession {
             "servers.start" => {
                 let mut args = p;
                 let replace = args.as_object_mut().ok_or(BAD)?.remove("replaceAccount");
+                if args["provider"] == "custom.http" && args.get("address").is_none() {
+                    let existing = replace
+                        .as_ref()
+                        .and_then(Value::as_str)
+                        .and_then(|id| self.accounts.get(id))
+                        .ok_or(BAD)?;
+                    args["address"] = json!(existing.config.endpoint.as_ref().ok_or(BAD)?.as_str());
+                }
                 let c = Config::parse(args)?;
                 // An explicit reconnect updates only this session's selected
                 // account. A cancelled or failed check retains the prior list.
@@ -420,6 +486,32 @@ impl DirectorySession {
             }
             "servers.poll" | "servers.progress" => {
                 self.progress(db, &p, method == "servers.poll").await
+            }
+            "servers.approve" => {
+                let pending = self.current(&p)?;
+                let mut phase = pending.phase.lock().unwrap();
+                let Phase::Review {
+                    resource,
+                    issuer,
+                    login,
+                    scopes,
+                } = &*phase
+                else {
+                    return Err(MISSING);
+                };
+                if p["resource"] != *resource
+                    || p["issuer"] != *issuer
+                    || p["login"] != *login
+                    || p["scopes"] != *scopes
+                {
+                    return Err(BAD);
+                }
+                pending
+                    .sender
+                    .try_send("approved".into())
+                    .map_err(|_| BAD)?;
+                *phase = Phase::Checking;
+                Ok(json!({}))
             }
             "servers.register" => {
                 let pending = self.current(&p)?;
@@ -443,7 +535,9 @@ impl DirectorySession {
             "servers.tools" => {
                 let account = field(&p, "account")?;
                 let a = self.accounts.get(account).ok_or(MISSING)?;
-                Ok(json!({"account":a.summary(account),"tools":a.directory.names}))
+                let mut info = a.summary(account);
+                info["checking"] = json!(self.saved.checking(account));
+                Ok(json!({"account":info,"tools":a.directory.names}))
             }
             "servers.recheck" => {
                 let account = field(&p, "account")?;
@@ -452,9 +546,19 @@ impl DirectorySession {
                     return Err(Error("LOCAL_APPROVAL"));
                 }
                 if c.expires.is_some_and(|t| t <= now()) {
+                    if let Some(a) = self
+                        .accounts
+                        .get_mut(account)
+                        .filter(|a| a.config.refresh.is_some())
+                    {
+                        a.followup = saved::Followup::Renew;
+                        a.next_attempt = 0;
+                    }
                     return Err(Error("AUTH_REQUIRED"));
                 }
-                self.start(c, account.into(), Policy(db))
+                let v = self.start(c, account.into(), Policy(db))?;
+                self.pending.as_mut().ok_or(MISSING)?.recheck = true;
+                Ok(v)
             }
             "servers.disconnect" => {
                 let account = field(&p, "account")?;
@@ -466,6 +570,7 @@ impl DirectorySession {
                 } else if !self.accounts.contains_key(account) {
                     return Err(MISSING);
                 }
+                self.forget(&db, account)?;
                 self.accounts.remove(account);
                 Ok(json!({}))
             }

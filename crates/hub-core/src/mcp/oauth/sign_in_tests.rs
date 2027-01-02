@@ -1,7 +1,7 @@
 use super::*;
 
 fn metadata_for(p: &Profile, hosted: bool) -> Metadata {
-    let issuer = address(p.issuer.unwrap(), false).unwrap();
+    let issuer = address(p.issuer.unwrap_or("https://issuer.example"), false).unwrap();
     let authorize = if p.id == "audio.elevenlabs" {
         "https://elevenlabs.io/app/oauth/authorize".to_owned()
     } else {
@@ -14,11 +14,19 @@ fn metadata_for(p: &Profile, hosted: bool) -> Metadata {
         "authorization_response_iss_parameter_supported":true,
         "client_id_metadata_document_supported":hosted
     });
-    let endpoint = address(p.address, false).unwrap();
+    let endpoint = address(
+        if p.id == "custom.http" {
+            "https://server.example/mcp"
+        } else {
+            p.address
+        },
+        false,
+    )
+    .unwrap();
     let spelling = if p.id == "chroma.bfl" {
         p.address.trim_end_matches('/')
     } else {
-        p.address
+        endpoint.as_str()
     };
     let (resource, issuer) = resource_and_issuer(
         p,
@@ -192,13 +200,17 @@ fn provider_grants_remain_scoped_to_the_requested_directory_access() {
 pub(in crate::mcp) async fn directory_grant(p: &Profile) -> (Credential, i64) {
     let dynamic = matches!(
         p.id,
-        "recraft.remote" | "chroma.scenario" | "chroma.replicate"
+        "recraft.remote"
+            | "chroma.scenario"
+            | "chroma.replicate"
+            | "custom.http"
+            | "dreamina.remote"
     );
     let meta = metadata_for(p, !dynamic);
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let mut redirect = Attempt::callback(listener.local_addr().unwrap().port()).unwrap();
     let client = if dynamic {
-        let doc = registration_document(&redirect);
+        let doc = registration_document(&redirect, false);
         assert_eq!(doc["redirect_uris"], json!([redirect.as_str()]));
         assert_eq!(doc["token_endpoint_auth_method"], "none");
         "fixture-native"
@@ -244,6 +256,8 @@ pub(in crate::mcp) async fn directory_grant(p: &Profile) -> (Credential, i64) {
         "chroma.magnific" => "mcp:custom-audience openid",
         "audio.elevenlabs" => "user_read",
         "audio.suno" => "api:v0",
+        "dreamina.remote" => "canvas:mcp:read",
+        "custom.http" => "",
         _ => panic!("Unreviewed browser connection {}", p.id),
     };
     assert_eq!(
@@ -351,4 +365,30 @@ fn malformed_and_expired_grants_are_rejected_before_listing() {
     }
     let start = now();
     assert!((start + 3_600_000..=now() + 3_600_000).contains(&parse(token).unwrap()));
+}
+
+#[test]
+fn remember_preserves_provider_defaults_or_extends_a_read_scope() {
+    let profile = Profile::reviewed("custom.http").unwrap();
+    for (read, remember, expected) in [
+        (false, true, None),
+        (true, true, Some("offline_access read")),
+        (true, false, Some("read")),
+    ] {
+        let mut meta = metadata_for(&profile, false);
+        meta.refresh_supported = true;
+        meta.offline_scope = true;
+        if read {
+            meta.scopes.insert("read".into());
+        }
+        configure_renewal(&mut meta, &profile, remember);
+        let (_, url) = Attempt::begin(test_registration(&meta, "client"), 4312).unwrap();
+        assert_eq!(
+            url.query_pairs()
+                .find(|(k, _)| k == "scope")
+                .map(|(_, v)| v.into_owned())
+                .as_deref(),
+            expected
+        );
+    }
 }

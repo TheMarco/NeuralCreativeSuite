@@ -27,6 +27,8 @@ struct HubFailure: LocalizedError {
     case "AUTH_REQUIRED":
       return
         "The server requires sign-in or rejected this credential. Sign in again or try another supported method."
+    case "VAULT_LOCKED":
+      return "Unlock your login keychain and reopen Hub to save this sign-in."
     case "INVALID_KEY":
       return "Enter the key or token by itself, without spaces or an authorization prefix."
     case "INVALID_LABEL": return "Enter a short name for this connection, up to 60 characters."

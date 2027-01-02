@@ -53,7 +53,14 @@ fn url(v: &Value) -> Result<Url> {
 }
 fn resource_and_issuer(p: &Profile, endpoint: &Url, doc: &Value) -> Result<(String, Url)> {
     let resource = url(&doc["resource"])?;
-    let expected = address(p.issuer.ok_or(META)?, false)?;
+    let expected = if p.id == "custom.http" {
+        doc["authorization_servers"]
+            .as_array()
+            .and_then(|items| items.iter().find_map(|v| url(v).ok()))
+            .ok_or(META)?
+    } else {
+        address(p.issuer.ok_or(META)?, false)?
+    };
     if resource != *endpoint
         && !(p.id == "chroma.replicate" && resource.as_str() == "https://mcp.replicate.com/")
     {
@@ -76,6 +83,8 @@ struct Metadata {
     registration: Option<Url>,
     cimd: bool,
     require_issuer: bool,
+    refresh_supported: bool,
+    offline_scope: bool,
     scopes: BTreeSet<String>,
 }
 fn validate(p: &Profile, resource: String, issuer: Url, doc: &Value) -> Result<Metadata> {
@@ -85,7 +94,7 @@ fn validate(p: &Profile, resource: String, issuer: Url, doc: &Value) -> Result<M
         && authorize.as_str() == "https://elevenlabs.io/app/oauth/authorize";
     if url(&doc["issuer"])? != issuer
         || token.origin() != issuer.origin()
-        || (!eleven && authorize.origin() != issuer.origin())
+        || (p.id != "custom.http" && !eleven && authorize.origin() != issuer.origin())
         || !listed(&doc["code_challenge_methods_supported"], "S256")
         || doc
             .get("response_types_supported")
@@ -119,9 +128,113 @@ fn validate(p: &Profile, resource: String, issuer: Url, doc: &Value) -> Result<M
         registration,
         scopes,
         cimd: doc["client_id_metadata_document_supported"] == true,
+        refresh_supported: listed(&doc["grant_types_supported"], "refresh_token"),
+        offline_scope: listed(&doc["scopes_supported"], "offline_access"),
         require_issuer: doc["authorization_response_iss_parameter_supported"] == true,
     })
 }
+// Pasting a built-in address must preserve its reviewed issuer, scope and any
+// provider-specific grant rules. Keep the account's custom label and URL.
+fn profile_for(p: &Profile, endpoint: &Url) -> Result<Profile> {
+    if p.id == "custom.http" {
+        for card in catalog::cards("manager")
+            .iter()
+            .filter(|v| v["offline"] != true)
+        {
+            let known = Profile::reviewed(field(card, "id")?)?;
+            if address(known.address, false).as_ref() == Ok(endpoint) {
+                return known.issuer.is_some().then_some(known).ok_or(META);
+            }
+        }
+    }
+    Ok(p.clone())
+}
+
+// RFC 9728 permits a nonstandard metadata location in the Bearer challenge.
+// Only follow same-origin HTTPS hints. Never send a credential during discovery.
+fn challenge_url(endpoint: &Url, challenge: &str) -> Option<Url> {
+    let mut bearer = false;
+    let mut quoted = false;
+    let mut escaped = false;
+    for param in challenge.split(|c| {
+        if escaped {
+            escaped = false
+        } else if c == '\\' && quoted {
+            escaped = true
+        } else if c == '"' {
+            quoted = !quoted
+        }
+        c == ',' && !quoted
+    }) {
+        let mut param = param.trim();
+        if let Some((scheme, rest)) = param
+            .split_once(char::is_whitespace)
+            .filter(|(scheme, rest)| !scheme.contains('=') && !rest.trim_start().starts_with('='))
+        {
+            bearer = scheme.eq_ignore_ascii_case("bearer");
+            param = rest.trim_start();
+        }
+        let Some((k, v)) = param.split_once('=') else {
+            continue;
+        };
+        if bearer && k.trim().eq_ignore_ascii_case("resource_metadata") {
+            let raw = v.trim().strip_prefix('"')?.strip_suffix('"')?;
+            if raw.len() > 2048
+                || raw.contains(['#', '\\', '"'])
+                || raw.chars().any(char::is_control)
+            {
+                return None;
+            }
+            let (base, query) = raw
+                .split_once('?')
+                .map_or((raw, None), |(a, b)| (a, Some(b)));
+            let mut u = address(base, false).ok()?;
+            u.set_query(query);
+            return (u.origin() == endpoint.origin()).then_some(u);
+        }
+    }
+    None
+}
+async fn challenged_metadata(endpoint: &Url, policy: &Policy) -> Result<Value> {
+    policy.check()?;
+    let http = client(endpoint, false).await?;
+    let init = json!({"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"NeuralHub","version":env!("CARGO_PKG_VERSION")}}});
+    for request in [
+        http.get(endpoint.clone()),
+        http.post(endpoint.clone()).json(&init),
+    ] {
+        policy.check()?;
+        let response = request
+            .header("Accept", "application/json, text/event-stream")
+            .send()
+            .await
+            .map_err(network_error)?;
+        if let Some(hint) = response
+            .headers()
+            .get_all("www-authenticate")
+            .iter()
+            .find_map(|h| challenge_url(endpoint, h.to_str().ok()?))
+            .filter(|_| response.status() == 401)
+        {
+            policy.check()?;
+            // Same-origin, using the very same public DNS pin. A metadata
+            // query is never forwarded to the server, browser or token endpoint.
+            return json_response(
+                http.get(hint)
+                    .header("Accept", "application/json")
+                    .send()
+                    .await
+                    .map_err(network_error)?,
+            )
+            .await;
+        }
+        if response.status().as_u16() == 429 {
+            return Err(Error("RATE_LIMITED"));
+        }
+    }
+    Err(META)
+}
+
 async fn discover(p: &Profile, endpoint: &Url, policy: &Policy) -> Result<Metadata> {
     let path = endpoint.path().trim_end_matches('/');
     let mut paths = vec![
@@ -129,7 +242,28 @@ async fn discover(p: &Profile, endpoint: &Url, policy: &Policy) -> Result<Metada
         "/.well-known/oauth-protected-resource".to_owned(),
     ];
     paths.dedup();
-    let doc = metadata(policy, endpoint, &paths).await?;
+    // Prefer the server's advertised location. A website-wide document may
+    // describe a different resource from the MCP mounted below it.
+    let doc = if p.id == "custom.http" {
+        match challenged_metadata(endpoint, policy).await {
+            Ok(doc) => doc,
+            Err(e)
+                if matches!(
+                    e.0,
+                    "OAUTH_METADATA"
+                        | "AUTH_REQUIRED"
+                        | "ENDPOINT_MISSING"
+                        | "UNREACHABLE"
+                        | "NOT_MCP"
+                ) =>
+            {
+                metadata(policy, endpoint, &paths).await?
+            }
+            Err(e) => return Err(e),
+        }
+    } else {
+        metadata(policy, endpoint, &paths).await?
+    };
     let (resource, issuer) = resource_and_issuer(p, endpoint, &doc)?;
     let suffix = issuer.path().trim_end_matches('/');
     let mut paths = vec![
@@ -139,7 +273,20 @@ async fn discover(p: &Profile, endpoint: &Url, policy: &Policy) -> Result<Metada
     ];
     paths.dedup();
     let server = metadata(policy, &issuer, &paths).await?;
-    validate(p, resource, issuer, &server)
+    let mut meta = validate(p, resource, issuer, &server)?;
+    if p.id == "custom.http" {
+        // Never request the entire advertised set (it can include admin/write).
+        // Prefer a single advertised directory/read scope to the provider default.
+        for scope in ["tools:list", "mcp:tools:list", "mcp:read", "read"] {
+            if listed(&doc["scopes_supported"], scope) {
+                meta.scopes.insert(scope.into());
+                break;
+            }
+        }
+        // Our hosted client belongs to reviewed resource/issuer pairs only.
+        meta.cimd = false;
+    }
+    Ok(meta)
 }
 fn public_client(s: &str, cimd: bool) -> Result<String> {
     if s.is_empty() || s.len() > 1024 || !s.bytes().all(|b| b.is_ascii_graphic()) {
@@ -153,16 +300,21 @@ fn public_client(s: &str, cimd: bool) -> Result<String> {
     }
     Ok(s.into())
 }
-fn registration_document(redirect: &Url) -> Value {
-    json!({"client_name":"Neural Hub","redirect_uris":[redirect.as_str()],"grant_types":["authorization_code"],
+fn registration_document(redirect: &Url, refresh: bool) -> Value {
+    json!({"client_name":"Neural Hub","redirect_uris":[redirect.as_str()],"grant_types":if refresh { vec!["authorization_code","refresh_token"] } else {vec!["authorization_code"]},
         "response_types":["code"],"token_endpoint_auth_method":"none","application_type":"native"})
 }
-async fn automatic(policy: &Policy, endpoint: &Url, redirect: &Url) -> Result<String> {
+async fn automatic(
+    policy: &Policy,
+    endpoint: &Url,
+    redirect: &Url,
+    refresh: bool,
+) -> Result<String> {
     policy.check()?;
     let req = client(endpoint, false)
         .await?
         .post(endpoint.clone())
-        .json(&registration_document(redirect));
+        .json(&registration_document(redirect, refresh));
     policy.check()?;
     let res = req.send().await.map_err(network_error)?;
     if matches!(res.status().as_u16(), 400 | 401 | 403 | 404 | 405 | 422) {
@@ -197,11 +349,17 @@ async fn registration(
                 return Ok(HOSTED_CLIENT_ID.to_owned());
             }
         }
-        return automatic(policy, meta.registration.as_ref().ok_or(CLIENT)?, redirect).await;
+        return automatic(
+            policy,
+            meta.registration.as_ref().ok_or(CLIENT)?,
+            redirect,
+            meta.refresh_supported,
+        )
+        .await;
     }
     // Advanced users can explicitly choose a pre-registered public client.
     progress.stage(Phase::Register {
-        document: registration_document(redirect),
+        document: registration_document(redirect, meta.refresh_supported),
         cimd: meta.cimd,
     });
     let value = timeout(Duration::from_secs(580), progress.client.recv())
@@ -315,11 +473,68 @@ fn validate_scopes(profile: &Profile, exchange: &Exchange, response: &Value) -> 
     exchange.check_scopes(&access).map_err(|_| mismatch)
 }
 
-async fn token(
-    profile: &Profile,
-    exchange: Exchange,
-    policy: &Policy,
-) -> Result<(Credential, i64)> {
+// This is stored only inside an authenticated encrypted account record.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+pub(super) struct RefreshGrant {
+    issuer: String,
+    resource: String,
+    token_url: String,
+    client_id: String,
+    scopes: BTreeSet<String>,
+    secret: String,
+}
+impl Drop for RefreshGrant {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.secret.zeroize()
+    }
+}
+impl RefreshGrant {
+    fn exchange(&self, profile: &Profile, endpoint: &Url) -> Result<Exchange> {
+        let issuer = address(&self.issuer, false)?;
+        let token = address(&self.token_url, false)?;
+        // Never rediscover a destination for a stored credential.
+        resource_and_issuer(
+            profile,
+            endpoint,
+            &json!({"resource":self.resource,"authorization_servers":[self.issuer]}),
+        )?;
+        if token.origin() != issuer.origin() || !Credential::valid_part(&self.secret) {
+            return Err(META);
+        }
+        let body = url::form_urlencoded::Serializer::new(String::new())
+            .append_pair("grant_type", "refresh_token")
+            .append_pair("client_id", &self.client_id)
+            .append_pair("resource", &self.resource)
+            .append_pair("refresh_token", &self.secret)
+            .finish();
+        Ok(Exchange {
+            token,
+            body: Zeroizing::new(body),
+            scopes: self.scopes.clone(),
+        })
+    }
+    pub(super) async fn renew(
+        &mut self,
+        p: &Profile,
+        endpoint: &Url,
+        policy: &Policy,
+    ) -> Result<(Credential, i64)> {
+        let selected = profile_for(p, endpoint)?;
+        let exchange = self.exchange(&selected, endpoint)?;
+        let (access, until, new_secret) = token(&selected, exchange, policy).await?;
+        self.rotate(new_secret);
+        Ok((access, until))
+    }
+    fn rotate(&mut self, new_secret: Option<Zeroizing<String>>) {
+        if let Some(mut secret) = new_secret {
+            std::mem::swap(&mut self.secret, &mut *secret)
+        }
+    }
+}
+
+type Tokens = (Credential, i64, Option<Zeroizing<String>>);
+async fn token(profile: &Profile, exchange: Exchange, policy: &Policy) -> Result<Tokens> {
     policy.check()?;
     let req = client(&exchange.token, false)
         .await?
@@ -329,22 +544,30 @@ async fn token(
         .body(exchange.body.to_string());
     policy.check()?;
     let res = req.send().await.map_err(network_error)?;
+    if res.status().as_u16() == 408 {
+        return Err(Error("PROVIDER_TIMEOUT"));
+    }
+    if res.status().as_u16() == 429 {
+        return Err(Error("RATE_LIMITED"));
+    }
     if res.status().is_client_error() {
         return Err(LOGIN);
     }
-    parse_token(profile, &exchange, json_response(res).await?)
+    parse_tokens(profile, &exchange, json_response(res).await?)
 }
 
-fn parse_token(
-    profile: &Profile,
-    exchange: &Exchange,
-    mut object: Value,
-) -> Result<(Credential, i64)> {
+#[cfg(test)]
+fn parse_token(profile: &Profile, exchange: &Exchange, object: Value) -> Result<(Credential, i64)> {
+    parse_tokens(profile, exchange, object).map(|(k, t, _)| (k, t))
+}
+fn parse_tokens(profile: &Profile, exchange: &Exchange, mut object: Value) -> Result<Tokens> {
     let fields = object.as_object_mut().ok_or(LOGIN)?;
-    if let Some(Value::String(mut secret)) = fields.remove("refresh_token") {
-        use zeroize::Zeroize;
-        secret.zeroize()
-    }
+    let refresh = match fields.remove("refresh_token") {
+        Some(Value::String(secret)) => {
+            Some(Zeroizing::new(secret)).filter(|s| Credential::valid_part(s))
+        }
+        _ => None,
+    };
     let Some(Value::String(s)) = fields.remove("access_token") else {
         return Err(LOGIN);
     };
@@ -369,23 +592,67 @@ fn parse_token(
     Ok((
         Credential::new("authorization", "Bearer ", &s)?,
         now() + seconds * 1000,
+        refresh,
     ))
+}
+
+fn configure_renewal(meta: &mut Metadata, profile: &Profile, remember: bool) {
+    meta.refresh_supported &= remember;
+    // An omitted scope requests the provider's default. Asking only for
+    // offline_access would replace that default and lose tool access.
+    if profile.id == "custom.http"
+        && meta.refresh_supported
+        && meta.offline_scope
+        && !meta.scopes.is_empty()
+    {
+        meta.scopes.insert("offline_access".into());
+    }
 }
 
 pub(super) async fn sign_in(
     profile: &Profile,
     endpoint: &Url,
     manual: bool,
+    remember: bool,
     progress: &mut Progress,
     policy: &Policy,
-) -> Result<(Credential, i64)> {
-    let meta = discover(profile, endpoint, policy).await?;
+) -> Result<(Credential, i64, Option<RefreshGrant>)> {
+    let selected = profile_for(profile, endpoint)?;
+    let mut meta = discover(&selected, endpoint, policy).await?;
+    configure_renewal(&mut meta, &selected, remember);
+    if profile.id == "custom.http" {
+        policy.check()?;
+        client(&meta.authorize, false).await?;
+        progress.stage(Phase::Review {
+            resource: meta.resource.clone(),
+            issuer: meta.issuer.to_string(),
+            login: meta.authorize.origin().ascii_serialization(),
+            scopes: meta.scopes.iter().cloned().collect::<Vec<_>>().join(" "),
+        });
+        if timeout(Duration::from_secs(300), progress.client.recv())
+            .await
+            .map_err(|_| EXPIRED)?
+            .as_deref()
+            != Some("approved")
+        {
+            return Err(DENIED);
+        }
+        policy.check()?;
+    }
     let listener = TcpListener::bind(("127.0.0.1", 0))
         .await
         .map_err(|_| Error("CALLBACK_UNAVAILABLE"))?;
     let mut redirect = Attempt::callback(listener.local_addr()?.port())?;
     let client_id = registration(&meta, &mut redirect, policy, progress, manual).await?;
     policy.check()?;
+    let mut binding = RefreshGrant {
+        issuer: meta.issuer.to_string(),
+        resource: meta.resource.clone(),
+        token_url: meta.token.to_string(),
+        client_id: client_id.clone(),
+        scopes: meta.scopes.clone(),
+        secret: String::new(),
+    };
     let reg = Registration {
         issuer: meta.issuer,
         resource: address(&meta.resource, false)?,
@@ -395,7 +662,8 @@ pub(super) async fn sign_in(
         scopes: meta.scopes,
         require_issuer: meta.require_issuer,
     };
-    let (attempt, auth_url) = Attempt::with_resource(reg, redirect.clone(), meta.resource)?;
+    let approved = (profile.id == "custom.http").then(|| reg.authorize.origin());
+    let (attempt, auth_url) = Attempt::with_review(reg, redirect.clone(), meta.resource, approved)?;
     progress.stage(Phase::Browser(Some(auth_url)));
     let exchange = timeout(
         Duration::from_secs(180),
@@ -404,7 +672,12 @@ pub(super) async fn sign_in(
     .await
     .map_err(|_| EXPIRED)??;
     progress.stage(Phase::Checking);
-    token(profile, exchange, policy).await
+    let (key, until, refresh) = token(&selected, exchange, policy).await?;
+    let renewal = refresh.filter(|_| remember).map(|mut s| {
+        binding.secret = std::mem::take(&mut *s);
+        binding
+    });
+    Ok((key, until, renewal))
 }
 #[cfg(test)]
 pub(super) mod sign_in_tests;
@@ -437,6 +710,96 @@ mod tests {
             assert!(validate(&p, resource.clone(), issuer.clone(), &bad).is_err());
         }
         assert!(parse_request(b"GET /callback/test?state=f HTTP/1.1\r\nHost: 127.0.0.1:1200\r\nHost: evil.example\r\n\r\n").is_err());
+    }
+
+    #[test]
+    fn renewal_stays_on_the_approved_service_and_preserves_the_scope() {
+        let custom = Profile::reviewed("custom.http").unwrap();
+        let endpoint = address("https://www.dreamina.com/mcp", false).unwrap();
+        let profile = profile_for(&custom, &endpoint).unwrap();
+        let mut grant = RefreshGrant {
+            resource: endpoint.to_string(),
+            issuer: "https://dreamina.capcut.com".into(),
+            token_url: "https://dreamina.capcut.com/oauth/token".into(),
+            client_id: "native".into(),
+            scopes: BTreeSet::from(["canvas:mcp:read".to_owned()]),
+            secret: "fixture-old".into(),
+        };
+        let exchange = grant.exchange(&profile, &endpoint).unwrap();
+        assert!(exchange.body.contains("grant_type=refresh_token"));
+        assert!(!exchange.body.contains("code_verifier"));
+        let mut response = json!({"token_type":"Bearer","access_token":"new-access","scope":"canvas:mcp:read","refresh_token":"fixture-next"});
+        let (_, _, rotated) = parse_tokens(&profile, &exchange, response.clone()).unwrap();
+        grant.rotate(rotated);
+        grant.rotate(None);
+        assert!(grant
+            .exchange(&profile, &endpoint)
+            .unwrap()
+            .body
+            .contains("refresh_token=fixture-next"));
+        response["scope"] = json!("canvas:mcp:read canvas:mcp:write");
+        assert!(parse_tokens(&profile, &exchange, response).is_err());
+        assert!(grant
+            .exchange(
+                &profile,
+                &address("https://other.example/mcp", false).unwrap()
+            )
+            .is_err());
+        grant.token_url = "https://other.example/token".into();
+        assert!(grant.exchange(&profile, &endpoint).is_err());
+        let doc = registration_document(&Attempt::callback(45678).unwrap(), true);
+        assert!(listed(&doc["grant_types"], "refresh_token"));
+    }
+
+    #[test]
+    fn pasted_servers_bind_the_resource_and_preserve_reviewed_profiles() {
+        let p = Profile::reviewed("custom.http").unwrap();
+        let ep = address("https://other.example/mcp", false).unwrap();
+        let challenge = r#"Basic realm="a,b", Bearer realm="auth", resource_metadata="https://other.example/protected?tenant=1""#;
+        assert_eq!(
+            challenge_url(&ep, challenge).unwrap().query(),
+            Some("tenant=1")
+        );
+        let dreamina = address("https://www.dreamina.com/mcp", false).unwrap();
+        let known = profile_for(&p, &dreamina).unwrap();
+        assert_eq!(known.id, "dreamina.remote");
+        assert_eq!(known.scope, "canvas:mcp:read");
+        let endpoint = address("https://other.example/mcp", false).unwrap();
+        let mut doc =
+            json!({"resource":endpoint.as_str(),"authorization_servers":["https://login.example"]});
+        assert!(resource_and_issuer(&p, &endpoint, &doc).is_ok());
+        assert!(resource_and_issuer(&p, &dreamina, &doc).is_err());
+        doc["resource"] = json!(dreamina.as_str());
+        assert!(resource_and_issuer(&known, &dreamina, &doc).is_err());
+        assert!(challenge_url(
+            &endpoint,
+            r#"Bearer resource_metadata="https://other.example/authinfo""#
+        )
+        .is_some());
+        assert!(challenge_url(
+            &endpoint,
+            r#"Bearer resource_metadata="https://evil.example/authinfo""#
+        )
+        .is_none());
+    }
+
+    #[tokio::test]
+    #[ignore = "Read only public Dreamina metadata. No registration or account."]
+    async fn dreamina_metadata() {
+        let (_d, db) = crate::mcp::tests::database(true);
+        let p = Profile::reviewed("dreamina.remote").unwrap();
+        let ep = address(p.address, false).unwrap();
+        let policy = Policy(db);
+        let meta = discover(&p, &ep, &policy).await.unwrap();
+        // Exercise the unlisted route on the same public server without
+        // using a catalog shortcut or starting dynamic registration.
+        let custom = Profile::reviewed("custom.http").unwrap();
+        let discovered = discover(&custom, &ep, &policy).await.unwrap();
+        assert_eq!(discovered.resource, meta.resource);
+        assert_eq!(discovered.issuer, meta.issuer);
+        assert_eq!(discovered.registration, meta.registration);
+        assert!(meta.registration.is_some());
+        assert_eq!(meta.scopes, BTreeSet::from(["canvas:mcp:read".to_owned()]));
     }
 
     #[tokio::test]

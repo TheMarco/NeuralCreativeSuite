@@ -177,6 +177,13 @@ pub fn cards(app: &str) -> Vec<Value> {
         )
     }
     add(
+        "dreamina.remote",
+        "Dreamina",
+        &[],
+        "video",
+        "Generate images and video with Dreamina.",
+    );
+    add(
         "recraft.remote",
         "Recraft",
         DESIGN,

@@ -113,6 +113,15 @@ import Foundation
       keys: nil, issuer: nil, modes: ["oauth", "token"])
     let flow = SetupFlow(model: manager, route: SetupRoute(provider: browserProvider))
     precondition(flow.primaryTitle == "Sign In with Browser" && !flow.manual)
+    precondition(flow.remember && flow.canRemember)
+    let custom = Provider(
+      id: "custom.http", name: "Custom URL", address: "", category: "", guide: "",
+      keys: nil, issuer: nil, modes: ["oauth", "none", "token"])
+    let customFlow = SetupFlow(model: manager, route: SetupRoute(provider: custom))
+    customFlow.address = "https://www.dreamina.com/mcp"
+    precondition(customFlow.mode == "oauth" && customFlow.canRemember && !customFlow.local)
+    customFlow.address = "http://127.0.0.1:4300"
+    precondition(customFlow.local && !customFlow.canRemember)
     flow.manual = true
     flow.clientID = "example"
     flow.stage = "registration"
@@ -126,7 +135,7 @@ import Foundation
     {
       ServerAccount(id: "work-id", provider: scenario.id, label: "Work", mode: "key",
         revision: "", host: nil, error: error, verified: 0, expires: nil, count: 0,
-        expired: expired, local: local, legacy: false)
+        expired: expired, local: local, legacy: false, remembered: true, saveFailed: false, checking: false, renewable: false)
     }
     let old = previousAccount()
     precondition(old.canRecheck && !old.canReconnect)
