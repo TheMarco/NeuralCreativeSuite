@@ -33,7 +33,7 @@ def added(root, base, dirs):
             yield name, line[1:]
     for f in git("ls-files", "--others", "--exclude-standard", "-z", "--", *dirs).split("\0"):
         if f and source(Path(f)) and not (root / f).is_symlink():
-            for line in (root / f).read_text().splitlines():
+            for line in (root / f).read_text(encoding="utf-8").splitlines():
                 yield Path(f), line
 
 # These exact cases dispatch inbound requests from the approved local
@@ -55,7 +55,7 @@ def main():
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args()
     files = [p for folder in ["apps/macos", "apps/manager/src", "apps/manager/ui", "bindings"] for p in Path(folder).rglob("*") if p.is_file() and source(p)]
-    issues = audit((p, line) for p in files for line in p.read_text().splitlines())
+    issues = audit((p, line) for p in files for line in p.read_text(encoding="utf-8").splitlines())
     for name, (base, dirs) in BASES.items():
         root = getattr(args, name)
         if root:
