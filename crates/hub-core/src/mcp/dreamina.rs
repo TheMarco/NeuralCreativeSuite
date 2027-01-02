@@ -325,10 +325,14 @@ impl Approved {
             .filter(|s| identifier(s))
             .ok_or(PRICE)?;
         self.current()?;
-        Ok(
-            json!({"projectId":args["projectId"],"clientRequestId":args["clientRequestId"],
-            "planId":plan,"confirmedQuote":credits}),
-        )
+        // A frozen plan still validates the full generation form. Keep every
+        // approved input, including the original canvas and idempotency key.
+        // Never reconstruct the prompt from provider-supplied text.
+        let mut confirm = args.clone();
+        confirm["quoteOnly"] = json!(false);
+        confirm["planId"] = json!(plan);
+        confirm["confirmedQuote"] = json!(credits);
+        Ok(confirm)
     }
 }
 fn identifier(s: &str) -> bool {
@@ -799,7 +803,10 @@ mod tests {
     async fn only_a_matching_frozen_plan_can_complete_the_same_approval() {
         let mut submit = preview_args();
         submit["quoteOnly"] = json!(false);
-        let confirm = json!({"projectId":"abc","clientRequestId":"xyz","planId":"frozen_plan","confirmedQuote":16});
+        // Confirmation can require prompt, model and all the original inputs.
+        let mut confirm = submit.clone();
+        confirm["planId"] = json!("frozen_plan");
+        confirm["confirmedQuote"] = json!(16);
         let mut challenge = estimated(16);
         challenge["structuredContent"]["status"] = json!("confirmation_required");
         challenge["structuredContent"]["planId"] = json!("frozen_plan");
