@@ -1,19 +1,19 @@
 {
   "hub": {
     "repository": "TheMarco/NeuralCreativeSuite",
-    "commit": "2eddd13fe9deb782f571c701d2169379c5a3b137",
-    "sdk": "2eddd13fe9deb782f571c701d2169379c5a3b137",
-    "run": 53177253625,
+    "commit": "b48a23dce50c02609f01209001a74ae7e56b2188",
+    "sdk": "b48a23dce50c02609f01209001a74ae7e56b2188",
+    "run": 53220172636,
     "version": "0.2.0",
-    "build": 1,
+    "build": 2,
     "artifacts": {
       "windows": {
-        "id": 18417222305,
-        "digest": "sha256:3eec997c3d40b2b802e4f3d7fbbc5df3bbfa1349c15469b4c6a6fdad200739a8"
+        "id": 18434450796,
+        "digest": "sha256:39448836a0d6a5b76cb55ce22c9be2349d28fde8782fd2e264f6985e10831e03"
       },
       "linux": {
-        "id": 18417250696,
-        "digest": "sha256:02fb53ad2c92235e231616b8bbcd0c58e3e7cd7f72607e8084a705af94756ff0"
+        "id": 18433128183,
+        "digest": "sha256:a18321c597039da7840718ef03cb58cf5c1fd6ebe80b88298af4c9f52fe4eaef"
       }
     }
   },

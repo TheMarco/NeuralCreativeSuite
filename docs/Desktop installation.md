@@ -1,8 +1,8 @@
 # Install Neural Creative Suite on Windows or Linux
 
-[Get Suite 0.2.2 and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.2) · [Hub guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#windows-linux) · [Mac instructions](https://github.com/TheMarco/NeuralCreativeSuite/blob/v0.2.2/docs/Installing%20on%20Mac.md)
+[Get Suite 0.2.4 and checksums](https://github.com/TheMarco/NeuralCreativeSuite/releases/tag/desktop-v0.2.4) · [Hub guide](https://themarco.github.io/NeuralCreativeSuite/guides/hub/#windows-linux) · [Mac instructions](https://github.com/TheMarco/NeuralCreativeSuite/blob/v0.2.4/docs/Installing%20on%20Mac.md)
 
-The complete kit installs **Neural Hub 0.2.0**, **OVP Studio 0.10.0**, **NeuralChroma 1.8.0**, **NeuralVektor 1.2.0** and **Audacity Studio 0.6.0** for your user account. Get this kit if you want the editors to connect to Hub. Standalone downloads have their own update and connection settings.
+The complete kit installs **Neural Hub 0.2.0 build 2**, **OVP Studio 0.10.0**, **NeuralChroma 1.8.0**, **NeuralVektor 1.2.0** and **Audacity Studio 0.6.0** for your user account. Get this kit if you want the editors to connect to Hub. Standalone downloads have their own update and connection settings.
 
 Save your work and quit Hub and the editors. Extract the whole kit to a local folder and leave **Packages** beside **Install Neural Hub**. Keep your projects outside that folder. You can keep an existing standalone editor. Use **Apps** in Hub to open the suite copy.
 
@@ -13,7 +13,7 @@ Save your work and quit Hub and the editors. Extract the whole kit to a local fo
 3. Choose **Extract All**. Open the **Installer** folder and run **Install Neural Hub.exe** as your regular account. The installer verifies the suite package signatures. The Windows executable has no Authenticode publisher signature, so Windows may identify the publisher as unknown.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Neural-Creative-Suite-0.2.2-Windows-x64.zip
+Get-FileHash -Algorithm SHA256 .\Neural-Creative-Suite-0.2.4-Windows-x64.zip
 ```
 
 ## Ubuntu 24.04 x86-64
@@ -38,9 +38,9 @@ sha256sum --check --ignore-missing SHA256SUMS
 Extract into an empty folder and start the installer as your own user.
 
 ```sh
-mkdir -p Neural-Suite-0.2.2
-tar -xzf Neural-Creative-Suite-0.2.2-Linux-x64.tar.gz -C Neural-Suite-0.2.2
-cd Neural-Suite-0.2.2/Installer
+mkdir -p Neural-Suite-0.2.4
+tar -xzf Neural-Creative-Suite-0.2.4-Linux-x64.tar.gz -C Neural-Suite-0.2.4
+cd Neural-Suite-0.2.4/Installer
 ./"Install Neural Hub"
 ```
 
@@ -49,7 +49,7 @@ cd Neural-Suite-0.2.2/Installer
 1. Check the five app names and select **Install**. If verification fails, download a fresh copy of the kit. Never mix packages from different downloads.
 2. Choose **Open Neural Hub**. Later you can find **Neural Hub** in the Windows Start menu or your Linux applications menu.
 3. Open **Apps** and launch an editor. You can create or open a project without signing into an AI service.
-4. To connect a service, open **Connections → Add MCP server**. Allow online access if prompted. Check the permissions, sign in with the provider, then review the available tools. The operations you can use depend on the editor. Quitting Hub ends its provider sessions.
+4. To connect a service, open **Connections → Add MCP server**. Allow online access if prompted. Check the permissions, sign in with the provider, then review the available tools. The operations you can use depend on the editor. Sign-ins without **Remember this account** end when you quit Hub.
 5. **Local AI** offers an optional help model. The helper needs a CPU with SSE4.2, AVX, AVX2, FMA and F16C. Read the terms before downloading about 1.1 GB. You can use the [suite manuals](https://themarco.github.io/NeuralCreativeSuite/#guides) without it. The Mac chapters show a different interface.
 
 ## Updates and repair

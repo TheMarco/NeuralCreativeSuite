@@ -21,7 +21,7 @@ The output directory must be new. Fetch the pinned Hub input commit into the sig
 
 ## Test the actual downloads
 
-1. Create a draft **desktop-v0.2.2** release in TheMarco/NeuralCreativeSuite. Upload both archives and **SHA256SUMS** from the same assembly. Compare the remote file sizes and digests with the local files.
+1. Create a draft **desktop-v0.2.4** release in TheMarco/NeuralCreativeSuite. Upload both archives and **SHA256SUMS** from the same assembly. Compare the remote file sizes and digests with the local files.
 2. Record the two numeric asset IDs, names, sizes and SHA-256 digests in [desktop-candidate.json](../scripts/desktop-candidate.json). Push the reviewed candidate to **codex/publish-desktop**. The **Signed desktop installation** workflow retrieves these exact assets. Only the download job has the permission needed to read draft assets. The installer jobs have read access and disposable profiles.
 3. Require setup from the extracted archive, the Hub control checks, installed file verification, each editor’s Hub handshake, rejection of each loose copy and checks of the native tools. Keep a record of actual test scope. These checks use no provider accounts. If a payload changes, rebuild and sign it, update the draft assets and candidate pins, and repeat the native checks.
 4. Once both systems pass, copy **desktop-updates.json** from the verified assembly to **website/**. Build the public site, run the [site checks](../website/README.md) and review each OS selector, download link, setup guide and update record. Confirm that the two kits remain separate from the individual editor downloads.

@@ -25,7 +25,7 @@ TOOLS = ROOT / "scripts"
 PROJECTS = {"hub": "NeuralCreativeSuite", "ovp": "OVP-Studio", "vektor": "Neural-Vektor",
             "chroma": "NeuralChroma", "audacity": "Audacity-Studio"}
 PLATFORMS = {"windows": ("Windows", ".exe", ".zip"), "linux": ("Linux", "", ".tar.gz")}
-RELEASE = "0.2.2"
+RELEASE = "0.2.4"
 OPENSSL = shutil.which("openssl")
 
 
