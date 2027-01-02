@@ -2,12 +2,12 @@
   "format": 1,
   "releases": [
     {
-      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"windows\",\"packages\":{\"audacity\":{\"build\":1,\"version\":\"0.6.0\"},\"chroma\":{\"build\":1,\"version\":\"1.8.0\"},\"hub\":{\"build\":2,\"version\":\"0.2.0\"},\"ovp\":{\"build\":1,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
-      "signature": "8541cef4bd17806f07bf6f54d44e39755bc4b567da93cea856d4fa27909703f181d00792fe8cbfec61a7990b0c83f0b69b7e4068ab3cecfd288b9e4bc571a505"
+      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"windows\",\"packages\":{\"audacity\":{\"build\":2,\"version\":\"0.6.0\"},\"chroma\":{\"build\":2,\"version\":\"1.8.0\"},\"hub\":{\"build\":3,\"version\":\"0.2.0\"},\"ovp\":{\"build\":2,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
+      "signature": "4f9c4394d824387c72f66cf2625526465659d69b273b9d9a5e575b6b1bf54b9bf12f146145d4b26fcfc0e124b2d34bb17b140e6f5afbd575dbae46a655c3a405"
     },
     {
-      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"linux\",\"packages\":{\"audacity\":{\"build\":1,\"version\":\"0.6.0\"},\"chroma\":{\"build\":1,\"version\":\"1.8.0\"},\"hub\":{\"build\":2,\"version\":\"0.2.0\"},\"ovp\":{\"build\":1,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
-      "signature": "7391c85f1eb71fc7dbca248558d1ca504f8f9c488f6db0cd53539f187e99dc009a6dbb5037c8129d10332bde449dd73deb465ff1c868d378ca08474864813408"
+      "manifest": "{\"arch\":\"x86_64\",\"channel\":\"stable\",\"format\":\"neural-desktop-updates-v1\",\"os\":\"linux\",\"packages\":{\"audacity\":{\"build\":2,\"version\":\"0.6.0\"},\"chroma\":{\"build\":2,\"version\":\"1.8.0\"},\"hub\":{\"build\":3,\"version\":\"0.2.0\"},\"ovp\":{\"build\":2,\"version\":\"0.10.0\"},\"vektor\":{\"build\":1,\"version\":\"1.2.0\"}}}",
+      "signature": "048623c942f467e36a013e83d2822901f193bdaab8692409b0813499df5e33a766d58ff2f771ddb9d35c1fb2797f4b02f09e0e3c7d70261ed388dfc50ba67e0f"
     }
   ]
 }
