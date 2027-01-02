@@ -29,7 +29,7 @@ import Foundation
     func requests(_ ids: [String]) -> Snapshot {
       Snapshot(
         offline: true, catalog: [], connections: [],
-        requests: ids.map { Request(id: $0, state: "open", app: .chroma, kinds: ["svg.v1"]) },
+        requests: ids.map { Request(agent: nil, id: $0, state: "open", app: .chroma, kinds: ["svg.v1"]) },
         jobs: [])
     }
     model.apps.review = .init(installer: kit, installed: nil, newLocation: nil)

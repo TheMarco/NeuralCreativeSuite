@@ -89,7 +89,7 @@ fn seal(key: &[u8], account: &str, rev: &str, c: &Config) -> Result<Vec<u8>> {
         mode: c.mode.clone(),
         endpoint: c.endpoint.as_ref().ok_or(BAD)?.to_string(),
         trust_reads: c.trust_reads,
-        value: c.credential.as_ref().ok_or(BAD)?.stored().to_owned(),
+        value: c.credential.as_ref().ok_or(BAD)?.stored(),
         expires: c.expires,
         refresh: c.refresh.clone(),
     };
@@ -532,6 +532,24 @@ impl DirectorySession {
     }
 }
 
+fn commit_rotation(
+    db: &Db,
+    key: &[u8],
+    name: &str,
+    revision: &str,
+    config: &mut Config,
+    access: Credential,
+) -> Result<String> {
+    let previous = config.credential.replace(access);
+    let new = save(db, key, name, Some(revision), config)?;
+    // Only a committed refresh of this exact account may update a running
+    // transport. Manual replacements and stale callbacks never reach it.
+    if let (Some(old), Some(fresh)) = (previous, &mut config.credential) {
+        fresh.publish_rotation(old);
+    }
+    Ok(new)
+}
+
 async fn resume(
     db: Db,
     name: String,
@@ -566,9 +584,8 @@ async fn resume(
                         e
                     }
                 })?;
-            config.credential = Some(access);
             config.expires = Some(until);
-            let new = save(&db, &key, &name, Some(&revision), &config)?;
+            let new = commit_rotation(&db, &key, &name, &revision, &mut config, access)?;
             Ok(Change::Rotated(config, new))
         })
         .await
@@ -693,6 +710,29 @@ mod tests {
         c.remember = false;
         assert!(seal(&key, "a", "v1", &c).is_err());
         assert!(Config::parse(json!({"provider":"custom.http","address":"http://127.0.0.1:9021","local":true,"mode":"none","remember":true})).is_err());
+    }
+
+    #[test]
+    fn committed_refresh_reaches_queued_and_polling_requests_only_on_this_account() {
+        let (_dir, db) = crate::mcp::tests::database(false);
+        let key = [1; 32];
+        let mut active = saved_token();
+        let first = save(&db, &key, "a", None, &active).unwrap();
+        let queued = active.clone();
+        let in_flight = active.credential.clone().unwrap();
+        let other = saved_token();
+        let token = |s| Credential::new("authorization", "Bearer ", s).unwrap();
+        let second = commit_rotation(&db, &key, "a", &first, &mut active, token("second")).unwrap();
+        assert_eq!(in_flight.stored(), "Bearer second");
+        let mut stale = active.clone();
+        let third = commit_rotation(&db, &key, "a", &second, &mut active, token("third")).unwrap();
+        assert!(commit_rotation(&db, &key, "a", &second, &mut stale, token("stale")).is_err());
+        assert_eq!(queued.credential.as_ref().unwrap().stored(), "Bearer third");
+        assert_eq!(in_flight.stored(), "Bearer third");
+        assert_eq!(other.credential.unwrap().stored(), "Bearer fake-secret");
+        remove(&db, "a", &third).unwrap();
+        assert!(commit_rotation(&db, &key, "a", &third, &mut active, token("late")).is_err());
+        assert_eq!(in_flight.stored(), "Bearer third");
     }
 
     #[tokio::test]

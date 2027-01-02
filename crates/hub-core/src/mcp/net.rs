@@ -172,11 +172,20 @@ pub(super) async fn bounded(mut res: Response, max: usize) -> Result<Zeroizing<V
 #[derive(Clone)]
 pub(super) struct Credential {
     header: &'static str,
-    value: Zeroizing<String>,
+    // One cell per sign-in, shared by its in-flight requests. A new sign-in
+    // always gets its own cell, even on the same provider and endpoint.
+    value: Arc<Mutex<Zeroizing<String>>>,
 }
 impl Credential {
-    pub(super) fn stored(&self) -> &str {
-        &self.value
+    pub(super) fn stored(&self) -> String {
+        self.value.lock().unwrap().to_string()
+    }
+    pub(super) fn publish_rotation(&mut self, previous: Self) {
+        if self.header == "authorization" && self.header == previous.header {
+            let updated = self.value.lock().unwrap().clone();
+            *previous.value.lock().unwrap() = updated;
+            *self = previous;
+        }
     }
     pub fn valid_part(secret: &str) -> bool {
         !secret.is_empty()
@@ -191,11 +200,12 @@ impl Credential {
         }
         Ok(Self {
             header,
-            value: Zeroizing::new(format!("{prefix}{secret}")),
+            value: Arc::new(Mutex::new(Zeroizing::new(format!("{prefix}{secret}")))),
         })
     }
     fn apply(&self, req: reqwest::RequestBuilder) -> Result<reqwest::RequestBuilder> {
-        let mut v = HeaderValue::from_str(&self.value).map_err(|_| Error("INVALID_KEY"))?;
+        let mut v =
+            HeaderValue::from_str(&self.value.lock().unwrap()).map_err(|_| Error("INVALID_KEY"))?;
         v.set_sensitive(true);
         Ok(req.header(HeaderName::from_static(self.header), v))
     }
