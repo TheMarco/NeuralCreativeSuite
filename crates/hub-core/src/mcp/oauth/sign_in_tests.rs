@@ -364,7 +364,8 @@ fn malformed_and_expired_grants_are_rejected_before_listing() {
         assert!((start + 120_000..=now() + 120_000).contains(&end));
     }
     let start = now();
-    assert!((start + 3_600_000..=now() + 3_600_000).contains(&parse(token).unwrap()));
+    let end = parse(token).unwrap();
+    assert!((start + 3_600_000..=now() + 3_600_000).contains(&end));
 }
 
 #[test]
